@@ -92,6 +92,12 @@ class Config(BaseSettings):
         # Secret-Dateien enden oft mit Zeilenumbruch
         return v.strip() if isinstance(v, str) else v
 
+    @field_validator("proxmox_ca", mode="before")
+    @classmethod
+    def _ca_newlines(cls, v):
+        # Als Umgebungsvariable einzeilig mit \n statt Zeilenumbrüchen
+        return v.replace("\\n", "\n").strip() if isinstance(v, str) else v
+
     @property
     def allowed_groups(self) -> set[str]:
         return {g.strip() for g in self.oidc_allowed_groups.split(",") if g.strip()}

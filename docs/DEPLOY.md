@@ -17,10 +17,12 @@ Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
 ## 2. Grundbetrieb
 
 - [ ] Stack in Dockhand mit `compose.dockhand.yaml` (oder Repo auf die VM und `compose.yaml` mit `.env`)
-- [ ] Secrets anlegen (siehe README bzw. Kopf von `compose.dockhand.yaml`), `chmod 600`, `chown 10001`
+- [ ] Umgebungsvariablen des Stacks in Dockhand eintragen (Liste im Kopf von `compose.dockhand.yaml`);
+      bei `compose.yaml` stattdessen Secret-Dateien anlegen (`chmod 600`, `chown 10001`)
+- [ ] In Dockhand die Registry `ghcr.io` mit GitHub-Token (`read:packages`) hinterlegen
 - [ ] Pocket ID: OIDC-Client „Moni“, Callback `<MONI_BASE_URL>/auth/callback`,
       optional Gruppe in `MONI_OIDC_ALLOWED_GROUPS`
-- [ ] `docker compose up -d --build`, dann `docker compose ps` → `moni` healthy
+- [ ] Stack starten (bzw. `docker compose up -d --build`) → Container `moni` healthy
 - [ ] Anmelden, **Einstellungen → Test-Push senden** → kommt auf dem iPhone an
 - [ ] **Systeme → Datenquellen**: Tracker, KEV geladen (beim ersten Start nach ~1 min)
 - [ ] NVD-API-Key beantragen und hinterlegen (sonst dauert die erste Bewertung lange)

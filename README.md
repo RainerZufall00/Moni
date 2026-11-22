@@ -38,10 +38,12 @@ automatisch mit Umschalter. Login per OIDC mit Pocket ID. REST-API unter `/api/v
 Moni läuft mit Docker Compose auf einer Docker-VM im LAN (z. B. als Stack in Dockhand).
 
 **Als Stack in Dockhand:** [`compose.dockhand.yaml`](compose.dockhand.yaml) verwenden. Sie zieht
-das fertige Image `ghcr.io/rainerzufall00/moni:latest`, enthält alle Einstellungen direkt und
-erwartet die Secrets unter `/opt/moni/secrets/` (Anleitung im Kopf der Datei). Weil das Image privat
-ist, in Dockhand die Registry `ghcr.io` mit GitHub-Benutzer und einem Token (`read:packages`)
-hinterlegen. Die Secret-Dateien müssen der UID 10001 gehören.
+das fertige Image `ghcr.io/rainerzufall00/moni:latest`; alle Einstellungen und Zugangsdaten kommen
+aus den Umgebungsvariablen des Stacks in Dockhand (Liste im Kopf der Datei) – keine Dateien auf der
+VM, kein SSH nötig. Weil das Image privat ist, in Dockhand die Registry `ghcr.io` mit
+GitHub-Benutzer und einem Token (`read:packages`) hinterlegen. Hinweis: Umgebungsvariablen sind
+in Dockhand und per `docker inspect` sichtbar; wer das nicht will, nimmt die Variante mit
+Docker-Secrets (`compose.yaml`).
 
 **Selbst bauen** (`compose.yaml`, mit `.env`):
 
