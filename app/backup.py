@@ -1,7 +1,10 @@
 """Konsistente Sicherung der SQLite-Datenbank im laufenden Betrieb.
 
     docker compose exec moni python -m app.backup               # → /data/backup/moni-JJJJ-MM-TT.db
-    docker compose cp moni:/data/backup/moni-JJJJ-MM-TT.db .     # auf den LXC kopieren
+    docker compose cp moni:/data/backup/ ./moni-backup/          # auf die Docker-VM kopieren
+
+Wiederherstellen: ``moni-…db`` als ``/data/moni.db`` und ``moni-secret.key`` als
+``/data/.secret_key`` ins Volume legen.
 
 Nutzt die Online-Backup-API von SQLite (sicher auch während Moni schreibt).
 Hebt die letzten 7 Sicherungen auf.
@@ -29,6 +32,12 @@ def backup(target_dir: Path | None = None) -> Path:
         src.backup(dst)
     for old in sorted(target_dir.glob("moni-*.db"))[:-KEEP]:
         old.unlink()
+    # Schlüssel der in der Oberfläche gespeicherten Zugangsdaten – ohne ihn sind sie nach
+    # einer Wiederherstellung unlesbar. Die Sicherung enthält damit Zugangsdaten: sicher ablegen!
+    key = source.parent / ".secret_key"
+    if key.exists():
+        (target_dir / "moni-secret.key").write_bytes(key.read_bytes())
+        (target_dir / "moni-secret.key").chmod(0o600)
     return target
 
 

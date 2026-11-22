@@ -5,6 +5,16 @@
 
 {% include "_settings_form.html" %}
 
+<section aria-labelledby="conn-title" class="stack">
+  <div class="page-head-text">
+    <h2 id="conn-title" class="section-title">Verbindungen</h2>
+    <p class="muted small">Zugangsdaten zu den Quellen. Tokens und Passwörter werden verschlüsselt gespeichert und nicht wieder angezeigt. Leere Felder nutzen die Umgebungsvariablen, falls gesetzt.</p>
+  </div>
+  <div class="settings-grid">
+    {% for card in conn_cards %}{% with section=card.section, conn=card.conn, env=card.env, result=None, errors=None %}{% include "_conn_card.html" %}{% endwith %}{% endfor %}
+  </div>
+</section>
+
 <div class="settings-grid">
   <section class="card card-pad">
     <h2>Darstellung</h2>

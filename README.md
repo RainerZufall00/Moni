@@ -38,12 +38,12 @@ automatisch mit Umschalter. Login per OIDC mit Pocket ID. REST-API unter `/api/v
 Moni läuft mit Docker Compose auf einer Docker-VM im LAN (z. B. als Stack in Dockhand).
 
 **Als Stack in Dockhand:** [`compose.dockhand.yaml`](compose.dockhand.yaml) verwenden. Sie zieht
-das fertige Image `ghcr.io/rainerzufall00/moni:latest`; alle Einstellungen und Zugangsdaten kommen
-aus den Umgebungsvariablen des Stacks in Dockhand (Liste im Kopf der Datei) – keine Dateien auf der
-VM, kein SSH nötig. Weil das Image privat ist, in Dockhand die Registry `ghcr.io` mit
-GitHub-Benutzer und einem Token (`read:packages`) hinterlegen. Hinweis: Umgebungsvariablen sind
-in Dockhand und per `docker inspect` sichtbar; wer das nicht will, nimmt die Variante mit
-Docker-Secrets (`compose.yaml`).
+das fertige Image `ghcr.io/rainerzufall00/moni:latest`. Als Umgebungsvariablen braucht der Stack nur
+die Anmeldung: `MONI_BASE_URL`, `MONI_OIDC_ISSUER`, `MONI_OIDC_CLIENT_ID` (und ggf.
+`MONI_OIDC_CLIENT_SECRET`). Alles andere – ntfy, Proxmox, Home Assistant, Synology, Dockhand,
+NVD-Key – trägst du danach in Moni unter **Einstellungen → Verbindungen** ein („Speichern & prüfen“).
+Zugangsdaten werden dort verschlüsselt gespeichert. Weil das Image privat ist, in Dockhand die
+Registry `ghcr.io` mit GitHub-Benutzer und einem Token (`read:packages`) hinterlegen.
 
 **Selbst bauen** (`compose.yaml`, mit `.env`):
 
@@ -105,24 +105,19 @@ pveum acl modify / --tokens 'moni@pve!moni' --roles PVEAuditor
 ```
 
 Bei `--privsep 1` gilt die Schnittmenge aus Benutzer- und Token-Rechten – deshalb bekommen
-beide die Rolle `PVEAuditor` (enthält `Sys.Audit`, kein Schreibrecht). Dann in Moni:
-
-```sh
-printf '%s' 'moni@pve!moni=<geheimnis>' > secrets/moni_proxmox_token
-cp /etc/pve/pve-root-ca.pem secrets/moni_proxmox_ca     # vom Proxmox-Host, für die TLS-Prüfung
-```
-
-und `MONI_PROXMOX_URL=https://<proxmox-ip>:8006` in `.env`. Jeder Knoten wird ein System
-(Pangolin-Stufe 4 voreingestellt).
+beide die Rolle `PVEAuditor` (enthält `Sys.Audit`, kein Schreibrecht). Dann in Moni unter
+*Einstellungen → Verbindungen → Proxmox VE*: Adresse `https://<proxmox-ip>:8006`, Token
+`moni@pve!moni=<geheimnis>` und für die TLS-Prüfung den Inhalt von `/etc/pve/pve-root-ca.pem`
+eintragen, *Speichern & prüfen*. Jeder Knoten wird ein System (Pangolin-Stufe 4 voreingestellt).
 
 ### Home Assistant
 
 1. Eigenen Benutzer für Moni anlegen, als dieser unter *Profil → Sicherheit* einen
    Long-Lived Access Token erzeugen.
-2. Token als `secrets/moni_ha_token`, `MONI_HA_URL=http://<ha-ip>:8123` in `.env`
-   (direkt im LAN – über Pangolin würde dessen Anmeldung die API-Aufrufe abfangen).
-3. *Systeme → Home Assistant → Jetzt abfragen*. Fehlen Supervisor-, OS- oder Add-on-Updates,
-   braucht der Benutzer Admin-Rechte (Moni liest trotzdem nur).
+2. In Moni unter *Einstellungen → Verbindungen → Home Assistant* Adresse
+   (`http://<ha-ip>:8123`, direkt im LAN – über Pangolin würde dessen Anmeldung die API-Aufrufe
+   abfangen) und Token eintragen, *Speichern & prüfen*. Meldet die Prüfung, dass Supervisor- oder
+   OS-Updates nicht sichtbar sind, braucht der Benutzer Admin-Rechte (Moni liest trotzdem nur).
 
 Kein Zugriff auf die VM, kein SSH, keine Rechte in Proxmox nötig.
 
@@ -130,20 +125,21 @@ Kein Zugriff auf die VM, kein SSH, keine Rechte in Proxmox nötig.
 
 1. In DSM einen Benutzer nur für Moni anlegen, Gruppe *administrators* (die Update- und
    Paket-APIs verlangen Admin-Rechte), ohne 2-Faktor; am besten Anmeldung nur aus dem LAN.
-2. `MONI_SYNOLOGY_URL=https://<nas-ip>:5001` und `MONI_SYNOLOGY_USER` in `.env`, Passwort als
-   `secrets/moni_synology_password`.
-3. *Systeme → Synology DSM → Jetzt abfragen*.
+2. In Moni unter *Einstellungen → Verbindungen → Synology DSM* Adresse (`https://<nas-ip>:5001`),
+   Benutzer und Passwort eintragen, *Speichern & prüfen* (bei selbst signiertem Zertifikat
+   „TLS-Zertifikat prüfen“ abwählen).
 
 ### Dockhand (Container)
 
 1. In Dockhand einen eigenen Benutzer für Moni anlegen und einen API-Token erzeugen. Rollen gibt
    es nur in der Enterprise-Version – der Token hat Admin-Rechte; Moni ruft nur GET-Endpunkte auf.
-2. Token als `secrets/moni_dockhand_token`, `MONI_DOCKHAND_URL` in `.env`.
+2. In Moni unter *Einstellungen → Verbindungen → Dockhand* Adresse und Token eintragen,
+   *Speichern & prüfen*.
 3. In Dockhand die eigenen Benachrichtigungen für Updates und CVEs abschalten.
-4. *Container → Jetzt abfragen*. Die **Diagnose** auf jeder Container-Seite zeigt, welche Felder
+4. Nach der ersten Abfrage unter *Container* nachsehen. Die **Diagnose** auf jeder Container-Seite zeigt, welche Felder
    Dockhand liefert. Fehlt der Digest des laufenden Images, ist kein Vergleich möglich – dann die
    Feldnamen mit `/api/docs` deiner Dockhand-Instanz abgleichen (Header-Name und Präfix des
-   Tokens sind über `MONI_DOCKHAND_AUTH_HEADER`/`_PREFIX` einstellbar).
+   Tokens lassen sich in der Verbindung unter „Erweitert“ ändern).
 
 Trivy lädt die Images direkt aus der Registry; private Registries werden derzeit nicht gescannt.
 Wegen der Docker-Hub-Limits scannt Moni höchstens `MONI_SCANS_PER_RUN` Images je Abfrage und
@@ -154,9 +150,13 @@ speichert Ergebnisse je Digest.
 **Sicherung** (konsistent, auch im laufenden Betrieb; die letzten 7 bleiben im Volume):
 
 ```sh
-docker compose exec -T moni python -m app.backup
-docker compose cp moni:/data/backup/moni-$(date +%F).db ./
+docker exec moni python -m app.backup
+docker cp moni:/data/backup/ ./moni-backup/
 ```
+
+Die Sicherung enthält `moni-secret.key`, den Schlüssel der in der Oberfläche gespeicherten
+Zugangsdaten – sicher ablegen. Wiederherstellen: Datenbank als `/data/moni.db`, Schlüssel als
+`/data/.secret_key` ins Volume.
 
 **Update von Moni:** `git pull && docker compose up -d --build`. Neue Datenbank-Spalten werden
 beim Start automatisch ergänzt. Moni räumt täglich auf (Push-Protokoll 180 Tage, erledigte CVEs

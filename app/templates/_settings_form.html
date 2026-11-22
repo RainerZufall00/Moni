@@ -25,7 +25,7 @@
         <input id="ntfy-topic" name="ntfy.topic" type="text" value="{{ s.ntfy.topic }}" placeholder="{{ defaults.ntfy_topic or 'z. B. homelab-updates' }}" autocomplete="off">
         {{ err("ntfy.topic") }}
       </div>
-      <p class="muted small">Leer = Vorgabe aus der Umgebung. Der Zugriffstoken kommt aus dem Docker-Secret <code>moni_ntfy_token</code>{% if defaults.ntfy_token_set %} (gesetzt){% else %} (nicht gesetzt){% endif %}.</p>
+      <p class="muted small">Leer = Vorgabe aus der Umgebung. Einen Zugriffstoken für geschützte Topics trägst du unten unter <a href="#conn-general">Verbindungen → Allgemein</a> ein{% if defaults.ntfy_token_set %} (gesetzt){% endif %}.</p>
       <div class="btn-row">
         <button type="button" class="btn" hx-post="/einstellungen/test-push" hx-target="#toast" hx-swap="innerHTML">{{ icon("send", 16) }} Test-Push senden</button>
       </div>
@@ -138,7 +138,7 @@
   </div>
 
   <div class="save-bar">
-    <button type="submit" class="btn btn-primary">Speichern</button>
+    <button type="submit" class="btn btn-primary">Regeln &amp; Zeitplan speichern</button>
     {% if saved %}<span class="text-ok" role="status">Gespeichert</span>{% endif %}
   </div>
 </form>

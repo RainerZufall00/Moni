@@ -251,7 +251,9 @@ def _validate_host_form(db: Session, form, host: Host | None = None) -> tuple[di
 def _detail_response(request: Request, user: dict, db: Session, host: Host, **extra) -> HTMLResponse:
     settings = load_settings(db)
     view = host_view(host, settings)
-    cfg: Config = request.app.state.cfg
+    from app.connections import effective_config
+
+    cfg: Config = effective_config(db, request.app.state.cfg)
     ctx = _ctx(request, user, page_title=host.name, v=view, host=host, by_source=cves_by_source(host),
                release_known=release_known(db, host.os_codename), tracker=db.get(FeedStatus, FEED_NAME),
                default_interval=default_interval(host, settings), pve_url=cfg.proxmox_url,

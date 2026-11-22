@@ -47,12 +47,12 @@ def _verify(cfg: Config) -> ssl.SSLContext | bool:
     return cfg.proxmox_verify_tls
 
 
-def client(cfg: Config) -> httpx.Client:
+def client(cfg: Config, timeout: float = 30) -> httpx.Client:
     return httpx.Client(
         base_url=f"{cfg.proxmox_url.rstrip('/')}/api2/json",
         headers={"Authorization": f"PVEAPIToken={cfg.proxmox_token.get_secret_value()}"},
         verify=_verify(cfg),
-        timeout=30,
+        timeout=timeout,
         transport=transport,
     )
 

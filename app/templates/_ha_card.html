@@ -9,7 +9,7 @@
         {% if ha_feed and ha_feed.error %}<span class="text-med small">Hinweise: {{ ha_feed.error }}</span>{% endif %}
         {% if polled and not poll_errors %}<span class="text-ok small" role="status">Abfrage erfolgreich</span>{% endif %}
       {% else %}
-        <span class="muted small">Nicht konfiguriert. In Home Assistant einen eigenen Benutzer anlegen, für ihn einen Long-Lived Access Token erzeugen, <code>MONI_HA_URL</code> setzen und den Token als Secret <code>moni_ha_token</code> hinterlegen.</span>
+        <span class="muted small">Nicht eingerichtet – unter <a href="/einstellungen#conn-homeassistant">Einstellungen → Verbindungen</a> Adresse und Long-Lived Access Token eines eigenen HA-Benutzers eintragen.</span>
       {% endif %}
     </div>
     {% if ha_configured %}

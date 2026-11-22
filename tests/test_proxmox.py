@@ -167,7 +167,7 @@ def test_ui_poll_and_detail(pve_client):
 
 def test_not_configured_card(client):
     page = client.get("/systeme").text
-    assert "Nicht konfiguriert" in page and "PVEAuditor" in page
+    assert "Nicht eingerichtet" in page and "PVEAuditor" in page
 
 
 def test_report_mentions_proxmox_packages(pve_client, pve_cfg, ntfy_calls):

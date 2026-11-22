@@ -8,9 +8,9 @@
         {% for n in pve_nodes %}{% if n.poll_error %}<span class="text-crit small">{{ n.name }}: {{ n.poll_error }}</span>{% endif %}{% endfor %}
         {% if polled and not poll_errors %}<span class="text-ok small" role="status">Abfrage erfolgreich</span>{% endif %}
         {% if polled and poll_errors and not pve_nodes %}{% for e in poll_errors %}<span class="text-crit small">{{ e }}</span>{% endfor %}{% endif %}
-        {% if pve_insecure %}<span class="text-med small">TLS-Prüfung ist abgeschaltet – besser die Proxmox-CA hinterlegen (Secret <code>moni_proxmox_ca</code>).</span>{% endif %}
+        {% if pve_insecure %}<span class="text-med small">TLS-Prüfung ist abgeschaltet – besser die Proxmox-CA unter Einstellungen → Verbindungen hinterlegen.</span>{% endif %}
       {% else %}
-        <span class="muted small">Nicht konfiguriert. API-Token mit Rolle <code>PVEAuditor</code> anlegen, <code>MONI_PROXMOX_URL</code> setzen und den Token als Secret <code>moni_proxmox_token</code> hinterlegen (Anleitung im README).</span>
+        <span class="muted small">Nicht eingerichtet – unter <a href="/einstellungen#conn-proxmox">Einstellungen → Verbindungen</a> Adresse und API-Token (Rolle <code>PVEAuditor</code>) eintragen.</span>
       {% endif %}
     </div>
     {% if pve_configured %}

@@ -17,15 +17,16 @@ Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
 ## 2. Grundbetrieb
 
 - [ ] Stack in Dockhand mit `compose.dockhand.yaml` (oder Repo auf die VM und `compose.yaml` mit `.env`)
-- [ ] Umgebungsvariablen des Stacks in Dockhand eintragen (Liste im Kopf von `compose.dockhand.yaml`);
-      bei `compose.yaml` stattdessen Secret-Dateien anlegen (`chmod 600`, `chown 10001`)
+- [ ] Umgebungsvariablen des Stacks in Dockhand: nur `MONI_BASE_URL`, `MONI_OIDC_ISSUER`,
+      `MONI_OIDC_CLIENT_ID` (ggf. `MONI_OIDC_CLIENT_SECRET`) – siehe Kopf von `compose.dockhand.yaml`
 - [ ] In Dockhand die Registry `ghcr.io` mit GitHub-Token (`read:packages`) hinterlegen
 - [ ] Pocket ID: OIDC-Client „Moni“, Callback `<MONI_BASE_URL>/auth/callback`,
       optional Gruppe in `MONI_OIDC_ALLOWED_GROUPS`
 - [ ] Stack starten (bzw. `docker compose up -d --build`) → Container `moni` healthy
-- [ ] Anmelden, **Einstellungen → Test-Push senden** → kommt auf dem iPhone an
+- [ ] Anmelden, unter **Einstellungen** ntfy-Server und Topic eintragen (Token ggf. unter
+      Verbindungen → Allgemein), **Test-Push senden** → kommt auf dem iPhone an
 - [ ] **Systeme → Datenquellen**: Tracker, KEV geladen (beim ersten Start nach ~1 min)
-- [ ] NVD-API-Key beantragen und hinterlegen (sonst dauert die erste Bewertung lange)
+- [ ] NVD-API-Key beantragen, unter Verbindungen → Allgemein eintragen
 - [ ] iPhone/iPad: in Safari öffnen → Teilen → „Zum Home-Bildschirm“, anmelden
 
 ## 3. Quellen einzeln anbinden
@@ -34,11 +35,11 @@ Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
       erscheint mit Paketen und CVEs. Danach die übrigen VMs.
 - [ ] **VPS**: Moni-Adresse aus Sicht des VPS (durch den Pangolin-CLI-Tunnel) eintragen;
       erste Meldung prüfen. *Offener Punkt aus dem Plan: erreicht der Tunnel den Port?*
-- [ ] **Proxmox**: Token (README), `MONI_PROXMOX_URL`, CA → Systeme → Proxmox → Jetzt abfragen
-- [ ] **Home Assistant**: Benutzer + Token → Jetzt abfragen; prüfen, ob Supervisor/OS-Updates
-      sichtbar sind (sonst Benutzer zum Admin machen)
-- [ ] **Synology**: Benutzer (administrators, ohne 2FA) → Jetzt abfragen
-- [ ] **Dockhand**: Benutzer + Token → Container → Jetzt abfragen. Auf einer Container-Seite die
+- [ ] **Proxmox**: Token anlegen (README), unter Einstellungen → Verbindungen eintragen, *Speichern & prüfen*
+- [ ] **Home Assistant**: Benutzer + Token, eintragen, *Speichern & prüfen* – die Prüfung meldet,
+      wenn Supervisor/OS-Updates nicht sichtbar sind (dann Benutzer zum Admin machen)
+- [ ] **Synology**: Benutzer (administrators, ohne 2FA), eintragen, *Speichern & prüfen*
+- [ ] **Dockhand**: Benutzer + Token, eintragen, *Speichern & prüfen*. Auf einer Container-Seite die
       **Diagnose** öffnen: Liefert Dockhand den Digest des laufenden Images? Falls „Digest
       unbekannt“ erscheint, die Feldnamen aus `/api/docs` deiner Dockhand-Instanz abgleichen.
 - [ ] Dockhands eigene Benachrichtigungen (Updates/CVEs) abschalten
@@ -56,8 +57,7 @@ Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
 
 - [ ] Sicherung einplanen (Cron auf der Docker-VM, z. B. täglich):
       ```sh
-      docker compose exec -T moni python -m app.backup && \
-        docker compose cp moni:/data/backup/moni-$(date +%F).db /root/moni-backup/
+      docker exec moni python -m app.backup && docker cp moni:/data/backup/ /root/moni-backup/
       ```
 - [ ] Updates von Moni selbst: `git pull && docker compose up -d --build`
       (Datenbank-Spalten werden automatisch ergänzt)

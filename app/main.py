@@ -1,18 +1,18 @@
 import logging
-import secrets
 from contextlib import asynccontextmanager
-from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import __version__, api, auth, ingest, pwa, web, web_containers, web_hosts
+from app import __version__, api, auth, ingest, pwa, secretbox, web, web_containers, web_hosts
 from app.auth import NotAuthenticated, not_authenticated_response
 from app.config import Config, get_config
-from app.db import init_engine, session_factory
+from app.connections import effective_config
+from app.db import get_session, init_engine, session_factory
 from app.scheduler import apply_schedule, create_scheduler, schedule_startup_jobs
 from app.settings import load_settings
 from app.templating import STATIC_DIR
@@ -23,22 +23,6 @@ CSP = (
     "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
     "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' {oidc}"
 )
-
-
-def _session_secret(cfg: Config) -> str:
-    """Secret aus Konfiguration, sonst einmalig erzeugen und im Datenordner ablegen."""
-    configured = cfg.session_secret.get_secret_value()
-    if configured:
-        return configured
-    db_path = cfg.database_url.removeprefix("sqlite:///")
-    path = Path(db_path).parent / ".session_secret" if cfg.database_url.startswith("sqlite:///") else None
-    if path is None or db_path == ":memory:":
-        return secrets.token_urlsafe(48)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists():
-        path.write_text(secrets.token_urlsafe(48))
-        path.chmod(0o600)
-    return path.read_text().strip()
 
 
 def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> FastAPI:
@@ -77,13 +61,17 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
         openapi_url=None,  # nur nach Login, siehe api.docs_router
         lifespan=lifespan,
     )
-    app.dependency_overrides[get_config] = lambda: cfg
+    def effective_cfg(db: Session = Depends(get_session)) -> Config:
+        # Umgebung + in der Oberfläche gepflegte Verbindungen (Login-Daten nur aus der Umgebung)
+        return effective_config(db, cfg)
+
+    app.dependency_overrides[get_config] = effective_cfg
     app.state.cfg = cfg
 
     https = (cfg.base_url or "").startswith("https://")
     app.add_middleware(
         SessionMiddleware,
-        secret_key=_session_secret(cfg),
+        secret_key=secretbox.session_secret(cfg),
         session_cookie="moni_session",
         max_age=cfg.session_days * 24 * 3600,
         same_site="lax",

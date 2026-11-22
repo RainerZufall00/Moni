@@ -199,11 +199,11 @@ def component_of(entity_id: str, title: str) -> str:
     return "addon"
 
 
-def fetch(cfg: Config) -> HaState:
+def fetch(cfg: Config, timeout: float = 30) -> HaState:
     headers = {"Authorization": f"Bearer {cfg.ha_token.get_secret_value()}"}
     try:
         with httpx.Client(base_url=cfg.ha_url.rstrip("/"), headers=headers, verify=cfg.ha_verify_tls,
-                          timeout=30, transport=transport) as c:
+                          timeout=timeout, transport=transport) as c:
             conf = c.get("/api/config")
             if conf.status_code in (401, 403):
                 raise HaError(f"HTTP {conf.status_code}: Token ungültig")

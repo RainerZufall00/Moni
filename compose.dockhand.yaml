@@ -1,22 +1,16 @@
-# Moni als Stack in Dockhand – fertiges Image von ghcr.io, alle Werte aus den
-# Umgebungsvariablen des Stacks (in Dockhand beim Stack eintragen, nicht hier).
+# Moni als Stack in Dockhand – fertiges Image von ghcr.io.
 #
-# Pflicht:
-#   MONI_BASE_URL            https://moni.deine-domain.de
-#   MONI_OIDC_ISSUER         https://id.deine-domain.de          (Pocket ID)
-#   MONI_OIDC_CLIENT_ID      Client-ID aus Pocket ID (Callback: <MONI_BASE_URL>/auth/callback)
-#   MONI_NTFY_URL            https://ntfy.deine-domain.de
-#   MONI_NTFY_TOPIC          homelab-updates
-# Empfohlen / je nach Quelle (leer lassen = nicht genutzt):
-#   MONI_OIDC_CLIENT_SECRET  MONI_OIDC_ALLOWED_GROUPS  MONI_NTFY_TOKEN  MONI_NVD_API_KEY
-#   MONI_PROXMOX_URL  MONI_PROXMOX_TOKEN (moni@pve!moni=…)  MONI_PROXMOX_CA (einzeilig, \n als Umbruch)
-#   MONI_PROXMOX_VERIFY_TLS  MONI_HA_URL  MONI_HA_TOKEN
-#   MONI_SYNOLOGY_URL  MONI_SYNOLOGY_USER  MONI_SYNOLOGY_PASSWORD  MONI_SYNOLOGY_VERIFY_TLS
-#   MONI_DOCKHAND_URL  MONI_DOCKHAND_TOKEN
-#   FORWARDED_ALLOW_IPS      IP des Reverse Proxys (Pangolin/Newt), Standard 127.0.0.1
+# In Dockhand beim Stack nur die Anmeldung als Umgebungsvariablen eintragen:
+#   MONI_BASE_URL            https://moni.deine-domain.de        (Pflicht)
+#   MONI_OIDC_ISSUER         https://id.deine-domain.de          (Pflicht, Pocket ID)
+#   MONI_OIDC_CLIENT_ID      Client-ID aus Pocket ID              (Pflicht)
+#   MONI_OIDC_CLIENT_SECRET  Client-Secret, falls der Client eins hat
+#   MONI_OIDC_ALLOWED_GROUPS optional: nur diese Pocket-ID-Gruppen dürfen rein
+#   FORWARDED_ALLOW_IPS      optional: IP des Reverse Proxys (Pangolin/Newt)
+# Callback-URL im Pocket-ID-Client: <MONI_BASE_URL>/auth/callback
 #
-# Enthält ein Wert ein "$", in Dockhand in einfache Anführungszeichen setzen.
-# Das Session-Secret erzeugt Moni beim ersten Start selbst (im Volume moni-data).
+# Alles andere (ntfy, Proxmox, Home Assistant, Synology, Dockhand, NVD-Key) danach in Moni
+# unter Einstellungen → Verbindungen. Zugangsdaten werden dort verschlüsselt gespeichert.
 #
 # Das Image ist privat (wie das Repository): In Dockhand die Registry ghcr.io mit deinem
 # GitHub-Benutzer und einem Token mit Recht "read:packages" hinterlegen.
@@ -30,28 +24,11 @@ services:
       - "8000:8000"
     environment:
       MONI_BASE_URL: ${MONI_BASE_URL:?MONI_BASE_URL fehlt}
-      MONI_TIMEZONE: ${MONI_TIMEZONE:-Europe/Berlin}
       MONI_OIDC_ISSUER: ${MONI_OIDC_ISSUER:?MONI_OIDC_ISSUER fehlt}
       MONI_OIDC_CLIENT_ID: ${MONI_OIDC_CLIENT_ID:?MONI_OIDC_CLIENT_ID fehlt}
       MONI_OIDC_CLIENT_SECRET: ${MONI_OIDC_CLIENT_SECRET:-}
       MONI_OIDC_ALLOWED_GROUPS: ${MONI_OIDC_ALLOWED_GROUPS:-}
-      MONI_NTFY_URL: ${MONI_NTFY_URL:-}
-      MONI_NTFY_TOPIC: ${MONI_NTFY_TOPIC:-}
-      MONI_NTFY_TOKEN: ${MONI_NTFY_TOKEN:-}
-      MONI_NVD_API_KEY: ${MONI_NVD_API_KEY:-}
-      MONI_PROXMOX_URL: ${MONI_PROXMOX_URL:-}
-      MONI_PROXMOX_TOKEN: ${MONI_PROXMOX_TOKEN:-}
-      MONI_PROXMOX_CA: ${MONI_PROXMOX_CA:-}
-      MONI_PROXMOX_VERIFY_TLS: ${MONI_PROXMOX_VERIFY_TLS:-true}
-      MONI_HA_URL: ${MONI_HA_URL:-}
-      MONI_HA_TOKEN: ${MONI_HA_TOKEN:-}
-      MONI_SYNOLOGY_URL: ${MONI_SYNOLOGY_URL:-}
-      MONI_SYNOLOGY_USER: ${MONI_SYNOLOGY_USER:-}
-      MONI_SYNOLOGY_PASSWORD: ${MONI_SYNOLOGY_PASSWORD:-}
-      MONI_SYNOLOGY_VERIFY_TLS: ${MONI_SYNOLOGY_VERIFY_TLS:-true}
-      MONI_DOCKHAND_URL: ${MONI_DOCKHAND_URL:-}
-      MONI_DOCKHAND_TOKEN: ${MONI_DOCKHAND_TOKEN:-}
-      MONI_TRIVY_SERVER: http://trivy:4954
+      MONI_TIMEZONE: ${MONI_TIMEZONE:-Europe/Berlin}
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     volumes:
       - moni-data:/data

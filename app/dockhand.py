@@ -94,13 +94,13 @@ def digest_from(value: Any, repo: str = "") -> str:
 # ---------------------------------------------------------------------------
 
 
-def client(cfg: Config) -> httpx.Client:
+def client(cfg: Config, timeout: float = 60) -> httpx.Client:
     token = cfg.dockhand_token.get_secret_value()
     return httpx.Client(
         base_url=cfg.dockhand_url.rstrip("/"),
         headers={cfg.dockhand_auth_header: f"{cfg.dockhand_auth_prefix}{token}", "Accept": "application/json"},
         verify=cfg.dockhand_verify_tls,
-        timeout=60,
+        timeout=timeout,
         transport=transport,
     )
 

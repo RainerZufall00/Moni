@@ -9,7 +9,7 @@
         {% if syno_feed and syno_feed.error %}<span class="text-med small">RSS: {{ syno_feed.error }}</span>{% endif %}
         {% if polled and not poll_errors %}<span class="text-ok small" role="status">Abfrage erfolgreich</span>{% endif %}
       {% else %}
-        <span class="muted small">Nicht konfiguriert. Eigenen DSM-Benutzer nur für Moni anlegen (Gruppe administrators, ohne 2-Faktor), <code>MONI_SYNOLOGY_URL</code> und <code>MONI_SYNOLOGY_USER</code> setzen und das Passwort als Secret <code>moni_synology_password</code> hinterlegen.</span>
+        <span class="muted small">Nicht eingerichtet – unter <a href="/einstellungen#conn-synology">Einstellungen → Verbindungen</a> Adresse, Benutzer (Gruppe administrators, ohne 2-Faktor) und Passwort eintragen.</span>
       {% endif %}
     </div>
     {% if syno_configured %}

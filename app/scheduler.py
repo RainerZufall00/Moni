@@ -22,15 +22,19 @@ log = logging.getLogger(__name__)
 
 REPORT_JOB = "daily_report"
 FEEDS_JOB = "feeds_refresh"
-PROXMOX_JOB = "proxmox_poll"
-DOCKHAND_JOB = "dockhand_poll"
-HA_JOB = "ha_poll"
-SYNOLOGY_JOB = "synology_poll"
 ENRICH_JOB = "enrich_new"
 EVALUATE_JOB = "evaluate"
 AFTER_CHANGE_JOB = "after_change"
 
 _scheduler: AsyncIOScheduler | None = None
+
+
+def eff(cfg: Config) -> Config:
+    """Wirksame Konfiguration: Umgebung + Verbindungen aus der Oberfläche (zur Laufzeit gelesen)."""
+    from app.connections import effective_config
+
+    with session_factory()() as session:
+        return effective_config(session, cfg)
 
 
 def refresh_feeds(cfg: Config | None = None, *, nvd: bool = True) -> None:
@@ -46,7 +50,7 @@ def refresh_feeds(cfg: Config | None = None, *, nvd: bool = True) -> None:
         if not status.error:
             debian.recompute_all(session)
         if nvd:
-            api_key = cfg.nvd_api_key.get_secret_value() if cfg else ""
+            api_key = eff(cfg).nvd_api_key.get_secret_value() if cfg else ""
             enrich.enrich_daily(session, api_key)
         else:  # manuell: schnelle Quellen sofort, CVSS danach im Hintergrund
             enrich.refresh_kev(session)
@@ -56,11 +60,13 @@ def refresh_feeds(cfg: Config | None = None, *, nvd: bool = True) -> None:
 
 
 def enrich_new_cves(cfg: Config) -> None:
+    key = eff(cfg).nvd_api_key.get_secret_value()
     with session_factory()() as session:
-        enrich.enrich_new(session, cfg.nvd_api_key.get_secret_value())
+        enrich.enrich_new(session, key)
 
 
 async def evaluate_rules(cfg: Config) -> None:
+    cfg = eff(cfg)
     with session_factory()() as session:
         await rules.evaluate(session, cfg)
 
@@ -93,27 +99,57 @@ def trigger_after_change(cfg: Config, delay: int = 5) -> None:
 
 
 def poll_ha(cfg: Config) -> None:
+    current = eff(cfg)
+    if not _configured("homeassistant", current):
+        return
     with session_factory()() as session:
-        homeassistant.poll(session, cfg)
+        homeassistant.poll(session, current)
     trigger_after_change(cfg)
 
 
 def poll_synology(cfg: Config) -> None:
+    current = eff(cfg)
+    if not _configured("synology", current):
+        return
     with session_factory()() as session:
-        synology.poll(session, cfg)
+        synology.poll(session, current)
     trigger_after_change(cfg)
 
 
 def poll_dockhand(cfg: Config) -> None:
+    current = eff(cfg)
+    if not _configured("dockhand", current):
+        return
     with session_factory()() as session:
-        dockhand.poll(session, cfg)
+        dockhand.poll(session, current)
     trigger_after_change(cfg)
 
 
 def poll_proxmox(cfg: Config) -> None:
+    current = eff(cfg)
+    if not _configured("proxmox", current):
+        return
     with session_factory()() as session:
-        proxmox.poll(session, cfg)
+        proxmox.poll(session, current)
     trigger_after_change(cfg)
+
+
+def _configured(source: str, cfg: Config) -> bool:
+    return {"proxmox": cfg.proxmox_configured, "homeassistant": cfg.ha_configured,
+            "synology": True,  # Security-RSS wird auch ohne DSM-Zugang geladen
+            "dockhand": cfg.dockhand_configured}[source]
+
+
+POLLERS = {"proxmox": poll_proxmox, "homeassistant": poll_ha, "synology": poll_synology, "dockhand": poll_dockhand}
+
+
+def trigger_poll(source: str, cfg: Config, delay: int = 1) -> bool:
+    """Abfrage einer Quelle sofort im Hintergrund starten (z. B. nach dem Speichern der Verbindung)."""
+    if _scheduler is None or not _scheduler.running:
+        return False
+    _scheduler.add_job(POLLERS[source], DateTrigger(run_date=datetime.now(_scheduler.timezone) + timedelta(seconds=delay)),
+                       id=f"{source}_manual", args=[cfg], replace_existing=True)
+    return True
 
 
 def schedule_startup_jobs(scheduler: AsyncIOScheduler, cfg: Config) -> None:
@@ -125,18 +161,10 @@ def schedule_startup_jobs(scheduler: AsyncIOScheduler, cfg: Config) -> None:
     if not fresh:
         scheduler.add_job(daily_feeds, DateTrigger(run_date=soon + timedelta(seconds=15)),
                           id="feeds_startup", args=[cfg], replace_existing=True)
-    if cfg.proxmox_configured:
-        scheduler.add_job(poll_proxmox, DateTrigger(run_date=soon + timedelta(seconds=45)),
-                          id="proxmox_startup", args=[cfg], replace_existing=True)
-    if cfg.synology_configured:
-        scheduler.add_job(poll_synology, DateTrigger(run_date=soon + timedelta(seconds=75)),
-                          id="synology_startup", args=[cfg], replace_existing=True)
-    if cfg.ha_configured:
-        scheduler.add_job(poll_ha, DateTrigger(run_date=soon + timedelta(seconds=60)),
-                          id="ha_startup", args=[cfg], replace_existing=True)
-    if cfg.dockhand_configured:
-        scheduler.add_job(poll_dockhand, DateTrigger(run_date=soon + timedelta(seconds=90)),
-                          id="dockhand_startup", args=[cfg], replace_existing=True)
+    # Quellen kurz nach dem Start abfragen (ohne Verbindung tun die Jobs nichts)
+    for i, (source, job) in enumerate(POLLERS.items()):
+        scheduler.add_job(job, DateTrigger(run_date=soon + timedelta(seconds=45 + 15 * i)),
+                          id=f"{source}_startup", args=[cfg], replace_existing=True)
 
 
 def create_scheduler(cfg: Config) -> AsyncIOScheduler:
@@ -161,40 +189,13 @@ def apply_schedule(scheduler: AsyncIOScheduler, cfg: Config, settings: AppSettin
     elif scheduler.get_job(REPORT_JOB):
         scheduler.remove_job(REPORT_JOB)
 
-    if cfg.proxmox_configured:
-        scheduler.add_job(
-            poll_proxmox,
-            args=[cfg],
-            trigger=IntervalTrigger(hours=settings.schedule.poll_interval_hours, timezone=cfg.timezone),
-            id=PROXMOX_JOB,
-            replace_existing=True,
-            coalesce=True,
-            misfire_grace_time=3600,
-        )
-    elif scheduler.get_job(PROXMOX_JOB):
-        scheduler.remove_job(PROXMOX_JOB)
-
-    if cfg.synology_configured:
-        # RSS alle 6 h prüfen, damit neue Hinweise zeitnah gemeldet werden
-        scheduler.add_job(poll_synology, args=[cfg],
-                          trigger=IntervalTrigger(hours=min(6, settings.schedule.poll_interval_hours), timezone=cfg.timezone),
-                          id=SYNOLOGY_JOB, replace_existing=True, coalesce=True, misfire_grace_time=3600)
-    elif scheduler.get_job(SYNOLOGY_JOB):
-        scheduler.remove_job(SYNOLOGY_JOB)
-
-    if cfg.ha_configured:
-        scheduler.add_job(poll_ha, args=[cfg],
-                          trigger=IntervalTrigger(hours=settings.schedule.poll_interval_hours, timezone=cfg.timezone),
-                          id=HA_JOB, replace_existing=True, coalesce=True, misfire_grace_time=3600)
-    elif scheduler.get_job(HA_JOB):
-        scheduler.remove_job(HA_JOB)
-
-    if cfg.dockhand_configured:
-        scheduler.add_job(poll_dockhand, args=[cfg],
-                          trigger=IntervalTrigger(hours=settings.schedule.poll_interval_hours, timezone=cfg.timezone),
-                          id=DOCKHAND_JOB, replace_existing=True, coalesce=True, misfire_grace_time=3600)
-    elif scheduler.get_job(DOCKHAND_JOB):
-        scheduler.remove_job(DOCKHAND_JOB)
+    # Quellen im Abfrage-Intervall (Synology wegen des Security-RSS höchstens alle 6 h)
+    for source, job in POLLERS.items():
+        hours = settings.schedule.poll_interval_hours
+        if source == "synology":
+            hours = min(6, hours)
+        scheduler.add_job(job, args=[cfg], trigger=IntervalTrigger(hours=hours, timezone=cfg.timezone),
+                          id=f"{source}_poll", replace_existing=True, coalesce=True, misfire_grace_time=3600)
 
     scheduler.add_job(enrich_new_cves, IntervalTrigger(minutes=30, timezone=cfg.timezone), id=ENRICH_JOB,
                       args=[cfg], replace_existing=True, coalesce=True)
@@ -214,6 +215,7 @@ def apply_schedule(scheduler: AsyncIOScheduler, cfg: Config, settings: AppSettin
 
 
 async def run_daily_report(cfg: Config, *, force: bool = False) -> notify.SendResult | None:
+    cfg = eff(cfg)
     with session_factory()() as session:
         settings = load_settings(session)
         report = build_daily_report(session, cfg)

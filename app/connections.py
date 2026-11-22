@@ -1,0 +1,231 @@
+"""Verbindungen zu den Quellen – in der Oberfläche gepflegt statt per Umgebungsvariable.
+
+Gespeichert als JSON in ``settings`` (Schlüssel ``connections``); Tokens und Passwörter
+verschlüsselt (siehe ``secretbox``). Leere Felder fallen auf die Umgebungsvariablen zurück,
+damit bestehende Installationen mit ``.env``/Docker-Secrets weiter funktionieren.
+
+``effective_config()`` liefert die Konfiguration aus Umgebung + Oberfläche; alle Abfragen
+und Seiten arbeiten damit.
+"""
+
+import logging
+import re
+from typing import Any
+
+from pydantic import BaseModel, Field, SecretStr, field_validator
+from sqlalchemy.orm import Session
+
+from app import secretbox
+from app.config import Config
+from app.models import SettingRow
+
+log = logging.getLogger(__name__)
+
+KEY = "connections"
+CHECK_TIMEOUT = 10
+_URL_RE = re.compile(r"^https?://[A-Za-z0-9.\-_:\[\]/]+$")
+
+
+def _url(v: str) -> str:
+    v = (v or "").strip().rstrip("/")
+    if v and not _URL_RE.match(v):
+        raise ValueError("Adresse mit http:// oder https:// angeben, z. B. https://192.168.33.10:8006")
+    return v
+
+
+class Source(BaseModel):
+    url: str = ""
+    verify_tls: bool = True
+
+    @field_validator("url")
+    @classmethod
+    def _check_url(cls, v: str) -> str:
+        return _url(v)
+
+
+class Proxmox(Source):
+    token: str = ""  # verschlüsselt
+    ca: str = ""  # verschlüsselt (PEM)
+
+
+class HomeAssistant(Source):
+    token: str = ""
+
+
+class Synology(Source):
+    user: str = ""
+    password: str = ""
+
+
+class Dockhand(Source):
+    token: str = ""
+    auth_header: str = ""
+    auth_prefix: str = ""
+
+
+class Connections(BaseModel):
+    ntfy_token: str = ""
+    nvd_api_key: str = ""
+    proxmox: Proxmox = Proxmox()
+    homeassistant: HomeAssistant = HomeAssistant()
+    synology: Synology = Synology()
+    dockhand: Dockhand = Dockhand()
+    trivy_server: str = ""
+    scans_per_run: int | None = Field(default=None, ge=1, le=200)
+
+    @field_validator("trivy_server")
+    @classmethod
+    def _check_trivy(cls, v: str) -> str:
+        return _url(v)
+
+
+# (Abschnitt, Feld) der verschlüsselten Werte
+SECRET_FIELDS = [(None, "ntfy_token"), (None, "nvd_api_key"), ("proxmox", "token"), ("proxmox", "ca"),
+                 ("homeassistant", "token"), ("synology", "password"), ("dockhand", "token")]
+
+
+def _walk(data: dict, fn) -> dict:
+    out = {k: (dict(v) if isinstance(v, dict) else v) for k, v in data.items()}
+    for section, name in SECRET_FIELDS:
+        target = out if section is None else out.setdefault(section, {})
+        if target.get(name):
+            target[name] = fn(target[name])
+    return out
+
+
+def load(session: Session, cfg: Config) -> Connections:
+    row = session.get(SettingRow, KEY)
+    if row is None:
+        return Connections()
+    try:
+        return Connections.model_validate(_walk(row.value, lambda v: secretbox.decrypt(cfg, v)))
+    except ValueError:
+        log.exception("Gespeicherte Verbindungen ungültig – ignoriert")
+        return Connections()
+
+
+def save(session: Session, cfg: Config, conn: Connections) -> None:
+    data = _walk(conn.model_dump(), lambda v: secretbox.encrypt(cfg, v))
+    row = session.get(SettingRow, KEY)
+    if row is None:
+        session.add(SettingRow(key=KEY, value=data))
+    else:
+        row.value = data
+    session.commit()
+
+
+def overrides(conn: Connections) -> dict[str, Any]:
+    """Nur gesetzte Werte überschreiben die Umgebung."""
+    o: dict[str, Any] = {}
+
+    def put(field: str, value, secret: bool = False):
+        if value not in ("", None):
+            o[field] = SecretStr(value) if secret else value
+
+    put("ntfy_token", conn.ntfy_token, True)
+    put("nvd_api_key", conn.nvd_api_key, True)
+    for prefix, src in (("proxmox", conn.proxmox), ("ha", conn.homeassistant),
+                        ("synology", conn.synology), ("dockhand", conn.dockhand)):
+        if src.url:  # Quelle in der Oberfläche eingerichtet → auch TLS-Einstellung von dort
+            o[f"{prefix}_url"] = src.url
+            o[f"{prefix}_verify_tls"] = src.verify_tls
+    put("proxmox_token", conn.proxmox.token, True)
+    put("proxmox_ca", conn.proxmox.ca.strip(), True)
+    put("ha_token", conn.homeassistant.token, True)
+    put("synology_user", conn.synology.user)
+    put("synology_password", conn.synology.password, True)
+    put("dockhand_token", conn.dockhand.token, True)
+    put("dockhand_auth_header", conn.dockhand.auth_header)
+    put("dockhand_auth_prefix", conn.dockhand.auth_prefix)
+    put("trivy_server", conn.trivy_server)
+    put("scans_per_run", conn.scans_per_run)
+    return o
+
+
+def effective_config(session: Session, base: Config) -> Config:
+    return base.model_copy(update=overrides(load(session, base)))
+
+
+# ---------------------------------------------------------------------------
+# Formular
+# ---------------------------------------------------------------------------
+
+FIELDS = {
+    "proxmox": ["url", "verify_tls", "token", "ca"],
+    "homeassistant": ["url", "verify_tls", "token"],
+    "synology": ["url", "verify_tls", "user", "password"],
+    "dockhand": ["url", "verify_tls", "token", "auth_header", "auth_prefix"],
+    "general": ["ntfy_token", "nvd_api_key", "trivy_server", "scans_per_run"],
+}
+SECRETS = {"token", "ca", "password", "ntfy_token", "nvd_api_key"}
+
+
+def apply_form(conn: Connections, section: str, form) -> Connections:
+    """Formular eines Abschnitts übernehmen. Leere Geheimnis-Felder behalten den alten Wert,
+    außer „löschen“ ist angehakt."""
+    data = conn.model_dump()
+    target = data if section == "general" else data[section]
+    for name in FIELDS[section]:
+        key = f"{section}.{name}"
+        if name == "verify_tls":
+            target[name] = key in form
+        elif name in SECRETS:
+            value = str(form.get(key, "")).strip()
+            if f"{key}.clear" in form:
+                target[name] = ""
+            elif value:
+                target[name] = value
+        elif name == "scans_per_run":
+            value = str(form.get(key, "")).strip()
+            target[name] = int(value) if value.isdigit() else None
+        else:
+            target[name] = str(form.get(key, "")).strip()
+    return Connections.model_validate(data)
+
+
+# ---------------------------------------------------------------------------
+# Verbindung prüfen
+# ---------------------------------------------------------------------------
+
+
+def check(section: str, cfg: Config) -> tuple[bool, str]:
+    """Kurze Probe-Abfrage mit der wirksamen Konfiguration."""
+    try:
+        if section == "proxmox":
+            if not cfg.proxmox_configured:
+                return False, "Adresse und Token fehlen"
+            from app import proxmox
+
+            with proxmox.client(cfg, timeout=CHECK_TIMEOUT) as c:
+                nodes = proxmox._get(c, "/nodes") or []
+            return True, f"Verbunden – {len(nodes)} Knoten"
+        if section == "homeassistant":
+            if not cfg.ha_configured:
+                return False, "Adresse und Token fehlen"
+            from app import homeassistant
+
+            state = homeassistant.fetch(cfg, timeout=CHECK_TIMEOUT)
+            seen = {u["component"] for u in state.updates}
+            missing = [n for n, k in (("Supervisor", "supervisor"), ("OS", "os")) if k not in seen]
+            msg = f"Verbunden – Home Assistant {state.core_version}, {len(state.updates)} Update-Einträge"
+            if missing:
+                msg += f" (nicht sichtbar: {', '.join(missing)} – ggf. Admin-Rechte nötig)"
+            return True, msg
+        if section == "synology":
+            if not cfg.synology_configured:
+                return False, "Adresse, Benutzer und Passwort fehlen"
+            from app import synology
+
+            data = synology.fetch(cfg, timeout=CHECK_TIMEOUT)
+            return True, f"Verbunden – {data['info'].get('model', 'NAS')}, {data['info'].get('version_string', '')}".strip(", ")
+        if section == "dockhand":
+            if not cfg.dockhand_configured:
+                return False, "Adresse und Token fehlen"
+            from app import dockhand
+
+            with dockhand.client(cfg, timeout=CHECK_TIMEOUT) as c:
+                envs = dockhand.as_list(dockhand._get(c, "/api/environments"), "environments")
+            return True, f"Verbunden – {len(envs)} Umgebung{'en' if len(envs) != 1 else ''}"
+        return True, "Gespeichert"
+    except Exception as exc:  # noqa: BLE001 - jede Fehlermeldung anzeigen
+        return False, str(exc)[:300]

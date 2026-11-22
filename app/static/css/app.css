@@ -488,3 +488,12 @@ table.data tr.row-sec td:first-child { box-shadow: inset 3px 0 0 var(--high-text
 .break { word-break: break-all; }
 .stack { display: flex; flex-direction: column; gap: 20px; }
 details.card summary { cursor: pointer; min-height: 24px; }
+.section-title { font-size: 18px; font-weight: 700; }
+textarea { width: 100%; min-height: 72px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 6px;
+  background: var(--surface); color: var(--text); font-family: var(--mono); font-size: 13px; resize: vertical; }
+input[type="password"] { min-height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--border-strong);
+  border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+.check.inline { display: inline-flex; min-height: 0; margin-left: 8px; font-size: 12px; }
+.check.inline input { width: 14px; height: 14px; margin: 0; }
+.htmx-indicator { display: none; }
+.htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline; }

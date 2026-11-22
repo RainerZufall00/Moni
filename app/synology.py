@@ -141,8 +141,8 @@ def _version_key(v: str) -> tuple:
     return tuple(int(x) for x in re.findall(r"\d+", v or ""))
 
 
-def fetch(cfg: Config) -> dict:
-    with httpx.Client(base_url=cfg.synology_url.rstrip("/"), verify=cfg.synology_verify_tls, timeout=60,
+def fetch(cfg: Config, timeout: float = 60) -> dict:
+    with httpx.Client(base_url=cfg.synology_url.rstrip("/"), verify=cfg.synology_verify_tls, timeout=timeout,
                       transport=transport) as c:
         login = _call(c, "SYNO.API.Auth", "login", 6, account=cfg.synology_user,
                       passwd=cfg.synology_password.get_secret_value(), session="Moni", format="sid")
