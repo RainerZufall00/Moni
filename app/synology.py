@@ -66,7 +66,7 @@ def parse_rss(xml_text: str) -> list[dict]:
             "id": m.group(1),
             "title": title[:255],
             "products": [p.strip() for p in m.group(2).split(",") if p.strip()],
-            "link": (item.findtext("link") or "")[:255],
+            "link": link if (link := (item.findtext("link") or "").strip()[:255]).startswith("https://") else "",
             "published": published,
             "summary": desc[:1000],
             "cves": sorted(set(re.findall(r"CVE-\d{4}-\d{4,}", desc)))[:50],

@@ -43,7 +43,7 @@
           {% for f in findings %}
           {% set st = states.get((f.subject, f.cve)) %}
           <tr>
-            <td data-label="CVE"><span class="cve-cell">{{ kev_badge(f) }} {% if f.cve.startswith("CVE-") %}<a class="mono cve" href="/cve/{{ f.cve }}"{% if f.description %} title="{{ f.description[:300] }}"{% endif %}>{{ f.cve }}</a>{% elif f.extra.get("link") %}<a class="mono cve" href="{{ f.extra.link }}" target="_blank" rel="noopener noreferrer" title="{{ f.description[:300] }}">{{ f.cve }}</a>{% else %}<span class="mono cve">{{ f.cve }}</span>{% endif %}</span></td>
+            <td data-label="CVE"><span class="cve-cell">{{ kev_badge(f) }} {% if f.cve.startswith("CVE-") %}<a class="mono cve" href="/cve/{{ f.cve }}"{% if f.description %} title="{{ f.description[:300] }}"{% endif %}>{{ f.cve }}</a>{% elif f.extra.get("link") %}<a class="mono cve" href="{{ f.extra.link | safe_url }}" target="_blank" rel="noopener noreferrer" title="{{ f.description[:300] }}">{{ f.cve }}</a>{% else %}<span class="mono cve">{{ f.cve }}</span>{% endif %}</span></td>
             <td data-label="Betroffen" class="nowrap"><a href="{{ f.url }}">{{ f.subject_name }}</a> <span class="badge badge-{{ stage_badge[f.stage] }}" title="Pangolin-Stufe">{{ f.stage }}</span></td>
             <td data-label="Fix über" class="small mono">{{ f.fix }}</td>
             <td data-label="CVSS">{{ cvss_badge(f.cvss) }}</td>

@@ -71,3 +71,39 @@ def test_openapi_available(client):
     spec = client.get("/api/openapi.json").json()
     assert "/api/v1/settings" in spec["paths"]
     assert json.dumps(spec)  # serialisierbar
+
+
+def test_openapi_requires_login(cfg):
+    cfg.auth_disabled = False
+    cfg.oidc_issuer, cfg.oidc_client_id = "https://id.example.org", "moni"
+    with TestClient(create_app(cfg, start_scheduler=False), follow_redirects=False) as c:
+        assert c.get("/api/openapi.json").status_code == 401
+
+
+def test_safe_url_and_trivy_ref_validation(cfg):
+    import pytest
+
+    from app import trivy
+    from app.templating import safe_url
+
+    assert safe_url("javascript:alert(1)") == "#" and safe_url("https://x.org/a") == "https://x.org/a"
+    for bad in ("--output=/data/x", "-x", "alpine;rm -rf /", ""):
+        with pytest.raises(trivy.TrivyError):
+            trivy.run_trivy(cfg, bad)
+
+
+def test_housekeeping_keeps_notification_state(client):
+    from datetime import timedelta
+
+    from app.db import session_factory
+    from app.housekeeping import cleanup
+    from app.models import NotificationLog, NotificationState, utcnow
+
+    with session_factory()() as s:
+        s.add(NotificationLog(kind="test", priority=3, title="alt", created_at=utcnow() - timedelta(days=200)))
+        s.add(NotificationLog(kind="test", priority=3, title="neu"))
+        s.add(NotificationState(subject="host:1", item="CVE-1", level="kev", notified_at=utcnow() - timedelta(days=900)))
+        s.commit()
+        assert cleanup(s)["pushes"] == 1
+        assert [n.title for n in s.query(NotificationLog)] == ["neu"]
+        assert s.query(NotificationState).count() == 1

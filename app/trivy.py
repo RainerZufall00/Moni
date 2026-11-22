@@ -8,6 +8,7 @@ braucht also keinen Docker-Socket. Gescannt wird nur, was einen Fix hat
 
 import json
 import logging
+import re
 import subprocess
 from collections.abc import Callable
 from datetime import timedelta
@@ -27,8 +28,13 @@ class TrivyError(Exception):
     pass
 
 
+REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]{0,511}$")
+
+
 def run_trivy(cfg: Config, ref: str) -> dict:
     """Trivy-Client aufrufen und das JSON-Ergebnis zurückgeben."""
+    if not REF_RE.match(ref):  # Werte aus Dockhand nie als Option interpretieren lassen
+        raise TrivyError(f"Ungültige Image-Referenz: {ref[:80]!r}")
     cmd = [
         cfg.trivy_bin, "image",
         "--server", cfg.trivy_server,
@@ -40,6 +46,7 @@ def run_trivy(cfg: Config, ref: str) -> dict:
         "--quiet",
         "--timeout", "15m",
         "--cache-dir", cfg.trivy_cache_dir,
+        "--",
         ref,
     ]
     try:

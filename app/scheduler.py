@@ -65,9 +65,17 @@ async def evaluate_rules(cfg: Config) -> None:
         await rules.evaluate(session, cfg)
 
 
+def housekeeping() -> None:
+    from app.housekeeping import cleanup
+
+    with session_factory()() as session:
+        cleanup(session)
+
+
 async def daily_feeds(cfg: Config) -> None:
     await asyncio.to_thread(refresh_feeds, cfg)
     await evaluate_rules(cfg)
+    await asyncio.to_thread(housekeeping)
 
 
 async def after_change(cfg: Config) -> None:

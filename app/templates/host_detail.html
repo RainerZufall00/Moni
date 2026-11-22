@@ -116,7 +116,7 @@
       {% if advisories %}
       <ul class="feed">
         {% for a, hits in advisories %}
-        <li><a href="{{ a.link }}" target="_blank" rel="noopener noreferrer" class="mono">{{ a.id }}</a> <span class="small">{{ hits | join(", ") }}</span><span class="muted small">{{ a.published | local_dt }}{% if a.cves %} · {{ a.cves[:3] | join(", ") }}{% endif %}</span></li>
+        <li><a href="{{ a.link | safe_url }}" target="_blank" rel="noopener noreferrer" class="mono">{{ a.id }}</a> <span class="small">{{ hits | join(", ") }}</span><span class="muted small">{{ a.published | local_dt }}{% if a.cves %} · {{ a.cves[:3] | join(", ") }}{% endif %}</span></li>
         {% endfor %}
       </ul>
       {% else %}<p class="muted small">Keine Hinweise der letzten 12 Monate zu DSM oder installierten Paketen.</p>{% endif %}

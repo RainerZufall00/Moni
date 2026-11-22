@@ -44,6 +44,7 @@ def _session_secret(cfg: Config) -> str:
 def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> FastAPI:
     cfg = cfg or get_config()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # keine Request-Zeilen (URLs) im Log
     if cfg.auth_disabled:
         log.warning("MONI_AUTH_DISABLED ist gesetzt – Login abgeschaltet. Nur für die Entwicklung!")
 
@@ -73,7 +74,7 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
         description="Homelab Update-Dashboard (nur lesend)",
         docs_url=None,
         redoc_url=None,
-        openapi_url="/api/openapi.json",
+        openapi_url=None,  # nur nach Login, siehe api.docs_router
         lifespan=lifespan,
     )
     app.dependency_overrides[get_config] = lambda: cfg

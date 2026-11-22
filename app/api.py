@@ -154,6 +154,11 @@ def get_host(host_id: int, user: dict = Depends(current_user), db: Session = Dep
     return _host_out(host, detail=True)
 
 
+@docs_router.get("/api/openapi.json")
+def openapi_schema(request: Request, user: dict = Depends(current_user)):
+    return request.app.openapi()
+
+
 @docs_router.get("/api/docs")
 def swagger(user: dict = Depends(current_user)):
     return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Moni API")

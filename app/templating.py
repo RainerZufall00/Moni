@@ -70,7 +70,14 @@ def de_number(value: float | int) -> str:
     return str(value).replace(".", ",")
 
 
+def safe_url(value: str | None) -> str:
+    """Nur http(s)-Links aus fremden Quellen (RSS, Advisories) übernehmen."""
+    value = (value or "").strip()
+    return value if value.lower().startswith(("https://", "http://")) else "#"
+
+
 templates.env.filters["local_dt"] = local_dt
+templates.env.filters["safe_url"] = safe_url
 templates.env.filters["de_number"] = de_number
 templates.env.filters["ago"] = ago
 templates.env.globals["version"] = __version__
