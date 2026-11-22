@@ -1,4 +1,5 @@
 import logging
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -23,7 +24,14 @@ def init_engine(database_url: str) -> Engine:
     if database_url.startswith("sqlite:///"):
         path = database_url.removeprefix("sqlite:///")
         if path and path != ":memory:":
-            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            folder = Path(path).parent
+            folder.mkdir(parents=True, exist_ok=True)
+            if not os.access(folder, os.W_OK):
+                raise SystemExit(
+                    f"Moni: Datenordner {folder} ist für UID {os.getuid()} nicht beschreibbar. "
+                    "Compose-Datei mit cap_add CHOWN/SETUID/SETGID verwenden (siehe compose.dockhand.yaml) "
+                    "oder den Ordner bzw. das Volume der UID 10001 geben."
+                )
     engine = create_engine(
         database_url,
         connect_args={"check_same_thread": False, "timeout": 30} if database_url.startswith("sqlite") else {},
