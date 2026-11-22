@@ -195,7 +195,7 @@ def effective_interval(host: Host, default_hours: int) -> int:
 
 def default_interval(host: Host, settings) -> int:
     """Erwartetes Meldeintervall: Push-Intervall der Hosts bzw. Abfrage-Intervall für Proxmox."""
-    if host.kind == "proxmox":
+    if host.kind != "agent":  # per API abgefragt (Proxmox, Home Assistant)
         return settings.schedule.poll_interval_hours
     return settings.schedule.host_interval_hours
 

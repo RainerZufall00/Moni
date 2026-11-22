@@ -87,6 +87,11 @@ Neu gegenüber vorhandenen Tools (Dockhand, PatchMon usw.) ist vor allem:
 - Optional: HA-Alerts (alerts.home-assistant.io) mit den installierten Integrationen (`GET /api/config`) abgleichen
 - Moni braucht ausgehend `api.github.com` bzw. `api.osv.dev`
 
+**Umsetzung (Schritt 3b):** HA wird als System (`kind=homeassistant`, Stufe 2 voreingestellt) geführt; Updates erscheinen
+als Pakete (Add-ons/HACS mit „kein Feed“), Funde als CVEs mit Fix. Core-Hinweise über OSV (echte Daten getestet),
+Supervisor/OS über die GitHub-API (in der Entwicklungsumgebung nicht erreichbar, gegen das dokumentierte Format getestet).
+CVSS aus dem Advisory, falls die NVD keinen Wert hat. HA-Alerts und CVEs aus OS-Release-Notes: noch nicht umgesetzt.
+
 ### 3. Container (Dockhand)
 - **Admin-Token** von Dockhand (Rollen/RBAC gibt es nur in der Enterprise-Version)
   - Eigener Dockhand-User nur fürs Dashboard
@@ -214,7 +219,7 @@ Konfiguration). Die Tabelle zeigt die Vorgaben.
 1. [x] Grundgerüst: FastAPI, SQLite, Web-UI (htmx), OIDC mit Pocket ID, ntfy-Anbindung, Einstellungen, PWA
 2. [x] Push-Script für die Debian-Hosts + zentrale CVE-Berechnung über den Debian Security Tracker
 3. [x] Proxmox-Host per API (gleiche CVE-Logik)
-   - [ ] **3b:** Home Assistant per REST-API + GitHub-Advisories/OSV
+   - [x] **3b:** Home Assistant per REST-API + GitHub-Advisories/OSV
 4. [x] CVE-Anreicherung mit KEV und EPSS, Benachrichtigungsregeln, Sammelbericht, Alarm für stille Hosts
 5. [x] Dockhand-Anbindung und Image-Vergleich mit Trivy
 6. [ ] DSM (Updates + Advisory-RSS)

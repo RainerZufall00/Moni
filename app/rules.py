@@ -63,10 +63,16 @@ def host_findings(session: Session) -> list[Finding]:
     rows = session.execute(
         select(HostCVE, Host).join(Host).where(HostCVE.resolved_at.is_(None))
     ).all()
+    ha_cvss = {}
+    if any(h.kind == "homeassistant" for _, h in rows):
+        from app.homeassistant import advisory_cvss
+
+        ha_cvss = advisory_cvss(session)
     return [
         Finding(subject=f"host:{h.id}", subject_name=h.name, url=f"/systeme/{h.id}", stage=h.stage,
                 cve=c.cve, fix=f"{c.source} {c.fixed_version}", first_seen=c.first_seen,
-                kind="proxmox" if h.kind == "proxmox" else "host", extra={"urgency": c.urgency})
+                kind="proxmox" if h.kind == "proxmox" else "host", extra={"urgency": c.urgency},
+                cvss=ha_cvss.get(c.cve) if h.kind == "homeassistant" else None)
         for c, h in rows
     ]
 
@@ -253,7 +259,7 @@ async def check_stale(session: Session, cfg: Config, s: AppSettings, target, bas
     for host in session.scalars(select(Host).where(Host.last_seen_at.is_not(None), Host.stale_notified_at.is_(None))):
         if not is_stale(host, default_interval(host, s), rule.factor):
             continue
-        what = "wird nicht mehr abgefragt" if host.kind == "proxmox" else "meldet sich nicht mehr"
+        what = "meldet sich nicht mehr" if host.kind == "agent" else "wird nicht mehr abgefragt"
         since = host.last_seen_at.astimezone(ZoneInfo(cfg.timezone)).strftime("%d.%m. %H:%M")
         msg = f"Letzte Meldung: {since}."
         if host.poll_error:

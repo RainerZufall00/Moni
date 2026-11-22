@@ -127,7 +127,7 @@ class HostPackage(Base):
     @property
     def tracked(self) -> bool:
         """Nur Debian-Pakete lassen sich mit dem Security Tracker abgleichen."""
-        return self.origin.lower() not in ("proxmox", "unknown")
+        return self.origin.lower() not in ("proxmox", "unknown", "add-on")
 
     @property
     def origin_label(self) -> str:
@@ -339,3 +339,17 @@ class ImageScan(Base):
     scanned_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     vulns: Mapped[list] = mapped_column(JSON, default=list)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class HaAdvisory(Base):
+    """Sicherheitshinweis zu Home Assistant (Core über OSV, Supervisor/OS über GitHub Advisories)."""
+
+    __tablename__ = "ha_advisories"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)  # GHSA-… bzw. OSV-ID
+    component: Mapped[str] = mapped_column(String(16))  # core | supervisor | os
+    cve: Mapped[str] = mapped_column(String(32), default="")
+    summary: Mapped[str] = mapped_column(Text, default="")
+    ranges: Mapped[list] = mapped_column(JSON, default=list)  # [[introduced, fixed], …]
+    cvss: Mapped[float | None] = mapped_column(nullable=True)
+    url: Mapped[str] = mapped_column(String(255), default="")

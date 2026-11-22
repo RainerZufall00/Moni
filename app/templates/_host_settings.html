@@ -8,6 +8,8 @@
   </div>
   {% if host.kind == "proxmox" %}
   <p class="muted small">Name und Daten kommen vom Proxmox-Knoten „{{ host.node }}“; abgefragt wird im Intervall unter Einstellungen → Zeitplan.</p>
+  {% elif host.kind == "homeassistant" %}
+  <p class="muted small">Daten kommen per REST-API von Home Assistant; abgefragt wird im Intervall unter Einstellungen → Zeitplan.</p>
   {% else %}
   <p class="muted small">Intervall und Adresse übernimmt der Host erst, wenn der Install-Befehl erneut ausgeführt wird (neuer Token).</p>
   {% endif %}

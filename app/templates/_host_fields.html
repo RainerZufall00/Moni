@@ -11,7 +11,7 @@
   <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if form.stage == stage %} checked{% endif %}> {{ label }}</label>
   {% endfor %}
 </fieldset>
-{% if host is not defined or host.kind != "proxmox" %}
+{% if host is not defined or host.kind == "agent" %}
 <div class="field-row">
   <div class="field">
     <label for="host-interval">Push-Intervall (Stunden)</label>

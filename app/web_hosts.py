@@ -13,7 +13,7 @@ from app.auth import current_user
 from app.config import Config, get_config
 from app.db import get_session, session_factory
 from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source, recompute_all, refresh_tracker
-from app import proxmox, rules
+from app import homeassistant, proxmox, rules
 from app.hosts import default_interval, effective_interval, is_stale, release_known, set_token, valid_name
 from app.ingest import base_url
 from app.models import FeedStatus, Host
@@ -121,6 +121,26 @@ def proxmox_ctx(db: Session, cfg: Config) -> dict:
             and not cfg.proxmox_ca.get_secret_value()}
 
 
+def ha_ctx(db: Session, cfg: Config) -> dict:
+    return {"ha_configured": cfg.ha_configured, "ha_url": cfg.ha_url,
+            "ha_host": db.scalar(select(Host).where(Host.kind == "homeassistant")),
+            "ha_feed": db.get(FeedStatus, homeassistant.FEED_NAME)}
+
+
+@router.post("/systeme/homeassistant", response_class=HTMLResponse)
+async def ha_poll_now(request: Request, user: dict = Depends(current_user),
+                      db: Session = Depends(get_session), cfg: Config = Depends(get_config)):
+    def run():
+        with session_factory()() as session:
+            homeassistant.refresh_advisories(session)
+            return homeassistant.poll(session, cfg)
+
+    errors = await run_in_threadpool(run)
+    trigger_after_change(cfg, delay=1)
+    db.expire_all()
+    return _render(request, "_ha_card.html", {**ha_ctx(db, cfg), "poll_errors": errors, "polled": True})
+
+
 @router.post("/systeme/proxmox", response_class=HTMLResponse)
 async def proxmox_poll_now(request: Request, user: dict = Depends(current_user),
                            db: Session = Depends(get_session), cfg: Config = Depends(get_config)):
@@ -143,7 +163,7 @@ def systems(request: Request, user: dict = Depends(current_user), db: Session = 
     views = [host_view(h, settings) for h in hosts]
     views.sort(key=lambda v: (-v.open_cves, v.host.stage, v.host.name))
     return _render(request, "systems.html", _ctx(request, user, page_title="Systeme", views=views,
-                                                  **tracker_ctx(db, cfg), **proxmox_ctx(db, cfg)))
+                                                  **tracker_ctx(db, cfg), **proxmox_ctx(db, cfg), **ha_ctx(db, cfg)))
 
 
 def _refresh_and_recompute(cfg: Config) -> None:
@@ -195,7 +215,7 @@ def _validate_host_form(db: Session, form, host: Host | None = None) -> tuple[di
         if other is not None and other is not host:
             errors["name"] = "Diesen Namen gibt es schon"
     data["stage"] = int(data["stage"]) if data["stage"] in {"1", "2", "3", "4"} else 3
-    if host is not None and host.kind == "proxmox":  # Intervall/Adresse gelten nur für Push-Hosts
+    if host is not None and host.kind != "agent":  # Intervall/Adresse gelten nur für Push-Hosts
         data["interval"], data["moni_url"] = None, ""
         return data, errors
     if not data["interval"].isdigit() or not 1 <= int(data["interval"]) <= 48:
@@ -262,7 +282,7 @@ async def host_update(host_id: int, request: Request, user: dict = Depends(curre
     if not errors:
         host.name = data["name"]
         host.stage = data["stage"]
-        if host.kind != "proxmox":
+        if host.kind == "agent":
             host.moni_url = data["moni_url"]
             host.interval_hours = (None if data["interval"] == settings.schedule.host_interval_hours
                                    else data["interval"])

@@ -284,6 +284,8 @@ def fixed_cves(session: Session, release: str, packages: list[HostPackage]) -> l
 
 def update_host_cves(session: Session, host: Host, now: datetime | None = None) -> int:
     """HostCVE-Einträge an den aktuellen Paketstand anpassen. Gibt die Zahl offener CVEs zurück."""
+    if host.kind == "homeassistant":  # eigene Quelle (Advisories), nicht Debian
+        return sum(1 for c in host.cves if c.resolved_at is None)
     if not tracker_ready(session):
         return sum(1 for c in host.cves if c.resolved_at is None)
     now = now or utcnow()

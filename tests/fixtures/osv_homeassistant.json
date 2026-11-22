@@ -1,0 +1,724 @@
+{
+ "vulns": [
+  {
+   "id": "GHSA-46j8-vpx8-6p72",
+   "aliases": [
+    "CVE-2026-33045",
+    "PYSEC-2026-2516"
+   ],
+   "summary": "Home Assistant has stored XSS in history-graphs",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "2025.02"
+        },
+        {
+         "fixed": "2026.01"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-4ghv-53cq-7wp3",
+   "aliases": [
+    "CVE-2026-91129",
+    "PYSEC-2026-4051"
+   ],
+   "summary": "Home Assistant: mDNS Server-Side Request Forgery",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2026.2.3"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-5hxg-r395-fqxx",
+   "aliases": [
+    "CVE-2026-64825",
+    "PYSEC-2026-3669"
+   ],
+   "summary": "Home Assistant Core vulnerable to Path Traversal via backup upload during onboarding",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2026.6.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-jqpc-rc7g-vf83",
+   "aliases": [
+    "CVE-2023-50715",
+    "PYSEC-2026-1451"
+   ],
+   "summary": "User accounts disclosed to unauthenticated actors on the LAN",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2023.12.3"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-m3pm-rpgg-5wj6",
+   "aliases": [
+    "CVE-2025-25305",
+    "PYSEC-2026-1452"
+   ],
+   "summary": "Home Assistant does not correctly validate SSL for outgoing requests in core and used libs",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2024.1.6"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-mh78-8f49-vjg3",
+   "aliases": [
+    "CVE-2018-21019",
+    "PYSEC-2019-221"
+   ],
+   "summary": "Home Assistant information disclosure vulnerability",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0.67.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-mq77-rv97-285m",
+   "aliases": [
+    "CVE-2025-62172",
+    "PYSEC-2026-1453"
+   ],
+   "summary": "Home Assistant has Stored XSS vulnerability in Energy dashboard from Energy Entity Name",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "2025.1.0"
+        },
+        {
+         "fixed": "2025.10.2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-pp3g-xmm4-5cw9",
+   "aliases": [
+    "CVE-2025-65713",
+    "PYSEC-2026-1454"
+   ],
+   "summary": "Home Assistant Core before is vulnerable to Directory Traversal",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2025.8.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-qhhj-7hrc-gqj5",
+   "aliases": [
+    "CVE-2023-41893",
+    "PYSEC-2023-214"
+   ],
+   "summary": "Home Assistant vulnerable to account takeover via auth_callback login",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2023.9.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-r584-6283-p7xc",
+   "aliases": [
+    "CVE-2026-33044",
+    "PYSEC-2026-2517"
+   ],
+   "summary": "Home Assistant has stored XSS in Map-card through malicious device name",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "2020.02"
+        },
+        {
+         "fixed": "2026.01"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-wx4m-69m9-gx3m",
+   "aliases": [
+    "CVE-2026-91130",
+    "PYSEC-2026-4052"
+   ],
+   "summary": "Home Assistant: XSS in Statistics Graph Card",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2026.7.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GHSA-x84v-g949-293w",
+   "aliases": [
+    "CVE-2026-54317",
+    "PYSEC-2026-241"
+   ],
+   "summary": "Home Assistant: Konnected alarm-panel switch state and zone topology disclosed to unauthenticated actors on the LAN",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2026.6.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2019-221",
+   "aliases": [
+    "CVE-2018-21019",
+    "GHSA-mh78-8f49-vjg3"
+   ],
+   "summary": "",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "0.67.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2023-214",
+   "aliases": [
+    "CVE-2023-41893",
+    "GHSA-qhhj-7hrc-gqj5"
+   ],
+   "summary": "",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2023.9.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2026-1451",
+   "aliases": [
+    "CVE-2023-50715",
+    "GHSA-jqpc-rc7g-vf83"
+   ],
+   "summary": "User accounts disclosed to unauthenticated actors on the LAN",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2023.12.3"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2026-1452",
+   "aliases": [
+    "CVE-2025-25305",
+    "GHSA-m3pm-rpgg-5wj6"
+   ],
+   "summary": "Home Assistant does not correctly validate SSL for outgoing requests in core and used libs",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2024.1.6"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2026-1453",
+   "aliases": [
+    "CVE-2025-62172",
+    "GHSA-mq77-rv97-285m"
+   ],
+   "summary": "Home Assistant has Stored XSS vulnerability in Energy dashboard from Energy Entity Name",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "2025.1.0"
+        },
+        {
+         "fixed": "2025.10.2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2026-1454",
+   "aliases": [
+    "CVE-2025-65713",
+    "GHSA-pp3g-xmm4-5cw9"
+   ],
+   "summary": "Home Assistant Core before is vulnerable to Directory Traversal",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2025.8.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2026-241",
+   "aliases": [
+    "CVE-2026-54317",
+    "GHSA-x84v-g949-293w"
+   ],
+   "summary": "",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2026.6.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2026-2516",
+   "aliases": [
+    "CVE-2026-33045",
+    "GHSA-46j8-vpx8-6p72"
+   ],
+   "summary": "Home Assistant has stored XSS in history-graphs",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "2025.02"
+        },
+        {
+         "fixed": "2026.01"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2026-2517",
+   "aliases": [
+    "CVE-2026-33044",
+    "GHSA-r584-6283-p7xc"
+   ],
+   "summary": "Home Assistant has stored XSS in Map-card through malicious device name",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "2020.02"
+        },
+        {
+         "fixed": "2026.01"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2026-3669",
+   "aliases": [
+    "CVE-2026-64825",
+    "GHSA-5hxg-r395-fqxx"
+   ],
+   "summary": "Home Assistant Core vulnerable to Path Traversal via backup upload during onboarding",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2026.6.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2026-4051",
+   "aliases": [
+    "CVE-2026-91129",
+    "GHSA-4ghv-53cq-7wp3"
+   ],
+   "summary": "Home Assistant: mDNS Server-Side Request Forgery",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2026.2.3"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PYSEC-2026-4052",
+   "aliases": [
+    "CVE-2026-91130",
+    "GHSA-wx4m-69m9-gx3m"
+   ],
+   "summary": "Home Assistant: XSS in Statistics Graph Card",
+   "affected": [
+    {
+     "package": {
+      "name": "homeassistant",
+      "ecosystem": "PyPI",
+      "purl": "pkg:pypi/homeassistant"
+     },
+     "ranges": [
+      {
+       "type": "ECOSYSTEM",
+       "events": [
+        {
+         "introduced": "0"
+        },
+        {
+         "fixed": "2026.7.0"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

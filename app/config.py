@@ -67,6 +67,11 @@ class Config(BaseSettings):
     trivy_cache_dir: str = "/tmp/trivy-cache"
     scans_per_run: int = Field(default=20, description="Höchstzahl Trivy-Scans je Abfrage (Registry-Limits)")
 
+    # Home Assistant (REST-API, Long-Lived Access Token eines eigenen Benutzers)
+    ha_url: str = Field(default="", description="z. B. http://192.168.33.40:8123")
+    ha_token: SecretStr = SecretStr("")
+    ha_verify_tls: bool = True
+
     # NVD-API-Key (optional): 50 statt 5 Anfragen je 30 s für CVSS
     nvd_api_key: SecretStr = SecretStr("")
 
@@ -74,7 +79,7 @@ class Config(BaseSettings):
     auth_disabled: bool = False
 
     @field_validator("session_secret", "oidc_client_secret", "ntfy_token", "proxmox_token", "proxmox_ca",
-                     "nvd_api_key", "dockhand_token",
+                     "nvd_api_key", "dockhand_token", "ha_token",
                      mode="before")
     @classmethod
     def _strip_secret(cls, v):
@@ -88,6 +93,10 @@ class Config(BaseSettings):
     @property
     def proxmox_configured(self) -> bool:
         return bool(self.proxmox_url and self.proxmox_token.get_secret_value())
+
+    @property
+    def ha_configured(self) -> bool:
+        return bool(self.ha_url and self.ha_token.get_secret_value())
 
     @property
     def dockhand_configured(self) -> bool:

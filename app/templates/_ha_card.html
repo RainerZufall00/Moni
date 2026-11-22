@@ -1,0 +1,21 @@
+{% from "_macros.html" import icon %}
+<section class="card card-pad" id="ha-card">
+  <div class="row-between wrap">
+    <div class="stack-xs">
+      <h2>Home Assistant</h2>
+      {% if ha_configured %}
+        <span class="muted small">{{ ha_url }}{% if ha_host and ha_host.last_seen_at %} · abgefragt {{ ha_host.last_seen_at | ago }}{% endif %}{% if ha_feed and ha_feed.entries %} · {{ ha_feed.entries }} Sicherheitshinweise (Stand {{ ha_feed.updated_at | local_dt }}){% endif %}</span>
+        {% if ha_host and ha_host.poll_error %}<span class="text-crit small">{{ ha_host.poll_error }}</span>{% endif %}
+        {% if ha_feed and ha_feed.error %}<span class="text-med small">Hinweise: {{ ha_feed.error }}</span>{% endif %}
+        {% if polled and not poll_errors %}<span class="text-ok small" role="status">Abfrage erfolgreich</span>{% endif %}
+      {% else %}
+        <span class="muted small">Nicht konfiguriert. In Home Assistant einen eigenen Benutzer anlegen, für ihn einen Long-Lived Access Token erzeugen, <code>MONI_HA_URL</code> setzen und den Token als Secret <code>moni_ha_token</code> hinterlegen.</span>
+      {% endif %}
+    </div>
+    {% if ha_configured %}
+    <button type="button" class="btn" hx-post="/systeme/homeassistant" hx-target="#ha-card" hx-swap="outerHTML" hx-disabled-elt="this">
+      {{ icon("refresh", 16) }} Jetzt abfragen
+    </button>
+    {% endif %}
+  </div>
+</section>

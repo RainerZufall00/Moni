@@ -11,7 +11,7 @@ from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy import select
 
-from app import debian, dockhand, enrich, notify, proxmox, rules
+from app import debian, dockhand, enrich, homeassistant, notify, proxmox, rules
 from app.config import Config
 from app.db import session_factory
 from app.models import FeedStatus, Host, utcnow
@@ -24,6 +24,7 @@ REPORT_JOB = "daily_report"
 FEEDS_JOB = "feeds_refresh"
 PROXMOX_JOB = "proxmox_poll"
 DOCKHAND_JOB = "dockhand_poll"
+HA_JOB = "ha_poll"
 ENRICH_JOB = "enrich_new"
 EVALUATE_JOB = "evaluate"
 AFTER_CHANGE_JOB = "after_change"
@@ -82,6 +83,12 @@ def trigger_after_change(cfg: Config, delay: int = 5) -> None:
                        id=AFTER_CHANGE_JOB, args=[cfg], replace_existing=True)
 
 
+def poll_ha(cfg: Config) -> None:
+    with session_factory()() as session:
+        homeassistant.poll(session, cfg)
+    trigger_after_change(cfg)
+
+
 def poll_dockhand(cfg: Config) -> None:
     with session_factory()() as session:
         dockhand.poll(session, cfg)
@@ -106,6 +113,9 @@ def schedule_startup_jobs(scheduler: AsyncIOScheduler, cfg: Config) -> None:
     if cfg.proxmox_configured:
         scheduler.add_job(poll_proxmox, DateTrigger(run_date=soon + timedelta(seconds=45)),
                           id="proxmox_startup", args=[cfg], replace_existing=True)
+    if cfg.ha_configured:
+        scheduler.add_job(poll_ha, DateTrigger(run_date=soon + timedelta(seconds=60)),
+                          id="ha_startup", args=[cfg], replace_existing=True)
     if cfg.dockhand_configured:
         scheduler.add_job(poll_dockhand, DateTrigger(run_date=soon + timedelta(seconds=90)),
                           id="dockhand_startup", args=[cfg], replace_existing=True)
@@ -145,6 +155,13 @@ def apply_schedule(scheduler: AsyncIOScheduler, cfg: Config, settings: AppSettin
         )
     elif scheduler.get_job(PROXMOX_JOB):
         scheduler.remove_job(PROXMOX_JOB)
+
+    if cfg.ha_configured:
+        scheduler.add_job(poll_ha, args=[cfg],
+                          trigger=IntervalTrigger(hours=settings.schedule.poll_interval_hours, timezone=cfg.timezone),
+                          id=HA_JOB, replace_existing=True, coalesce=True, misfire_grace_time=3600)
+    elif scheduler.get_job(HA_JOB):
+        scheduler.remove_job(HA_JOB)
 
     if cfg.dockhand_configured:
         scheduler.add_job(poll_dockhand, args=[cfg],

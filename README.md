@@ -51,6 +51,12 @@ Schritt 5:
   oder eine behobene CVE in KEV steht bzw. über den CVSS/EPSS-Schwellen liegt
 - Ohne neues Image: offene CVEs nur in der Anzeige („Ohne Fix“), kein Push
 
+Schritt 3b:
+
+- Home Assistant (HAOS) per REST-API: Updates für Core, Supervisor, OS, Add-ons und HACS
+- Sicherheitshinweise für Core (OSV.dev) sowie Supervisor und OS (GitHub Security Advisories);
+  behebt ein verfügbares Update einen Hinweis, gelten dieselben Regeln wie bei den Hosts
+
 ## Host anbinden
 
 1. In Moni unter **Systeme → Host hinzufügen** Namen, Pangolin-Stufe und die Adresse eintragen,
@@ -98,6 +104,18 @@ und in `.env` `MONI_PROXMOX_URL=https://<proxmox-ip>:8006` setzen. Moni fragt im
 unter Einstellungen → Zeitplan ab (Standard 6 h), sofort über Systeme → „Jetzt abfragen“.
 Alle Knoten eines Clusters erscheinen als eigene Systeme (Pangolin-Stufe 4 voreingestellt).
 
+## Home Assistant anbinden
+
+1. In Home Assistant einen eigenen Benutzer für Moni anlegen und als dieser Benutzer unter
+   *Profil → Sicherheit* einen Long-Lived Access Token erzeugen.
+2. Token als `secrets/moni_ha_token` ablegen, `MONI_HA_URL=http://<ha-ip>:8123` in `.env` setzen
+   (direkt im LAN – über Pangolin würde dessen Anmeldung die API-Aufrufe abfangen).
+3. Unter **Systeme → Home Assistant → Jetzt abfragen** prüfen. Sieht der Benutzer die Updates für
+   Supervisor, OS oder Add-ons nicht, braucht er Admin-Rechte (Moni liest trotzdem nur).
+
+Kein Zugriff auf die VM, kein SSH, keine Rechte in Proxmox nötig. Moni braucht ausgehend
+`api.osv.dev` und `api.github.com` für die Sicherheitshinweise.
+
 ## Dockhand anbinden
 
 1. In Dockhand einen eigenen Benutzer nur für Moni anlegen und für ihn einen API-Token erzeugen.
@@ -126,7 +144,7 @@ und werden derzeit nicht gescannt. Damit Docker-Hub-Limits nicht greifen, scannt
    printf '%s' '<ntfy-Zugriffstoken>'         > secrets/moni_ntfy_token           # leer = ohne Token
    touch secrets/moni_proxmox_token secrets/moni_proxmox_ca                     # leer = ohne Proxmox
    printf '%s' '<NVD-API-Key>'               > secrets/moni_nvd_api_key          # optional, siehe unten
-   touch secrets/moni_dockhand_token                                            # leer = ohne Dockhand
+   touch secrets/moni_dockhand_token secrets/moni_ha_token                     # leer = ohne Dockhand/HA
    chmod 600 secrets/*
    ```
 4. `docker compose up -d --build`
