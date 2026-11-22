@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, page_head, priority_badge, empty_state %}
+{% block content %}
+{{ page_head("Risikoübersicht", "Nur CVEs mit verfügbarem Fix · " ~ stand) }}
+
+<section class="tiles" aria-label="Risikostufen">
+  <div class="tile tile-crit">
+    <span class="tile-label">Sofort · KEV</span>
+    <span class="tile-value">{{ counts.kev }}</span>
+    <span class="tile-sub">gemeldet mit Priorität {{ settings.rules.kev.priority }}</span>
+  </div>
+  <div class="tile tile-high">
+    <span class="tile-label">Hoch · Stufe {{ settings.rules.high_risk.stages | join("–") or "–" }}</span>
+    <span class="tile-value">{{ counts.high }}</span>
+    <span class="tile-sub">CVSS ≥ {{ settings.rules.high_risk.cvss_min | de_number }} oder EPSS ≥ {{ settings.rules.high_risk.epss_min_percent | de_number }} %</span>
+  </div>
+  <div class="tile tile-info">
+    <span class="tile-label">Sammelbericht</span>
+    <span class="tile-value">{{ counts.report }}</span>
+    <span class="tile-sub">{{ next_report or "abgeschaltet" }}</span>
+  </div>
+  <div class="tile">
+    <span class="tile-label">Ohne Fix</span>
+    <span class="tile-value">{{ counts.unfixed }}</span>
+    <span class="tile-sub">nur Anzeige · kein Push</span>
+  </div>
+</section>
+
+<div class="split">
+  <section class="card split-main">
+    <div class="card-head">
+      <h2>Priorisierte CVEs</h2>
+      <span class="muted">sortiert nach KEV, CVSS/EPSS und Stufe</span>
+    </div>
+    {{ empty_state("shield-alert", "Noch keine Daten", "Sobald die ersten Hosts melden, stehen hier die CVEs mit verfügbarem Fix.") }}
+  </section>
+
+  <div class="split-side">
+    <section class="card">
+      <div class="card-head"><h2>Systemstatus</h2></div>
+      {{ empty_state("server", "Noch keine Systeme", "Hosts werden unter Systeme angelegt.") }}
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Letzte Pushes</h2>
+        <a href="/pushes">Alle</a>
+      </div>
+      {% if pushes %}
+      <ol class="feed">
+        {% for p in pushes %}
+        <li>
+          <span>{{ priority_badge(p.priority) }} {{ p.title }}{% if not p.ok %} <span class="badge badge-crit">fehlgeschlagen</span>{% endif %}</span>
+          <span class="muted">{{ p.created_at | local_dt }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      {{ empty_state("bell", "Noch nichts gesendet", "Test-Push unter Einstellungen.") }}
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

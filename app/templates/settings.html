@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, page_head %}
+{% block content %}
+{{ page_head("Einstellungen", "Pushes, Sammelbericht und Zeitplan") }}
+
+{% include "_settings_form.html" %}
+
+<div class="settings-grid">
+  <section class="card card-pad">
+    <h2>Darstellung</h2>
+    <fieldset class="segmented" data-theme-choice>
+      <legend class="sr-only">Farbschema</legend>
+      <label><input type="radio" name="theme" value="auto"> Automatisch</label>
+      <label><input type="radio" name="theme" value="light"> Hell</label>
+      <label><input type="radio" name="theme" value="dark"> Dunkel</label>
+    </fieldset>
+    <p class="muted small">Automatisch folgt der Einstellung von iOS bzw. dem Betriebssystem. Die Wahl gilt für dieses Gerät.</p>
+  </section>
+
+  <section class="card card-pad">
+    <h2>Konto</h2>
+    <p>{{ user.name }}{% if user.email %} <span class="muted">· {{ user.email }}</span>{% endif %}</p>
+    <form method="post" action="/logout">
+      <button type="submit" class="btn">{{ icon("log-out", 16) }} Abmelden</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

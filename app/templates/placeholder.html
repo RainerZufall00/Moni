@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, empty_state %}
+{% block content %}
+{{ page_head(page_title, subtitle) }}
+<section class="card">
+  {{ empty_state(empty_icon, empty_title, empty_text) }}
+</section>
+{% endblock %}

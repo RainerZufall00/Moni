@@ -1,0 +1,144 @@
+{% from "_macros.html" import icon %}
+{% macro err(path) -%}{% if errors and errors.get(path) %}<span class="field-error" role="alert">{{ errors[path] }}</span>{% endif %}{%- endmacro %}
+{% macro priority_select(name, value, id=None) -%}
+<select name="{{ name }}"{% if id %} id="{{ id }}"{% else %} aria-label="Priorität"{% endif %}>
+  {% for p, label in priority_labels.items() %}<option value="{{ p }}"{% if p == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+</select>
+{%- endmacro %}
+{% macro switch(name, checked, label) -%}
+<label class="switch"><input type="checkbox" name="{{ name }}"{% if checked %} checked{% endif %}><span class="switch-track" aria-hidden="true"></span><span class="sr-only">{{ label }}</span></label>
+{%- endmacro %}
+
+<form id="settings-form" class="settings-form" hx-post="/einstellungen" hx-target="this" hx-swap="outerHTML">
+  {% if errors %}<p class="alert alert-crit" role="alert">Bitte die markierten Felder prüfen – nichts wurde gespeichert.</p>{% endif %}
+
+  <div class="settings-grid">
+    <section class="card card-pad">
+      <h2>ntfy</h2>
+      <div class="field">
+        <label for="ntfy-url">Server</label>
+        <input id="ntfy-url" name="ntfy.url" type="url" value="{{ s.ntfy.url }}" placeholder="{{ defaults.ntfy_url }}" autocomplete="off">
+        {{ err("ntfy.url") }}
+      </div>
+      <div class="field">
+        <label for="ntfy-topic">Topic</label>
+        <input id="ntfy-topic" name="ntfy.topic" type="text" value="{{ s.ntfy.topic }}" placeholder="{{ defaults.ntfy_topic or 'z. B. homelab-updates' }}" autocomplete="off">
+        {{ err("ntfy.topic") }}
+      </div>
+      <p class="muted small">Leer = Vorgabe aus der Umgebung. Der Zugriffstoken kommt aus dem Docker-Secret <code>moni_ntfy_token</code>{% if defaults.ntfy_token_set %} (gesetzt){% else %} (nicht gesetzt){% endif %}.</p>
+      <div class="btn-row">
+        <button type="button" class="btn" hx-post="/einstellungen/test-push" hx-target="#toast" hx-swap="innerHTML">{{ icon("send", 16) }} Test-Push senden</button>
+      </div>
+    </section>
+
+    <section class="card card-pad">
+      <h2>Sammelbericht</h2>
+      <div class="row-between">
+        <span>Täglich senden</span>
+        {{ switch("report.enabled", s.report.enabled, "Sammelbericht täglich senden") }}
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="report-time">Uhrzeit</label>
+          <input id="report-time" name="report.time" type="time" value="{{ s.report.time }}" required>
+          {{ err("report.time") }}
+        </div>
+        <div class="field">
+          <label for="report-prio">Priorität</label>
+          {{ priority_select("report.priority", s.report.priority, "report-prio") }}
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" name="report.send_when_empty"{% if s.report.send_when_empty %} checked{% endif %}> Auch senden, wenn nichts ansteht</label>
+      <p class="muted small">Zeitzone: {{ defaults.timezone }}{% if next_report %} · nächster Bericht {{ next_report }}{% endif %}</p>
+      <div class="btn-row">
+        <button type="button" class="btn" hx-post="/einstellungen/bericht-senden" hx-target="#toast" hx-swap="innerHTML">{{ icon("file-text", 16) }} Bericht jetzt senden</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Sofort-Pushes</h2>
+      <span class="muted">Was nicht sofort gemeldet wird, landet im Sammelbericht</span>
+    </div>
+    <ul class="rules">
+      {% for key, (title, desc) in rule_texts.items() %}
+      {% set rule = s.rules[key] %}
+      <li class="rule">
+        <div class="rule-main">
+          {{ switch("rules." ~ key ~ ".enabled", rule.enabled, title) }}
+          <div class="rule-text">
+            <span class="rule-title">{{ title }}</span>
+            <span class="muted small">{{ desc }}</span>
+          </div>
+          {{ priority_select("rules." ~ key ~ ".priority", rule.priority) }}
+        </div>
+        {% if key == "high_risk" %}
+        <div class="rule-extra">
+          <div class="field">
+            <label for="hr-cvss">CVSS ab</label>
+            <input id="hr-cvss" name="rules.high_risk.cvss_min" type="text" inputmode="decimal" value="{{ rule.cvss_min | de_number }}">
+            {{ err("rules.high_risk.cvss_min") }}
+          </div>
+          <div class="field">
+            <label for="hr-epss">oder EPSS ab (%)</label>
+            <input id="hr-epss" name="rules.high_risk.epss_min_percent" type="text" inputmode="decimal" value="{{ rule.epss_min_percent | de_number }}">
+            {{ err("rules.high_risk.epss_min_percent") }}
+          </div>
+          <fieldset class="field stages">
+            <legend>bei Diensten in</legend>
+            {% for stage, label in stage_labels.items() %}
+            <label class="check"><input type="checkbox" name="rules.high_risk.stages" value="{{ stage }}"{% if stage in rule.stages %} checked{% endif %}> {{ label }}</label>
+            {% endfor %}
+          </fieldset>
+        </div>
+        {% elif key == "host_stale" %}
+        <div class="rule-extra">
+          <div class="field">
+            <label for="stale-factor">Alarm nach dem x-fachen Intervall</label>
+            <input id="stale-factor" name="rules.host_stale.factor" type="text" inputmode="decimal" value="{{ rule.factor | de_number }}">
+            {{ err("rules.host_stale.factor") }}
+          </div>
+        </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <div class="settings-grid">
+    <section class="card card-pad">
+      <h2>Erneut melden bei Eskalation</h2>
+      <p class="muted small">Jede Kombination aus System und CVE wird nur einmal gemeldet – außer:</p>
+      <label class="check"><input type="checkbox" name="escalation.new_kev"{% if s.escalation.new_kev %} checked{% endif %}> CVE landet neu in KEV</label>
+      <label class="check"><input type="checkbox" name="escalation.epss_threshold"{% if s.escalation.epss_threshold %} checked{% endif %}> EPSS überschreitet die Schwelle</label>
+      <label class="check"><input type="checkbox" name="escalation.stage_raised"{% if s.escalation.stage_raised %} checked{% endif %}> Dienst wird höher eingestuft (z. B. Stufe 3 → 1)</label>
+    </section>
+
+    <section class="card card-pad">
+      <h2>Zeitplan</h2>
+      <div class="field-row">
+        <div class="field">
+          <label for="poll">Abfrage Proxmox/Dockhand/DSM alle (h)</label>
+          <input id="poll" name="schedule.poll_interval_hours" type="number" min="1" max="24" value="{{ s.schedule.poll_interval_hours }}">
+          {{ err("schedule.poll_interval_hours") }}
+        </div>
+        <div class="field">
+          <label for="hostint">Push-Intervall der Hosts (h)</label>
+          <input id="hostint" name="schedule.host_interval_hours" type="number" min="1" max="48" value="{{ s.schedule.host_interval_hours }}">
+          {{ err("schedule.host_interval_hours") }}
+        </div>
+      </div>
+      <div class="field">
+        <label for="feeds">KEV/EPSS täglich aktualisieren um</label>
+        <input id="feeds" name="schedule.feeds_time" type="time" value="{{ s.schedule.feeds_time }}" required>
+        {{ err("schedule.feeds_time") }}
+      </div>
+    </section>
+  </div>
+
+  <div class="save-bar">
+    <button type="submit" class="btn btn-primary">Speichern</button>
+    {% if saved %}<span class="text-ok" role="status">Gespeichert</span>{% endif %}
+  </div>
+</form>

@@ -1,0 +1,56 @@
+{% from "_macros.html" import icon %}<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}{{ page_title }}{% endblock %} · Moni</title>
+<meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Moni">
+<meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<script src="/static/js/theme.js?v={{ version }}"></script>
+<link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
+<script src="/static/js/htmx.min.js?v=2.0.4" defer></script>
+<script src="/static/js/app.js?v={{ version }}" defer></script>
+</head>
+<body>
+{% block body %}
+<div class="app">
+  <nav class="sidebar" aria-label="Hauptnavigation">
+    <a class="brand" href="/">
+      <span class="brand-logo">{{ icon("shield-check", 20) }}</span>
+      <span class="brand-text">Moni</span>
+    </a>
+    <ul class="nav">
+      {% for item in nav %}
+      <li>
+        <a class="nav-item{% if item.id == active %} is-active{% endif %}" href="{{ item.href }}"{% if item.id == active %} aria-current="page"{% endif %}>
+          {{ icon(item.icon, 20) }}<span class="nav-label">{{ item.label }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="sidebar-foot">
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Darstellung wechseln">
+        <span data-theme-icon="auto">{{ icon("contrast", 18) }}</span>
+        <span data-theme-icon="light">{{ icon("sun", 18) }}</span>
+        <span data-theme-icon="dark">{{ icon("moon", 18) }}</span>
+        <span class="nav-label" data-theme-label>Automatisch</span>
+      </button>
+      {% if user %}<span class="sidebar-user nav-label">{{ user.name }}</span>{% endif %}
+    </div>
+  </nav>
+  <main class="main" id="main">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}
+<div id="toast" class="toast-region" aria-live="polite"></div>
+</body>
+</html>

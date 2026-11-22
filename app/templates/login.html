@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Anmelden{% endblock %}
+{% block body %}
+<main class="login">
+  <div class="login-card card">
+    <span class="brand-logo brand-logo-lg">{{ icon("shield-check", 28) }}</span>
+    <h1>Moni</h1>
+    <p class="muted">Homelab-Updates und Sicherheitslücken</p>
+    {% if message %}<p class="alert alert-{{ message_kind }}" role="status">{{ message }}</p>{% endif %}
+    {% if oidc_configured %}
+    <a class="btn btn-primary btn-block" href="/auth/start{% if next %}?next={{ next | urlencode }}{% endif %}">Mit Pocket ID anmelden</a>
+    {% else %}
+    <p class="alert alert-high">OIDC ist nicht konfiguriert. Setze <code>MONI_OIDC_ISSUER</code> und <code>MONI_OIDC_CLIENT_ID</code>.</p>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

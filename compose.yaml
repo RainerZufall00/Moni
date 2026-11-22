@@ -1,0 +1,35 @@
+# Moni – Deployment im LXC über Dockhand.
+# Secrets liegen als Dateien in ./secrets/ (nicht im Repo, siehe README),
+# alles andere in .env (Vorlage: .env.example).
+services:
+  moni:
+    build: .
+    container_name: moni
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file: .env
+    volumes:
+      - moni-data:/data
+    secrets:
+      - moni_session_secret
+      - moni_oidc_client_secret
+      - moni_ntfy_token
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+secrets:
+  moni_session_secret:
+    file: ./secrets/moni_session_secret
+  moni_oidc_client_secret:
+    file: ./secrets/moni_oidc_client_secret
+  moni_ntfy_token:
+    file: ./secrets/moni_ntfy_token
+
+volumes:
+  moni-data:

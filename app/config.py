@@ -1,0 +1,73 @@
+"""Konfiguration aus Umgebungsvariablen (Präfix MONI_) und Docker-Secrets.
+
+Secrets (Client-Secret, Tokens) werden als Dateien unter /run/secrets gelesen,
+der Dateiname ist der Variablenname in Kleinbuchstaben
+(z. B. /run/secrets/moni_oidc_client_secret).
+Alles, was man im Betrieb ändern will (Push-Regeln, Berichtszeit), liegt dagegen
+in der Datenbank und wird in der Web-UI unter Einstellungen gepflegt.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+SECRETS_DIR = Path("/run/secrets")
+
+
+class Config(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="MONI_",
+        env_file=".env",
+        extra="ignore",
+        secrets_dir=str(SECRETS_DIR) if SECRETS_DIR.is_dir() else None,
+    )
+
+    # Allgemein
+    base_url: str | None = Field(
+        default=None,
+        description="Öffentliche Basis-URL, z. B. https://moni.example.org. "
+        "Ohne Angabe wird sie aus der Anfrage abgeleitet (Proxy-Header).",
+    )
+    database_url: str = "sqlite:///./data/moni.db"
+    timezone: str = "Europe/Berlin"
+    session_secret: SecretStr = SecretStr("")
+    session_days: int = 30
+
+    # OIDC (Pocket ID)
+    oidc_issuer: str = ""
+    oidc_client_id: str = ""
+    oidc_client_secret: SecretStr = SecretStr("")
+    oidc_scopes: str = "openid profile email groups"
+    oidc_allowed_groups: str = Field(
+        default="",
+        description="Kommagetrennt. Leer = jeder erfolgreich angemeldete Benutzer.",
+    )
+
+    # ntfy (Server und Topic sind Vorgaben, in der UI überschreibbar)
+    ntfy_url: str = "https://ntfy.sh"
+    ntfy_topic: str = ""
+    ntfy_token: SecretStr = SecretStr("")
+
+    # Nur für lokale Entwicklung und Tests: Login abschalten.
+    auth_disabled: bool = False
+
+    @field_validator("session_secret", "oidc_client_secret", "ntfy_token", mode="before")
+    @classmethod
+    def _strip_secret(cls, v):
+        # Secret-Dateien enden oft mit Zeilenumbruch
+        return v.strip() if isinstance(v, str) else v
+
+    @property
+    def allowed_groups(self) -> set[str]:
+        return {g.strip() for g in self.oidc_allowed_groups.split(",") if g.strip()}
+
+    @property
+    def oidc_configured(self) -> bool:
+        return bool(self.oidc_issuer and self.oidc_client_id)
+
+
+@lru_cache
+def get_config() -> Config:
+    return Config()

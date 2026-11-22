@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Offline{% endblock %}
+{% block body %}
+<main class="login">
+  <div class="login-card card">
+    <span class="brand-logo brand-logo-lg">{{ icon("wifi-off", 28) }}</span>
+    <h1>Keine Verbindung</h1>
+    <p class="muted">Moni zeigt keine zwischengespeicherten Sicherheitsdaten an, damit du nie einen veralteten Stand siehst. Sobald die Verbindung zurück ist, lädt die Seite neu.</p>
+    <a class="btn btn-primary btn-block" href="/">Erneut versuchen</a>
+  </div>
+</main>
+{% endblock %}
