@@ -16,6 +16,7 @@ from app.config import Config
 from app.debian import URGENCY_RANK, cves_by_source
 from app.hosts import default_interval, is_stale
 from app.models import Host, utcnow
+from app.rules import classify, summary
 from app.settings import load_settings
 
 URGENCY_DE = {"high": "hoch", "medium": "mittel", "low": "niedrig"}
@@ -60,10 +61,23 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
     hosts = session.scalars(select(Host).order_by(Host.stage, Host.name)
                             .options(selectinload(Host.packages), selectinload(Host.cves))).all()
 
+    critical = ReportSection("Offen und kritisch (KEV, CVSS/EPSS über Schwelle)")
     security = ReportSection("Security-Updates")
     other = ReportSection("Sonstige Updates")
     reboot = ReportSection("Reboot nötig")
     stale = ReportSection("Melden sich nicht")
+
+    data = summary(session, settings)
+    crit = [f for f in data["findings"] if classify(f, settings) != "report"]
+    for f in crit[:15]:
+        scores = " · ".join(x for x in [
+            "KEV" if f.kev else "",
+            f"CVSS {f.cvss:.1f}" if f.cvss is not None else "",
+            f"EPSS {f.epss * 100:.1f} %" if f.epss is not None else "",
+        ] if x)
+        critical.lines.append(f"**{f.subject_name}** {f.cve} ({scores}) – {f.fix}, offen seit {_days(f.first_seen, now)}")
+    if len(crit) > 15:
+        critical.lines.append(f"… und {len(crit) - 15} weitere")
 
     for host in hosts:
         if host.last_seen_at is None:
@@ -97,4 +111,10 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
 
     if reboot.lines:
         reboot.lines = [", ".join(reboot.lines)]
-    return Report(title=f"Sammelbericht {today}", sections=[security, stale, reboot, other])
+    sections = [critical, security, stale, reboot, other]
+    sections.extend(extra for provider in REPORT_PROVIDERS for extra in provider(session, settings))
+    return Report(title=f"Sammelbericht {today}", sections=sections)
+
+
+# Weitere Quellen (Container, Home Assistant, DSM) liefern eigene Abschnitte.
+REPORT_PROVIDERS: list = []

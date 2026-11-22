@@ -1,0 +1,255 @@
+import asyncio
+import json
+from datetime import timedelta
+
+import httpx
+import pytest
+
+from app import enrich, rules
+from app.db import session_factory
+from app.models import CveInfo, Host, KevEntry, NotificationState, utcnow
+from app.settings import AppSettings, save_settings
+from tests.test_hosts import create_host, ingest, tracker_loaded  # noqa: F401
+
+NVD_SAMPLE = {
+    "vulnerabilities": [{"cve": {
+        "id": "CVE-2026-0001", "vulnStatus": "Analyzed",
+        "descriptions": [{"lang": "en", "value": "Buffer overflow in OpenSSL."}],
+        "metrics": {
+            "cvssMetricV40": [{"type": "Primary", "cvssData": {"version": "4.0", "baseScore": 9.3, "baseSeverity": "CRITICAL"}}],
+            "cvssMetricV31": [
+                {"type": "Secondary", "cvssData": {"version": "3.1", "baseScore": 7.5, "baseSeverity": "HIGH"}},
+                {"type": "Primary", "cvssData": {"version": "3.1", "baseScore": 9.8, "baseSeverity": "CRITICAL",
+                                                 "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}},
+            ],
+        },
+    }}],
+}
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+@pytest.fixture
+def setup_host(client, tracker_loaded):  # noqa: F811
+    host_id, token, _ = create_host(client, stage="1")
+    ingest(client, token)  # öffnet CVE-2026-0001 (openssl) und CVE-2026-0100 (glibc)
+    return host_id
+
+
+def set_info(cve, cvss=None, epss=None):
+    with session_factory()() as s:
+        info = s.get(CveInfo, cve) or CveInfo(cve=cve)
+        info.cvss, info.epss = cvss, epss
+        s.add(info)
+        s.commit()
+
+
+def add_kev(cve, ransomware=False):
+    with session_factory()() as s:
+        s.add(KevEntry(cve=cve, date_added="2026-11-20", name="Test", ransomware=ransomware))
+        s.commit()
+
+
+def evaluate(cfg):
+    with session_factory()() as s:
+        return run(rules.evaluate(s, cfg))
+
+
+# ---------------------------------------------------------------------------
+# Anreicherung
+# ---------------------------------------------------------------------------
+
+
+def test_pick_cvss_prefers_v31_primary():
+    assert rules  # Modul geladen
+    score, version, vector, sev = enrich.pick_cvss(NVD_SAMPLE["vulnerabilities"][0]["cve"]["metrics"])
+    assert (score, version, sev) == (9.8, "3.1", "CRITICAL") and vector.startswith("CVSS:3.1")
+    assert enrich.pick_cvss({"cvssMetricV40": [{"cvssData": {"baseScore": 6.1, "version": "4.0"}}]})[0] == 6.1
+    assert enrich.pick_cvss({}) is None
+
+
+def test_refresh_kev_epss_nvd(setup_host, monkeypatch):
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if "cisa.gov" in request.url.host:
+            return httpx.Response(200, json={"catalogVersion": "2026.11.20", "vulnerabilities": [
+                {"cveID": "CVE-2026-0001", "dateAdded": "2026-11-20", "vulnerabilityName": "OpenSSL",
+                 "knownRansomwareCampaignUse": "Known"}]})
+        if "first.org" in request.url.host:
+            cves = request.url.params["cve"].split(",")
+            return httpx.Response(200, json={"data": [
+                {"cve": c, "epss": "0.412", "percentile": "0.97"} for c in cves if c == "CVE-2026-0001"]})
+        if "nvd.nist.gov" in request.url.host:
+            if request.url.params["cveId"] == "CVE-2026-0001":
+                return httpx.Response(200, json=NVD_SAMPLE)
+            return httpx.Response(200, json={"vulnerabilities": [{"cve": {"vulnStatus": "Awaiting Analysis",
+                                                                          "metrics": {}, "descriptions": []}}]})
+        return httpx.Response(404)
+
+    enrich.transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(enrich, "sleep", lambda s: None)
+    try:
+        with session_factory()() as s:
+            enrich.enrich_new(s)
+            kev = s.get(KevEntry, "CVE-2026-0001")
+            assert kev and kev.ransomware
+            a, b = s.get(CveInfo, "CVE-2026-0001"), s.get(CveInfo, "CVE-2026-0100")
+            assert a.epss == pytest.approx(0.412) and a.cvss == 9.8 and a.description.startswith("Buffer")
+            assert b.epss is None and b.epss_checked_at is not None and b.cvss is None
+            assert b.nvd_status == "Awaiting Analysis"
+            # nicht bewertete CVEs werden erst nach ~1 Tag erneut gefragt
+            assert enrich.nvd_due(s, ["CVE-2026-0001", "CVE-2026-0100"]) == []
+            b.nvd_checked_at = utcnow() - timedelta(days=2)
+            s.commit()
+            assert enrich.nvd_due(s, ["CVE-2026-0001", "CVE-2026-0100"]) == ["CVE-2026-0100"]
+    finally:
+        enrich.transport = None
+    nvd_calls = [c for c in calls if "nvd" in c.url.host]
+    assert len(nvd_calls) == 2
+
+
+def test_nvd_rate_limit_stops(client, monkeypatch):
+    enrich.transport = httpx.MockTransport(lambda r: httpx.Response(403))
+    monkeypatch.setattr(enrich, "sleep", lambda s: None)
+    try:
+        with session_factory()() as s:
+            assert enrich.refresh_nvd(s, ["CVE-1", "CVE-2"]) == 0
+    finally:
+        enrich.transport = None
+
+
+# ---------------------------------------------------------------------------
+# Regeln
+# ---------------------------------------------------------------------------
+
+
+def test_kev_push_once_grouped(setup_host, cfg, ntfy_calls):
+    add_kev("CVE-2026-0001")
+    add_kev("CVE-2026-0100")
+    evaluate(cfg)
+    assert len(ntfy_calls) == 1  # beide CVEs in einem Push
+    payload = json.loads(ntfy_calls[0].content)
+    assert payload["priority"] == 5 and payload["title"].startswith("KEV: vps-1 – 2 ausgenutzte Lücken")
+    assert "CVE-2026-0001" in payload["message"] and "CVE-2026-0100" in payload["message"]
+    evaluate(cfg)
+    assert len(ntfy_calls) == 1  # nicht erneut
+
+
+def test_high_risk_depends_on_stage_and_thresholds(setup_host, cfg, ntfy_calls):
+    set_info("CVE-2026-0001", cvss=9.8, epss=0.01)
+    set_info("CVE-2026-0100", cvss=5.0, epss=0.02)
+    evaluate(cfg)
+    assert len(ntfy_calls) == 1
+    p = json.loads(ntfy_calls[0].content)
+    assert p["priority"] == 4 and "CVE-2026-0001" in p["message"] and "CVE-2026-0100" not in p["message"]
+
+    # Stufe 3 → kein Sofort-Push für neue Funde
+    with session_factory()() as s:
+        s.get(Host, setup_host).stage = 3
+        s.commit()
+    set_info("CVE-2026-0100", cvss=9.1, epss=0.5)
+    evaluate(cfg)
+    assert len(ntfy_calls) == 1
+
+
+def test_escalations(setup_host, cfg, ntfy_calls):
+    set_info("CVE-2026-0001", cvss=9.8, epss=0.01)
+    evaluate(cfg)
+    assert len(ntfy_calls) == 1
+
+    # EPSS überschreitet die Schwelle → erneut
+    set_info("CVE-2026-0001", cvss=9.8, epss=0.25)
+    evaluate(cfg)
+    assert len(ntfy_calls) == 2 and "EPSS jetzt 25.0 %" in json.loads(ntfy_calls[1].content)["message"]
+
+    # landet in KEV → erneut, als KEV
+    add_kev("CVE-2026-0001")
+    evaluate(cfg)
+    p = json.loads(ntfy_calls[2].content)
+    assert p["priority"] == 5 and "jetzt in KEV" in p["message"]
+
+    evaluate(cfg)
+    assert len(ntfy_calls) == 3
+
+
+def test_stage_raise_escalates(setup_host, cfg, ntfy_calls):
+    with session_factory()() as s:
+        s.get(Host, setup_host).stage = 2
+        s.commit()
+    set_info("CVE-2026-0001", cvss=9.8)
+    evaluate(cfg)
+    with session_factory()() as s:
+        s.get(Host, setup_host).stage = 1
+        s.commit()
+    evaluate(cfg)
+    assert len(ntfy_calls) == 2 and "jetzt Stufe 1 (vorher 2)" in json.loads(ntfy_calls[1].content)["message"]
+
+
+def test_escalation_can_be_disabled(setup_host, cfg, ntfy_calls):
+    with session_factory()() as s:
+        st = AppSettings()
+        st.escalation.epss_threshold = False
+        save_settings(s, st)
+    set_info("CVE-2026-0001", cvss=9.8, epss=0.01)
+    evaluate(cfg)
+    set_info("CVE-2026-0001", cvss=9.8, epss=0.5)
+    evaluate(cfg)
+    assert len(ntfy_calls) == 1
+
+
+def test_disabled_rule_means_report_only(setup_host, cfg, ntfy_calls):
+    with session_factory()() as s:
+        st = AppSettings()
+        st.rules.kev.enabled = False
+        save_settings(s, st)
+    add_kev("CVE-2026-0100")
+    evaluate(cfg)
+    assert ntfy_calls == []
+
+
+def test_failed_push_is_retried(setup_host, cfg):
+    from app import notify
+
+    add_kev("CVE-2026-0001")
+    notify.transport = httpx.MockTransport(lambda r: httpx.Response(500))
+    try:
+        evaluate(cfg)
+    finally:
+        notify.transport = None
+    with session_factory()() as s:
+        assert s.query(NotificationState).count() == 0  # nicht als gemeldet vermerkt
+
+
+def test_stale_alarm_once(setup_host, cfg, ntfy_calls):
+    with session_factory()() as s:
+        s.get(Host, setup_host).last_seen_at = utcnow() - timedelta(hours=13)
+        s.commit()
+    evaluate(cfg)
+    evaluate(cfg)
+    stale = [json.loads(c.content) for c in ntfy_calls if "meldet sich nicht" in json.loads(c.content)["title"]]
+    assert len(stale) == 1 and stale[0]["priority"] == 2
+
+
+def test_dashboard_and_cve_page(setup_host, client, cfg, ntfy_calls):
+    add_kev("CVE-2026-0001", ransomware=True)
+    set_info("CVE-2026-0001", cvss=9.8, epss=0.41)
+    evaluate(cfg)
+    page = client.get("/").text
+    assert 'class="kev"' in page and "9.8" in page and "41,0 %" in page and "gesendet" in page
+    assert "<meter" in page and 'style="' not in page  # CSP: keine Inline-Styles
+    cve = client.get("/cve/CVE-2026-0001").text
+    assert "Betroffene Systeme" in cve and "vps-1" in cve and "Ransomware" in cve
+    assert client.get("/cve/CVE-1999-9999").status_code == 404
+    host = client.get(f"/systeme/{setup_host}").text
+    assert 'href="/cve/CVE-2026-0001"' in host
+
+
+def test_report_has_critical_section(setup_host, client, ntfy_calls):
+    add_kev("CVE-2026-0001")
+    client.post("/einstellungen/bericht-senden")
+    msg = json.loads(ntfy_calls[-1].content)["message"]
+    assert "Offen und kritisch" in msg and "**vps-1** CVE-2026-0001 (KEV)" in msg

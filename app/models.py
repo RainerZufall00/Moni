@@ -216,3 +216,54 @@ class FeedStatus(Base):
     last_modified: Mapped[str] = mapped_column(String(64), default="")
     entries: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+# ---------------------------------------------------------------------------
+# CVE-Bewertung (KEV, EPSS, CVSS) und Benachrichtigungen
+# ---------------------------------------------------------------------------
+
+
+class KevEntry(Base):
+    """CISA Known Exploited Vulnerabilities (täglich komplett ersetzt)."""
+
+    __tablename__ = "kev"
+
+    cve: Mapped[str] = mapped_column(String(32), primary_key=True)
+    date_added: Mapped[str] = mapped_column(String(16), default="")
+    name: Mapped[str] = mapped_column(String(255), default="")
+    ransomware: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CveInfo(Base):
+    """CVSS (NVD) und EPSS (FIRST) je CVE, lokal zwischengespeichert."""
+
+    __tablename__ = "cve_info"
+
+    cve: Mapped[str] = mapped_column(String(32), primary_key=True)
+    cvss: Mapped[float | None] = mapped_column(nullable=True)
+    cvss_version: Mapped[str] = mapped_column(String(8), default="")
+    cvss_vector: Mapped[str] = mapped_column(String(160), default="")
+    severity: Mapped[str] = mapped_column(String(16), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    nvd_status: Mapped[str] = mapped_column(String(32), default="")
+    nvd_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    epss: Mapped[float | None] = mapped_column(nullable=True)
+    epss_percentile: Mapped[float | None] = mapped_column(nullable=True)
+    epss_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class NotificationState(Base):
+    """Was schon gemeldet wurde – pro System und CVE einmal, erneut nur bei Eskalation."""
+
+    __tablename__ = "notification_state"
+    __table_args__ = (UniqueConstraint("subject", "item"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    subject: Mapped[str] = mapped_column(String(64))  # z. B. "host:3", "image:12"
+    item: Mapped[str] = mapped_column(String(64))  # CVE oder Advisory-ID
+    level: Mapped[str] = mapped_column(String(16))  # kev | high | image | dsm | ha
+    kev: Mapped[bool] = mapped_column(Boolean, default=False)
+    epss: Mapped[float] = mapped_column(default=0.0)
+    stage: Mapped[int] = mapped_column(Integer, default=4)
+    notified_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

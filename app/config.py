@@ -56,10 +56,14 @@ class Config(BaseSettings):
     proxmox_verify_tls: bool = True
     proxmox_ca: SecretStr = Field(default=SecretStr(""), description="PEM der Proxmox-CA (pve-root-ca.pem)")
 
+    # NVD-API-Key (optional): 50 statt 5 Anfragen je 30 s für CVSS
+    nvd_api_key: SecretStr = SecretStr("")
+
     # Nur für lokale Entwicklung und Tests: Login abschalten.
     auth_disabled: bool = False
 
     @field_validator("session_secret", "oidc_client_secret", "ntfy_token", "proxmox_token", "proxmox_ca",
+                     "nvd_api_key",
                      mode="before")
     @classmethod
     def _strip_secret(cls, v):

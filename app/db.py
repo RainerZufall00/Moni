@@ -26,7 +26,7 @@ def init_engine(database_url: str) -> Engine:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
         database_url,
-        connect_args={"check_same_thread": False} if database_url.startswith("sqlite") else {},
+        connect_args={"check_same_thread": False, "timeout": 30} if database_url.startswith("sqlite") else {},
     )
     if database_url.startswith("sqlite"):
 

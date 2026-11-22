@@ -17,6 +17,7 @@ services:
       - moni_ntfy_token
       - moni_proxmox_token
       - moni_proxmox_ca
+      - moni_nvd_api_key
     read_only: true
     tmpfs:
       - /tmp
@@ -36,6 +37,8 @@ secrets:
     file: ./secrets/moni_proxmox_token
   moni_proxmox_ca:
     file: ./secrets/moni_proxmox_ca
+  moni_nvd_api_key:
+    file: ./secrets/moni_nvd_api_key
 
 volumes:
   moni-data:

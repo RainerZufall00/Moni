@@ -468,3 +468,19 @@ table.data tr.row-sec td:first-child { box-shadow: inset 3px 0 0 var(--high-text
 .dot-still { background: #f59e0b; border-radius: 1px; transform: rotate(45deg); }
 .dot-wartet { background: transparent; border: 1.5px solid var(--subtle); }
 .card-foot { padding: 10px 18px; border-top: 1px solid var(--border); }
+
+/* ---------- Bewertungen ---------- */
+.score { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 36px; justify-content: center; }
+.epss { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.epss meter { width: 56px; height: 6px; border: 0; border-radius: 3px; background: var(--surface-2); -webkit-appearance: none; appearance: none; }
+.epss meter::-webkit-meter-bar { background: var(--surface-2); border: 0; border-radius: 3px; height: 6px; }
+.epss meter::-webkit-meter-optimum-value { background: #f59e0b; border-radius: 3px; }
+.epss meter::-webkit-meter-suboptimum-value { background: #f97316; border-radius: 3px; }
+.epss meter::-webkit-meter-even-less-good-value { background: #dc2626; border-radius: 3px; }
+.epss meter::-moz-meter-bar { background: #f97316; border-radius: 3px; }
+.push-state { font-size: 12px; white-space: nowrap; }
+.cve-desc { display: block; max-width: 520px; color: var(--subtle); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { .cve-desc { max-width: 60vw; } }
+.split-main-wide { flex: 3 1 880px; }
+.feed-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.feed-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; }

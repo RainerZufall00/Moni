@@ -2,16 +2,28 @@
 <section class="card card-pad" id="tracker-card">
   <div class="row-between wrap">
     <div class="stack-xs">
-      <h2>Debian Security Tracker</h2>
-      {% if tracker and tracker.entries %}
-      <span class="muted small">{{ "{:,}".format(tracker.entries).replace(",", ".") }} behobene CVE-Einträge · Stand {{ tracker.updated_at | local_dt }} · geprüft {{ tracker.checked_at | local_dt }}</span>
-      {% else %}
-      <span class="muted small">Noch nicht geladen – ohne Tracker-Daten werden keine CVEs berechnet.</span>
+      <h2>Datenquellen</h2>
+      {% if not tracker or not tracker.entries %}
+      <span class="muted small">Debian-Tracker noch nicht geladen – ohne ihn werden keine CVEs berechnet.</span>
       {% endif %}
-      {% if tracker and tracker.error %}<span class="text-crit small">Letzter Versuch fehlgeschlagen: {{ tracker.error }}</span>{% endif %}
     </div>
     <button type="button" class="btn" hx-post="/systeme/tracker" hx-target="#tracker-card" hx-swap="outerHTML" hx-disabled-elt="this">
       {{ icon("refresh", 16) }} Jetzt aktualisieren
     </button>
   </div>
+  <ul class="feed-list">
+    {% for label, f in feeds %}
+    <li>
+      <span class="strong small">{{ label }}</span>
+      {% if f and f.entries %}
+      <span class="muted small">{{ "{:,}".format(f.entries).replace(",", ".") }} Einträge · Stand {{ f.updated_at | local_dt }}</span>
+      {% else %}<span class="muted small">noch nicht geladen</span>{% endif %}
+      {% if f and f.error %}<span class="text-crit small">Fehler: {{ f.error }}</span>{% endif %}
+    </li>
+    {% endfor %}
+    <li>
+      <span class="strong small">CVSS (NVD) / EPSS (FIRST)</span>
+      <span class="muted small">{{ scored }} von {{ cve_total }} CVEs mit CVSS · {{ epss_count }} mit EPSS · NVD-API-Key {{ "gesetzt" if nvd_key else "nicht gesetzt (langsamer: 5 Abfragen je 30 s)" }}</span>
+    </li>
+  </ul>
 </section>

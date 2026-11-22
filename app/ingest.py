@@ -64,6 +64,7 @@ class IngestResult(BaseModel):
 
 @router.post("/api/v1/ingest", response_model=IngestResult, tags=["agent"])
 def ingest(
+    request: Request,
     host: Host = Depends(ingest_host),
     db: Session = Depends(get_session),
     agent_version: str = Form(""),
@@ -83,5 +84,8 @@ def ingest(
         upgradable=upgradable, dpkg=dpkg,
     )
     open_cves = apply_report(db, host, report)
+    from app.scheduler import trigger_after_change
+
+    trigger_after_change(request.app.state.cfg)
     log.info("Push von %s: %d Updates, %d CVEs", host.name, len(report.packages), open_cves)
     return IngestResult(host=host.name, packages=len(report.packages), security_cves=open_cves)

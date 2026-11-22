@@ -44,3 +44,23 @@
   <p class="muted">{{ text }}</p>
 </div>
 {%- endmacro %}
+
+{% macro cvss_badge(score) -%}
+{%- if score is none -%}<span class="muted small" title="Noch keine Bewertung in der NVD">–</span>
+{%- else -%}
+{%- set cls = "crit" if score >= 9 else ("high" if score >= 7 else ("med" if score >= 4 else "neutral")) -%}
+<span class="badge badge-{{ cls }} score">{{ "%.1f" | format(score) }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro epss_bar(epss) -%}
+{%- if epss is none -%}<span class="muted small">–</span>
+{%- else -%}
+{%- set pct = epss * 100 -%}
+<span class="epss" title="Wahrscheinlichkeit einer Ausnutzung in den nächsten 30 Tagen (FIRST EPSS)"><meter min="0" max="1" low="0.1" high="0.5" optimum="0" value="{{ epss }}" aria-hidden="true"></meter>{{ ("%.1f" | format(pct)).replace(".", ",") }} %</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro kev_badge(f) -%}
+{%- if f.kev -%}<span class="kev" title="In CISA Known Exploited Vulnerabilities{{ ' – bei Ransomware genutzt' if f.ransomware else '' }}">KEV{{ ' · R' if f.ransomware else '' }}</span>{%- endif -%}
+{%- endmacro %}

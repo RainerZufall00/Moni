@@ -13,10 +13,11 @@ from app.auth import current_user
 from app.config import Config, get_config
 from app.db import get_session, session_factory
 from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source, recompute_all, refresh_tracker
-from app import proxmox
+from app import proxmox, rules
 from app.hosts import default_interval, effective_interval, is_stale, release_known, set_token, valid_name
 from app.ingest import base_url
 from app.models import FeedStatus, Host
+from app.scheduler import trigger_after_change
 from app.settings import AppSettings, load_settings
 from app.templating import templates
 
@@ -94,8 +95,23 @@ def _render(request: Request, name: str, ctx: dict, **kw) -> HTMLResponse:
 # ---------------------------------------------------------------------------
 
 
-def tracker_ctx(db: Session) -> dict:
-    return {"tracker": db.get(FeedStatus, FEED_NAME)}
+def tracker_ctx(db: Session, cfg: Config | None = None) -> dict:
+    from app.debian import BINARIES_FEED
+    from app.enrich import KEV_FEED, relevant_cves
+    from app.models import CveInfo
+
+    cves = relevant_cves(db)
+    infos = db.scalars(select(CveInfo).where(CveInfo.cve.in_(cves))).all() if cves else []
+    return {
+        "tracker": db.get(FeedStatus, FEED_NAME),
+        "feeds": [("Debian Security Tracker", db.get(FeedStatus, FEED_NAME)),
+                  ("Debian-Paketindizes (Proxmox)", db.get(FeedStatus, BINARIES_FEED)),
+                  ("CISA KEV", db.get(FeedStatus, KEV_FEED))],
+        "cve_total": len(cves),
+        "scored": sum(1 for i in infos if i.cvss is not None),
+        "epss_count": sum(1 for i in infos if i.epss is not None),
+        "nvd_key": bool(cfg and cfg.nvd_api_key.get_secret_value()),
+    }
 
 
 def proxmox_ctx(db: Session, cfg: Config) -> dict:
@@ -113,6 +129,7 @@ async def proxmox_poll_now(request: Request, user: dict = Depends(current_user),
             return proxmox.poll(session, cfg)
 
     errors = await run_in_threadpool(run)
+    trigger_after_change(cfg, delay=1)
     db.expire_all()
     return _render(request, "_proxmox_card.html", {**proxmox_ctx(db, cfg), "poll_errors": errors, "polled": True})
 
@@ -126,22 +143,22 @@ def systems(request: Request, user: dict = Depends(current_user), db: Session = 
     views = [host_view(h, settings) for h in hosts]
     views.sort(key=lambda v: (-v.open_cves, v.host.stage, v.host.name))
     return _render(request, "systems.html", _ctx(request, user, page_title="Systeme", views=views,
-                                                  **tracker_ctx(db), **proxmox_ctx(db, cfg)))
+                                                  **tracker_ctx(db, cfg), **proxmox_ctx(db, cfg)))
 
 
-def _refresh_and_recompute() -> None:
-    with session_factory()() as session:
-        status = refresh_tracker(session, force=True)
-        if not status.error:
-            recompute_all(session)
+def _refresh_and_recompute(cfg: Config) -> None:
+    from app.scheduler import refresh_feeds
+
+    refresh_feeds(cfg, nvd=False)
 
 
 @router.post("/systeme/tracker", response_class=HTMLResponse)
 async def tracker_refresh(request: Request, user: dict = Depends(current_user),
                           db: Session = Depends(get_session)):
-    await run_in_threadpool(_refresh_and_recompute)
+    await run_in_threadpool(_refresh_and_recompute, request.app.state.cfg)
+    trigger_after_change(request.app.state.cfg, delay=1)
     db.expire_all()
-    return _render(request, "_tracker_card.html", tracker_ctx(db))
+    return _render(request, "_tracker_card.html", tracker_ctx(db, request.app.state.cfg))
 
 
 # ---------------------------------------------------------------------------
@@ -196,7 +213,8 @@ def _detail_response(request: Request, user: dict, db: Session, host: Host, **ex
     cfg: Config = request.app.state.cfg
     ctx = _ctx(request, user, page_title=host.name, v=view, host=host, by_source=cves_by_source(host),
                release_known=release_known(db, host.os_codename), tracker=db.get(FeedStatus, FEED_NAME),
-               default_interval=default_interval(host, settings), pve_url=cfg.proxmox_url, **extra)
+               default_interval=default_interval(host, settings), pve_url=cfg.proxmox_url,
+               scores={f.cve: f for f in rules.all_findings(db) if f.subject == f"host:{host.id}"}, **extra)
     if extra.get("token"):
         ctx["install_cmd"] = install_command(host.moni_url, extra["token"], view.interval)
     resp = _render(request, "host_detail.html", ctx)

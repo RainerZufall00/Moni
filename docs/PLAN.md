@@ -110,6 +110,14 @@ Für jede CVE mit verfügbarem Fix:
 
 Grundregel: **Nur CVEs mit verfügbarem Fix zählen.** Alles ohne Fix höchstens im Dashboard, nie per Push.
 
+**Umsetzung (Schritt 4):**
+- KEV täglich komplett; EPSS täglich für alle offenen CVEs (100 je Anfrage) und alle 30 min für neue
+- CVSS aus der NVD-API 2.0: bevorzugt v3.1 (Primary), dann v3.0, v4.0, v2; gespeichert; unbewertete CVEs
+  („Awaiting Analysis“) täglich erneut, bewertete wöchentlich; Rate-Limit 5/30 s bzw. 50/30 s mit API-Key
+- Regel-Auswertung alle 5 min und wenige Sekunden nach jedem Host-Push/jeder Abfrage
+- Pushes gebündelt je System und Stufe (KEV bzw. hoch); fehlgeschlagene Pushes werden beim nächsten Lauf wiederholt
+- Sortierung: KEV → kritisch (CVSS ≥ 9 oder EPSS ≥ 10 %) → jeweils nach Stufe, dann EPSS, CVSS
+
 ## Container-Logik (Image-Vergleich)
 1. Dockhand meldet ein Update (neuer Digest für `latest`)
 2. Eigener Trivy-Container scannt **aktuelles und neues Image** direkt aus der Registry
@@ -195,6 +203,6 @@ Konfiguration). Die Tabelle zeigt die Vorgaben.
 2. [x] Push-Script für die Debian-Hosts + zentrale CVE-Berechnung über den Debian Security Tracker
 3. [x] Proxmox-Host per API (gleiche CVE-Logik)
    - [ ] **3b:** Home Assistant per REST-API + GitHub-Advisories/OSV
-4. [ ] CVE-Anreicherung mit KEV und EPSS, Benachrichtigungsregeln, Sammelbericht, Alarm für stille Hosts
+4. [x] CVE-Anreicherung mit KEV und EPSS, Benachrichtigungsregeln, Sammelbericht, Alarm für stille Hosts
 5. [ ] Dockhand-Anbindung und Image-Vergleich mit Trivy
 6. [ ] DSM (Updates + Advisory-RSS)

@@ -1,0 +1,270 @@
+"""Benachrichtigungsregeln.
+
+Jede Quelle liefert offene Funde (CVE mit verfügbarem Fix auf einem System). Daraus wird:
+
+- **Sofort-Push** (gebündelt je System und Stufe), wenn
+  - die CVE in CISA KEV steht (Regel „kev“), oder
+  - CVSS ≥ Schwelle oder EPSS ≥ Schwelle und das System in einer gewählten Pangolin-Stufe ist (Regel „high_risk“)
+- sonst **Sammelbericht**.
+
+Jede Kombination aus System und CVE wird nur einmal sofort gemeldet. Erneut nur bei
+Eskalation (abschaltbar): CVE landet neu in KEV, EPSS überschreitet die Schwelle, System
+wird höher eingestuft. Zusätzlich: Alarm (einmal pro Ausfall), wenn sich ein System nicht meldet.
+"""
+
+import logging
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import notify
+from app.config import Config
+from app.hosts import default_interval, is_stale
+from app.models import CveInfo, Host, HostCVE, KevEntry, NotificationState, utcnow
+from app.settings import AppSettings, load_settings
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class Finding:
+    subject: str  # eindeutiger Schlüssel, z. B. "host:3"
+    subject_name: str
+    url: str  # relativer Link in Moni
+    stage: int
+    cve: str
+    fix: str  # womit behoben, z. B. "openssl 3.5.4-1~deb13u1"
+    first_seen: datetime
+    kind: str = "host"  # host | image | ha
+    cvss: float | None = None
+    epss: float | None = None
+    epss_percentile: float | None = None
+    kev: bool = False
+    ransomware: bool = False
+    severity: str = ""
+    description: str = ""
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def epss_percent(self) -> float | None:
+        return None if self.epss is None else self.epss * 100
+
+
+# Weitere Quellen (Container, Home Assistant) hängen hier ihre Funde an.
+FINDING_PROVIDERS: list[Callable[[Session], list[Finding]]] = []
+
+
+def host_findings(session: Session) -> list[Finding]:
+    rows = session.execute(
+        select(HostCVE, Host).join(Host).where(HostCVE.resolved_at.is_(None))
+    ).all()
+    return [
+        Finding(subject=f"host:{h.id}", subject_name=h.name, url=f"/systeme/{h.id}", stage=h.stage,
+                cve=c.cve, fix=f"{c.source} {c.fixed_version}", first_seen=c.first_seen,
+                kind="proxmox" if h.kind == "proxmox" else "host", extra={"urgency": c.urgency})
+        for c, h in rows
+    ]
+
+
+def all_findings(session: Session) -> list[Finding]:
+    findings = host_findings(session)
+    for provider in FINDING_PROVIDERS:
+        findings.extend(provider(session))
+    cves = {f.cve for f in findings}
+    infos = {i.cve: i for i in session.scalars(select(CveInfo).where(CveInfo.cve.in_(cves)))}
+    kev = {k.cve: k for k in session.scalars(select(KevEntry).where(KevEntry.cve.in_(cves)))}
+    for f in findings:
+        info = infos.get(f.cve)
+        if info is not None:
+            f.cvss = f.cvss if f.cvss is not None else info.cvss
+            f.epss, f.epss_percentile = info.epss, info.epss_percentile
+            f.severity = f.severity or info.severity
+            f.description = f.description or info.description
+        if f.cve in kev:
+            f.kev = True
+            f.ransomware = kev[f.cve].ransomware
+    return findings
+
+
+# ---------------------------------------------------------------------------
+# Einstufung
+# ---------------------------------------------------------------------------
+
+
+def high_risk(f: Finding, s: AppSettings) -> bool:
+    rule = s.rules.high_risk
+    if f.stage not in rule.stages:
+        return False
+    return (f.cvss is not None and f.cvss >= rule.cvss_min) or (
+        f.epss is not None and f.epss * 100 >= rule.epss_min_percent
+    )
+
+
+def instant_level(f: Finding, s: AppSettings) -> str | None:
+    if f.kev and s.rules.kev.enabled:
+        return "kev"
+    if s.rules.high_risk.enabled and high_risk(f, s):
+        return "high"
+    return None
+
+
+def classify(f: Finding, s: AppSettings) -> str:
+    """Für Dashboard und Bericht: kev | high | report."""
+    if f.kev:
+        return "kev"
+    if high_risk(f, s):
+        return "high"
+    return "report"
+
+
+def sort_key(f: Finding):
+    """KEV zuerst, dann kritische (CVSS ≥ 9 oder EPSS ≥ 10 %), jeweils nach Erreichbarkeit
+    (Stufe 1 = öffentlich zuerst), dann nach EPSS und CVSS."""
+    critical = (f.cvss or 0) >= 9 or (f.epss or 0) >= 0.1
+    return (0 if f.kev else 1, 0 if critical else 1, f.stage, -(f.epss or 0), -(f.cvss or 0), f.first_seen)
+
+
+def should_notify(f: Finding, level: str, state: NotificationState | None, s: AppSettings) -> str | None:
+    """Gibt den Grund zurück, falls (erneut) gemeldet werden soll."""
+    if state is None:
+        return "neu"
+    esc = s.escalation
+    threshold = s.rules.high_risk.epss_min_percent / 100
+    if esc.new_kev and f.kev and not state.kev:
+        return "jetzt in KEV"
+    if esc.epss_threshold and f.epss is not None and f.epss >= threshold > (state.epss or 0):
+        return f"EPSS jetzt {f.epss * 100:.1f} %"
+    if esc.stage_raised and f.stage < state.stage:
+        return f"jetzt Stufe {f.stage} (vorher {state.stage})"
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Auswertung und Versand
+# ---------------------------------------------------------------------------
+
+
+def _fmt(f: Finding) -> str:
+    parts = [f.cve]
+    if f.kev:
+        parts.append("KEV" + (" · Ransomware" if f.ransomware else ""))
+    if f.cvss is not None:
+        parts.append(f"CVSS {f.cvss:.1f}")
+    if f.epss is not None:
+        parts.append(f"EPSS {f.epss * 100:.1f} %")
+    return " · ".join(parts) + f" – {f.fix}"
+
+
+@dataclass
+class PendingPush:
+    level: str
+    subject: str
+    subject_name: str
+    url: str
+    stage: int
+    items: list[tuple[Finding, str]] = field(default_factory=list)
+
+
+def plan_pushes(session: Session, s: AppSettings) -> list[PendingPush]:
+    findings = all_findings(session)
+    states = {(n.subject, n.item): n for n in session.scalars(select(NotificationState))}
+    pushes: dict[tuple[str, str], PendingPush] = {}
+    for f in sorted(findings, key=sort_key):
+        level = instant_level(f, s)
+        if level is None:
+            continue
+        reason = should_notify(f, level, states.get((f.subject, f.cve)), s)
+        if reason is None:
+            continue
+        key = (f.subject, level)
+        if key not in pushes:
+            pushes[key] = PendingPush(level, f.subject, f.subject_name, f.url, f.stage)
+        pushes[key].items.append((f, reason))
+    return sorted(pushes.values(), key=lambda p: (0 if p.level == "kev" else 1, p.stage, p.subject_name))
+
+
+def _record(session: Session, f: Finding, level: str) -> None:
+    state = session.scalar(select(NotificationState).where(
+        NotificationState.subject == f.subject, NotificationState.item == f.cve))
+    if state is None:
+        state = NotificationState(subject=f.subject, item=f.cve)
+        session.add(state)
+    state.level = level
+    state.kev = f.kev
+    state.epss = f.epss or 0.0
+    state.stage = f.stage
+    state.notified_at = utcnow()
+
+
+async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
+    """Sofort-Pushes und Alarme für stille Systeme senden. Idempotent."""
+    s = load_settings(session)
+    target = notify.resolve_target(cfg, s)
+    base = (cfg.base_url or "").rstrip("/")
+    results = []
+
+    for push in plan_pushes(session, s):
+        rule = s.rules.kev if push.level == "kev" else s.rules.high_risk
+        n = len(push.items)
+        if push.level == "kev":
+            title = f"KEV: {push.subject_name} – {n} ausgenutzte Lücke{'n' if n > 1 else ''} mit Fix"
+            tags = ["rotating_light"]
+        else:
+            title = f"{push.subject_name}: {n} kritische Lücke{'n' if n > 1 else ''} mit Fix (Stufe {push.stage})"
+            tags = ["warning"]
+        lines = [f"- {_fmt(f)}" + ("" if reason == "neu" else f" (**{reason}**)") for f, reason in push.items[:10]]
+        if n > 10:
+            lines.append(f"- … und {n - 10} weitere")
+        lines.append("")
+        lines.append("Update einspielen – Details in Moni.")
+        result = await notify.send(
+            session, target, kind=push.level, title=title, message="\n".join(lines),
+            priority=rule.priority, tags=tags, click=f"{base}{push.url}" if base else None,
+        )
+        results.append(result)
+        if result.ok:
+            for f, _ in push.items:
+                _record(session, f, push.level)
+            session.commit()
+
+    results.extend(await check_stale(session, cfg, s, target, base))
+    return results
+
+
+async def check_stale(session: Session, cfg: Config, s: AppSettings, target, base: str) -> list:
+    rule = s.rules.host_stale
+    if not rule.enabled:
+        return []
+    results = []
+    for host in session.scalars(select(Host).where(Host.last_seen_at.is_not(None), Host.stale_notified_at.is_(None))):
+        if not is_stale(host, default_interval(host, s), rule.factor):
+            continue
+        what = "wird nicht mehr abgefragt" if host.kind == "proxmox" else "meldet sich nicht mehr"
+        since = host.last_seen_at.astimezone(ZoneInfo(cfg.timezone)).strftime("%d.%m. %H:%M")
+        msg = f"Letzte Meldung: {since}."
+        if host.poll_error:
+            msg += f"\nFehler: {host.poll_error}"
+        result = await notify.send(
+            session, target, kind="stale", title=f"{host.name} {what}", message=msg,
+            priority=rule.priority, tags=["zzz"], click=f"{base}/systeme/{host.id}" if base else None,
+        )
+        results.append(result)
+        if result.ok:
+            host.stale_notified_at = utcnow()
+            session.commit()
+    return results
+
+
+def summary(session: Session, s: AppSettings) -> dict:
+    """Zahlen und sortierte Liste für Dashboard und Bericht."""
+    findings = sorted(all_findings(session), key=sort_key)
+    counts = defaultdict(int)
+    for f in findings:
+        counts[classify(f, s)] += 1
+    states = {(n.subject, n.item): n for n in session.scalars(select(NotificationState))}
+    return {"findings": findings, "counts": counts, "states": states}

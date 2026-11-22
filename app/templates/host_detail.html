@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, page_head, empty_state %}
+{% from "_macros.html" import icon, page_head, empty_state, cvss_badge, kev_badge %}
 {% macro cve_item(c) -%}
-<li><a class="mono cve" href="https://security-tracker.debian.org/tracker/{{ c.cve }}" target="_blank" rel="noopener noreferrer">{{ c.cve }}</a>{% if c.urgency in urgency_badge %} <span class="badge badge-{{ urgency_badge[c.urgency] }}">{{ urgency_label[c.urgency] }}</span>{% endif %}</li>
+{%- set f = scores.get(c.cve) -%}
+<li>{% if f %}{{ kev_badge(f) }} {% endif %}<a class="mono cve" href="/cve/{{ c.cve }}">{{ c.cve }}</a>{% if f and f.cvss is not none %} {{ cvss_badge(f.cvss) }}{% elif c.urgency in urgency_badge %} <span class="badge badge-{{ urgency_badge[c.urgency] }}">{{ urgency_label[c.urgency] }}</span>{% endif %}</li>
 {%- endmacro %}
 {% block content %}
 <nav aria-label="Brotkrumen" class="crumbs"><a href="/systeme">Systeme</a> <span aria-hidden="true">/</span> <span>{{ host.name }}</span></nav>

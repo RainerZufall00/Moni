@@ -34,7 +34,14 @@ Schritt 3:
   gleiche CVE-Berechnung; das Quellpaket kommt aus den Debian-Paketindizes
 - Proxmox-eigene Pakete (Kernel, QEMU, pve-*) werden angezeigt, haben aber keinen Security-Feed
 
-Als Nächstes: Home Assistant (Schritt 3b), dann KEV/EPSS/CVSS und die Sofort-Pushes.
+Schritt 4:
+
+- CVE-Bewertung: CISA KEV (täglich), EPSS von FIRST (täglich + sofort für neue CVEs),
+  CVSS aus der NVD (lokal gespeichert, Rate-Limit beachtet)
+- Sofort-Pushes nach den Regeln aus den Einstellungen, gebündelt je System; jede Kombination aus
+  System und CVE nur einmal, erneut nur bei Eskalation (neu in KEV, EPSS über Schwelle, höhere Stufe)
+- Alarm, wenn sich ein System nicht mehr meldet (einmal pro Ausfall)
+- Risikoübersicht mit KEV/CVSS/EPSS und Push-Status, CVE-Detailseite, Sammelbericht mit „offen und kritisch“
 
 ## Host anbinden
 
@@ -46,8 +53,14 @@ Als Nächstes: Home Assistant (Schritt 3b), dann KEV/EPSS/CVSS und die Sofort-Pu
 Entfernen auf dem Host: `sudo moni-agent uninstall`. Ausgehende Verbindungen: nur zu Moni
 (und `apt-get update` zu den eigenen Paketquellen).
 
-Moni selbst braucht ausgehend: `security-tracker.debian.org` (CVE-Daten) und `deb.debian.org`
-(Paketindizes, nur für Proxmox).
+Moni selbst braucht ausgehend: `security-tracker.debian.org` (CVE-Daten), `deb.debian.org`
+(Paketindizes, nur für Proxmox), `www.cisa.gov` (KEV), `api.first.org` (EPSS) und
+`services.nvd.nist.gov` (CVSS).
+
+**NVD-API-Key (empfohlen, kostenlos):** Ohne Key erlaubt die NVD nur 5 Abfragen je 30 Sekunden –
+beim ersten Start mit ein paar hundert CVEs dauert die CVSS-Bewertung dann rund eine halbe Stunde.
+Key beantragen unter <https://nvd.nist.gov/developers/request-an-api-key> und als
+`secrets/moni_nvd_api_key` ablegen.
 
 ## Proxmox anbinden
 
@@ -88,6 +101,7 @@ Alle Knoten eines Clusters erscheinen als eigene Systeme (Pangolin-Stufe 4 vorei
    printf '%s' '<Client-Secret aus Pocket ID>' > secrets/moni_oidc_client_secret   # leer = öffentlicher Client
    printf '%s' '<ntfy-Zugriffstoken>'         > secrets/moni_ntfy_token           # leer = ohne Token
    touch secrets/moni_proxmox_token secrets/moni_proxmox_ca                     # leer = ohne Proxmox
+   printf '%s' '<NVD-API-Key>'               > secrets/moni_nvd_api_key          # optional, siehe unten
    chmod 600 secrets/*
    ```
 4. `docker compose up -d --build`

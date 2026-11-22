@@ -13,8 +13,8 @@ from app import notify
 from app.auth import current_user, optional_user, safe_next
 from app.config import Config, get_config
 from app.db import get_session
-from app.debian import URGENCY_RANK
-from app.models import Host, HostCVE, NotificationLog
+from app import rules
+from app.models import Host, NotificationLog
 from app.scheduler import REPORT_JOB, apply_schedule, run_daily_report
 from app.settings import (
     PRIORITY_LABELS,
@@ -40,6 +40,16 @@ def next_report_text(request: Request) -> str | None:
     # Vor dem Start des Schedulers haben Jobs noch keinen next_run_time
     next_run = getattr(job, "next_run_time", None) if job else None
     return local_dt(next_run) if next_run else None
+
+
+# Container-Quelle trägt hier die Zahl offener CVEs ohne Fix bei (nur Anzeige)
+UNFIXED_PROVIDERS: list = []
+
+
+def unfixed_count(db: Session) -> int | None:
+    if not UNFIXED_PROVIDERS:
+        return None
+    return sum(p(db) for p in UNFIXED_PROVIDERS)
 
 
 def render(request: Request, name: str, ctx: dict, **kwargs) -> HTMLResponse:
@@ -80,17 +90,43 @@ def dashboard(request: Request, user: dict = Depends(current_user), db: Session 
                        .options(selectinload(Host.packages), selectinload(Host.cves))).all()
     views = sorted((host_view(h, settings) for h in hosts),
                    key=lambda v: ({"still": 0, "ok": 1, "wartet": 2}[v.status], v.host.name))
-    open_cves = db.execute(
-        select(HostCVE, Host).join(Host).where(HostCVE.resolved_at.is_(None))
-    ).all()
-    open_cves.sort(key=lambda r: (r.Host.stage, URGENCY_RANK.get(r.HostCVE.urgency, 9), r.HostCVE.first_seen))
+    data = rules.summary(db, settings)
+    findings = data["findings"]
     return render(request, "dashboard.html", {
         "user": user, "active": "risk", "page_title": "Risiko", "settings": settings, "pushes": pushes,
-        "counts": {"kev": None, "high": None, "report": len(open_cves), "unfixed": None},
+        "counts": {"kev": data["counts"]["kev"], "high": data["counts"]["high"],
+                   "report": data["counts"]["report"], "unfixed": unfixed_count(db)},
         "next_report": next_report_text(request) if settings.report.enabled else None,
-        "stand": stand, "views": views, "cve_rows": open_cves[:50], "cve_more": max(0, len(open_cves) - 50),
+        "stand": stand, "views": views, "findings": findings[:60], "more": max(0, len(findings) - 60),
+        "states": data["states"], "classify": lambda f: rules.classify(f, settings),
+        "instant": lambda f: rules.instant_level(f, settings),
         "stage_short": STAGE_SHORT, "stage_badge": STAGE_BADGE,
         "urgency_label": URGENCY_LABEL, "urgency_badge": URGENCY_BADGE,
+    })
+
+
+@router.get("/cve/{cve_id}", response_class=HTMLResponse)
+def cve_detail(cve_id: str, request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session)):
+    from fastapi import HTTPException
+
+    from app.models import CveInfo, DebianCVE, KevEntry, NotificationState
+    from app.web_hosts import STAGE_BADGE
+
+    cve_id = cve_id.upper()
+    if not cve_id.startswith("CVE-") or len(cve_id) > 32:
+        raise HTTPException(status_code=404)
+    settings = load_settings(db)
+    findings = [f for f in rules.all_findings(db) if f.cve == cve_id]
+    info = db.get(CveInfo, cve_id)
+    kev = db.get(KevEntry, cve_id)
+    debian_cve = db.get(DebianCVE, cve_id)
+    states = {n.subject: n for n in db.scalars(select(NotificationState).where(NotificationState.item == cve_id))}
+    if not findings and info is None and kev is None and debian_cve is None:
+        raise HTTPException(status_code=404, detail="CVE unbekannt")
+    return render(request, "cve.html", {
+        "user": user, "active": "risk", "page_title": cve_id, "cve": cve_id, "findings": findings,
+        "info": info, "kev": kev, "debian": debian_cve, "states": states, "stage_badge": STAGE_BADGE,
+        "instant": lambda f: rules.instant_level(f, settings),
     })
 
 
