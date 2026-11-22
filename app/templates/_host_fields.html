@@ -11,6 +11,7 @@
   <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if form.stage == stage %} checked{% endif %}> {{ label }}</label>
   {% endfor %}
 </fieldset>
+{% if host is not defined or host.kind != "proxmox" %}
 <div class="field-row">
   <div class="field">
     <label for="host-interval">Push-Intervall (Stunden)</label>
@@ -24,3 +25,4 @@
   </div>
 </div>
 <p class="muted small">Die VPS erreichen Moni über den Pangolin-CLI-Tunnel – trage hier die Adresse ein, unter der der Host Moni durch den Tunnel erreicht (z. B. die LAN-IP des LXC).</p>
+{% endif %}

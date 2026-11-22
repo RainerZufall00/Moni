@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, page_head, empty_state %}
 {% block content %}
-{% call page_head("Systeme", "Debian-Hosts melden sich per Push-Script; Proxmox und Synology folgen") %}
+{% call page_head("Systeme", "Debian-Hosts per Push-Script, Proxmox per API; Synology und Home Assistant folgen") %}
 <a class="btn btn-primary" href="/systeme/neu">{{ icon("plus", 16) }} Host hinzufügen</a>
 {% endcall %}
 
@@ -24,7 +24,7 @@
       <tbody>
         {% for v in views %}
         <tr{% if v.stale %} class="row-warn"{% endif %}>
-          <td data-label="Host"><a class="strong" href="/systeme/{{ v.host.id }}">{{ v.host.name }}</a></td>
+          <td data-label="Host"><a class="strong" href="/systeme/{{ v.host.id }}">{{ v.host.name }}</a>{% if v.host.kind == "proxmox" %} <span class="badge badge-info">API</span>{% endif %}{% if v.host.poll_error %} <span class="badge badge-crit" title="{{ v.host.poll_error }}">Fehler</span>{% endif %}</td>
           <td data-label="System" class="muted">{{ v.host.os_pretty or "–" }}</td>
           <td data-label="Pangolin"><span class="badge badge-{{ stage_badge[v.host.stage] }}">{{ stage_short[v.host.stage] }}</span></td>
           <td data-label="Updates">{{ v.updates if v.host.last_seen_at else "–" }}</td>
@@ -49,5 +49,6 @@
   {% endif %}
 </section>
 
+{% include "_proxmox_card.html" %}
 {% include "_tracker_card.html" %}
 {% endblock %}

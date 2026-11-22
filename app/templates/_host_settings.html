@@ -6,5 +6,9 @@
     <button type="submit" class="btn btn-primary">Speichern</button>
     {% if saved %}<span class="text-ok" role="status">Gespeichert</span>{% endif %}
   </div>
+  {% if host.kind == "proxmox" %}
+  <p class="muted small">Name und Daten kommen vom Proxmox-Knoten „{{ host.node }}“; abgefragt wird im Intervall unter Einstellungen → Zeitplan.</p>
+  {% else %}
   <p class="muted small">Intervall und Adresse übernimmt der Host erst, wenn der Install-Befehl erneut ausgeführt wird (neuer Token).</p>
+  {% endif %}
 </form>

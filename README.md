@@ -28,7 +28,13 @@ Schritt 2:
 - Übersicht, Host-Detail mit Paketen und behobenen CVEs, „offen seit“, Reboot, stille Hosts
 - Sammelbericht mit Security-Updates, Reboots und stillen Hosts
 
-Als Nächstes: Proxmox per API, dann KEV/EPSS/CVSS und die Sofort-Pushes.
+Schritt 3:
+
+- Proxmox VE per API (nur lesend): ausstehende Updates, laufender vs. neuester Kernel (Reboot),
+  gleiche CVE-Berechnung; das Quellpaket kommt aus den Debian-Paketindizes
+- Proxmox-eigene Pakete (Kernel, QEMU, pve-*) werden angezeigt, haben aber keinen Security-Feed
+
+Als Nächstes: Home Assistant (Schritt 3b), dann KEV/EPSS/CVSS und die Sofort-Pushes.
 
 ## Host anbinden
 
@@ -38,8 +44,38 @@ Als Nächstes: Proxmox per API, dann KEV/EPSS/CVSS und die Sofort-Pushes.
 3. Der Host meldet sich sofort und danach im eingestellten Intervall.
 
 Entfernen auf dem Host: `sudo moni-agent uninstall`. Ausgehende Verbindungen: nur zu Moni
-(und `apt-get update` zu den eigenen Paketquellen). Moni selbst braucht Zugriff auf
-`security-tracker.debian.org`.
+(und `apt-get update` zu den eigenen Paketquellen).
+
+Moni selbst braucht ausgehend: `security-tracker.debian.org` (CVE-Daten) und `deb.debian.org`
+(Paketindizes, nur für Proxmox).
+
+## Proxmox anbinden
+
+Auf dem Proxmox-Host (als root) einen Benutzer und Token nur zum Lesen anlegen:
+
+```sh
+pveum user add moni@pve --comment "Moni (nur lesend)"
+pveum acl modify / --users moni@pve --roles PVEAuditor
+pveum user token add moni@pve moni --privsep 1          # zeigt das Token-Geheimnis einmal an
+pveum acl modify / --tokens 'moni@pve!moni' --roles PVEAuditor
+```
+
+Bei `--privsep 1` gilt die Schnittmenge aus Benutzer- und Token-Rechten – deshalb bekommen
+beide die Rolle `PVEAuditor` (enthält `Sys.Audit`, kein Schreibrecht).
+
+```sh
+```
+
+Dann in Moni:
+
+```sh
+printf '%s' 'moni@pve!moni=<geheimnis>' > secrets/moni_proxmox_token
+cp /etc/pve/pve-root-ca.pem secrets/moni_proxmox_ca      # vom Proxmox-Host holen, für TLS-Prüfung
+```
+
+und in `.env` `MONI_PROXMOX_URL=https://<proxmox-ip>:8006` setzen. Moni fragt im Intervall
+unter Einstellungen → Zeitplan ab (Standard 6 h), sofort über Systeme → „Jetzt abfragen“.
+Alle Knoten eines Clusters erscheinen als eigene Systeme (Pangolin-Stufe 4 voreingestellt).
 
 ## Betrieb (Docker Compose über Dockhand)
 
@@ -51,6 +87,7 @@ Entfernen auf dem Host: `sudo moni-agent uninstall`. Ausgehende Verbindungen: nu
    openssl rand -base64 48 > secrets/moni_session_secret
    printf '%s' '<Client-Secret aus Pocket ID>' > secrets/moni_oidc_client_secret   # leer = öffentlicher Client
    printf '%s' '<ntfy-Zugriffstoken>'         > secrets/moni_ntfy_token           # leer = ohne Token
+   touch secrets/moni_proxmox_token secrets/moni_proxmox_ca                     # leer = ohne Proxmox
    chmod 600 secrets/*
    ```
 4. `docker compose up -d --build`

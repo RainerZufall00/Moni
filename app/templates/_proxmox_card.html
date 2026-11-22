@@ -1,0 +1,22 @@
+{% from "_macros.html" import icon %}
+<section class="card card-pad" id="proxmox-card">
+  <div class="row-between wrap">
+    <div class="stack-xs">
+      <h2>Proxmox VE</h2>
+      {% if pve_configured %}
+        <span class="muted small">{{ pve_url }} · {% if pve_nodes %}{{ pve_nodes | length }} Knoten{% for n in pve_nodes %}{% if n.last_seen_at %} · {{ n.name }} {{ n.last_seen_at | ago }}{% endif %}{% endfor %}{% else %}noch nicht abgefragt{% endif %}</span>
+        {% for n in pve_nodes %}{% if n.poll_error %}<span class="text-crit small">{{ n.name }}: {{ n.poll_error }}</span>{% endif %}{% endfor %}
+        {% if polled and not poll_errors %}<span class="text-ok small" role="status">Abfrage erfolgreich</span>{% endif %}
+        {% if polled and poll_errors and not pve_nodes %}{% for e in poll_errors %}<span class="text-crit small">{{ e }}</span>{% endfor %}{% endif %}
+        {% if pve_insecure %}<span class="text-med small">TLS-Prüfung ist abgeschaltet – besser die Proxmox-CA hinterlegen (Secret <code>moni_proxmox_ca</code>).</span>{% endif %}
+      {% else %}
+        <span class="muted small">Nicht konfiguriert. API-Token mit Rolle <code>PVEAuditor</code> anlegen, <code>MONI_PROXMOX_URL</code> setzen und den Token als Secret <code>moni_proxmox_token</code> hinterlegen (Anleitung im README).</span>
+      {% endif %}
+    </div>
+    {% if pve_configured %}
+    <button type="button" class="btn" hx-post="/systeme/proxmox" hx-target="#proxmox-card" hx-swap="outerHTML" hx-disabled-elt="this">
+      {{ icon("refresh", 16) }} Jetzt abfragen
+    </button>
+    {% endif %}
+  </div>
+</section>

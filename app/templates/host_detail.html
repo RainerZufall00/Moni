@@ -19,9 +19,9 @@
     </div>
   </div>
   <div class="page-head-meta">
-    {% if v.status == "wartet" %}<span class="muted">wartet auf erste Meldung</span>
+    {% if v.status == "wartet" %}<span class="muted">wartet auf erste {{ "Abfrage" if host.kind == "proxmox" else "Meldung" }}</span>
     {% elif v.status == "still" %}<span class="text-med strong">▲ still seit {{ host.last_seen_at | ago }}</span>
-    {% else %}<span class="text-ok">● gemeldet {{ host.last_seen_at | ago }}</span>{% endif %}
+    {% else %}<span class="text-ok">● {{ "abgefragt" if host.kind == "proxmox" else "gemeldet" }} {{ host.last_seen_at | ago }}</span>{% endif %}
     <span class="muted small">Intervall {{ v.interval }} h{% if host.hostname and host.hostname != host.name %} · {{ host.hostname }}{% endif %}</span>
   </div>
 </header>
@@ -37,6 +37,8 @@
   <p class="muted small">Tipp: mit einem Leerzeichen am Anfang landet der Befehl nicht in der Shell-History (bei <code>HISTCONTROL=ignorespace</code>). Das Script legt <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (nur root lesbar) und einen systemd-Timer an und meldet sich sofort einmal.</p>
 </section>
 {% endif %}
+
+{% if host.poll_error %}<p class="alert alert-crit" role="alert">Letzte Abfrage fehlgeschlagen: {{ host.poll_error }}</p>{% endif %}
 
 {% if host.last_seen_at %}
 <section class="tiles" aria-label="Kennzahlen">
@@ -59,7 +61,11 @@
       <span class="muted">Pakete mit behobenen CVEs zuerst</span>
     </div>
     {% if not host.last_seen_at %}
+      {% if host.kind == "proxmox" %}
+      {{ empty_state("activity", "Noch keine Abfrage", "Moni fragt Proxmox im eingestellten Intervall ab – oder sofort über Systeme → „Jetzt abfragen“.") }}
+      {% else %}
       {{ empty_state("activity", "Noch keine Meldung", "Sobald das Push-Script auf dem Host läuft, erscheinen hier die ausstehenden Updates.") }}
+      {% endif %}
     {% elif host.packages %}
     {% set pkgs = host.packages | sort(attribute="name") %}
     <div class="table-wrap">
@@ -73,8 +79,8 @@
           {% set cves = by_source.get(p.source, []) %}
           <tr{% if cves %} class="row-sec"{% endif %}>
             <td data-label="Paket"><span class="strong">{{ p.name }}</span>{% if p.source != p.name %}<br><span class="muted small">Quelle: {{ p.source }}</span>{% endif %}</td>
-            <td data-label="Version" class="mono small">{{ p.installed }} → {{ p.candidate }}</td>
-            <td data-label="Repo"><span class="badge badge-{{ 'high' if p.from_security_repo else 'neutral' }}">{{ p.origin_label }}</span></td>
+            <td data-label="Version" class="mono small nowrap">{% if p.installed %}{{ p.installed }} → {{ p.candidate }}{% else %}<span class="badge badge-info">neu</span> {{ p.candidate }}{% endif %}</td>
+            <td data-label="Repo"><span class="badge badge-{{ 'high' if p.from_security_repo else ('info' if not p.tracked else 'neutral') }}">{{ p.origin_label }}</span></td>
             <td data-label="Behebt">
               {% if cves %}
               <ul class="cve-list">{% for c in cves[:4] %}{{ cve_item(c) }}{% endfor %}</ul>
@@ -84,6 +90,7 @@
                 <ul class="cve-list">{% for c in cves[4:] %}{{ cve_item(c) }}{% endfor %}</ul>
               </details>
               {% endif %}
+              {% elif not p.tracked %}<span class="muted small" title="Für Proxmox-eigene Pakete (Kernel, QEMU, pve-*) gibt es keinen maschinenlesbaren Security-Feed">kein Feed</span>
               {% else %}<span class="muted">–</span>{% endif %}
             </td>
             <td data-label="Offen seit" class="nowrap">{% if cves %}{{ (cves | map(attribute="first_seen") | min) | ago }}{% else %}<span class="muted">–</span>{% endif %}</td>
@@ -102,6 +109,13 @@
     {% set interval = v.interval %}
     {% include "_host_settings.html" %}
 
+    {% if host.kind == "proxmox" %}
+    <section class="card card-pad">
+      <h2>Proxmox-API</h2>
+      <p class="small">Knoten <code>{{ host.node }}</code> über <code>{{ pve_url or "–" }}</code>, nur lesend (<code>Sys.Audit</code>).</p>
+      <p class="muted small">Ausstehende Updates liefert Proxmox aus seiner eigenen Paketliste, die <code>pveupdate</code> täglich aktualisiert. Proxmox-eigene Pakete (Kernel, QEMU, pve-*) haben keinen Security-Feed.</p>
+    </section>
+    {% else %}
     <section class="card card-pad">
       <h2>Push-Script</h2>
       <p class="small">Token <code>{{ host.token_hint }}…</code> ist hinterlegt{% if host.agent_version %} · Agent v{{ host.agent_version }}{% endif %}.</p>
@@ -112,10 +126,11 @@
       </div>
       <p class="muted small">Entfernen auf dem Host: <code>sudo moni-agent uninstall</code></p>
     </section>
+    {% endif %}
 
     <section class="card card-pad">
       <h2>Host entfernen</h2>
-      <p class="muted small">Löscht den Host mit allen Paketen und dem CVE-Verlauf aus Moni.</p>
+      <p class="muted small">Löscht den Host mit allen Paketen und dem CVE-Verlauf aus Moni.{% if host.kind == "proxmox" %} Solange Proxmox konfiguriert ist, legt die nächste Abfrage den Knoten neu an.{% endif %}</p>
       <div class="btn-row">
         <button type="button" class="btn btn-danger" hx-post="/systeme/{{ host.id }}/loeschen"
                 hx-confirm="{{ host.name }} wirklich aus Moni entfernen?">Entfernen</button>

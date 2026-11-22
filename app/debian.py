@@ -11,6 +11,7 @@ Release (status open/undetermined) werden bei Hosts nicht erfasst.
 """
 
 import logging
+import lzma
 import tempfile
 from collections import defaultdict
 from dataclasses import dataclass
@@ -22,12 +23,16 @@ from debian.debian_support import version_compare
 from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import Session
 
-from app.models import DebianCVE, DebianFix, FeedStatus, Host, HostCVE, HostPackage, utcnow
+from app.models import DebianBinary, DebianCVE, DebianFix, FeedStatus, Host, HostCVE, HostPackage, utcnow
 
 log = logging.getLogger(__name__)
 
 TRACKER_URL = "https://security-tracker.debian.org/tracker/data/json"
 FEED_NAME = "debian-tracker"
+MIRROR = "https://deb.debian.org"
+BINARIES_FEED = "debian-binaries"
+# Proxmox VE → Debian-Release
+PVE_RELEASES = {"7": "bullseye", "8": "bookworm", "9": "trixie", "10": "forky"}
 # sid ändert sich laufend und ist für Hosts nicht relevant
 SKIP_RELEASES = {"sid", "experimental"}
 DESCRIPTION_MAX = 600
@@ -142,6 +147,95 @@ def tracker_ready(session: Session) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Binärpaket → Quellpaket (für Proxmox)
+# ---------------------------------------------------------------------------
+
+
+def parse_packages_index(lines) -> dict[str, str]:
+    """Debian-``Packages``-Index lesen; liefert nur Binärpakete mit abweichendem Quellpaket.
+
+    ``Source:`` kann eine Version enthalten (``Source: glibc (2.41-12)``) und fehlt,
+    wenn das Quellpaket genauso heißt wie das Binärpaket.
+    """
+    out: dict[str, str] = {}
+    package = source = ""
+    for line in lines:
+        if line.startswith("Package:"):
+            package = line[8:].strip()
+        elif line.startswith("Source:"):
+            source = line[7:].strip().split(" ", 1)[0]
+        elif not line.strip():
+            if package and source and source != package:
+                out[package] = source
+            package = source = ""
+    if package and source and source != package:
+        out[package] = source
+    return out
+
+
+def index_urls(release: str, arch: str = "amd64") -> list[str]:
+    return [
+        f"{MIRROR}/debian/dists/{release}/main/binary-{arch}/Packages.xz",
+        f"{MIRROR}/debian/dists/{release}-updates/main/binary-{arch}/Packages.xz",
+        f"{MIRROR}/debian-security/dists/{release}-security/main/binary-{arch}/Packages.xz",
+    ]
+
+
+def refresh_binaries(session: Session, releases: set[str]) -> FeedStatus:
+    """Quellpaket-Zuordnung für die genannten Releases neu laden (~10 MB je Release)."""
+    status = session.get(FeedStatus, BINARIES_FEED) or FeedStatus(name=BINARIES_FEED)
+    session.add(status)
+    status.checked_at = utcnow()
+    try:
+        total = 0
+        with httpx.Client(transport=transport, timeout=180, follow_redirects=True,
+                          headers={"User-Agent": "moni-homelab-dashboard"}) as client:
+            for release in sorted(releases):
+                mapping: dict[str, str] = {}
+                for url in index_urls(release):
+                    resp = client.get(url)
+                    if resp.status_code == 404:  # z. B. kein -updates bei sehr alten Releases
+                        continue
+                    resp.raise_for_status()
+                    text_lines = lzma.decompress(resp.content).decode("utf-8", "replace").splitlines()
+                    mapping.update(parse_packages_index(text_lines))
+                if not mapping:
+                    raise ValueError(f"Kein Paketindex für {release} gefunden")
+                session.execute(delete(DebianBinary).where(DebianBinary.release == release))
+                rows = [{"release": release, "binary": b, "source": s} for b, s in mapping.items()]
+                for i in range(0, len(rows), 5000):
+                    session.execute(insert(DebianBinary), rows[i:i + 5000])
+                total += len(rows)
+        status.entries = total
+        status.updated_at = utcnow()
+        status.error = None
+        session.commit()
+        log.info("Debian-Paketindizes geladen: %d Zuordnungen", total)
+    except Exception as exc:  # noqa: BLE001
+        session.rollback()
+        status = session.get(FeedStatus, BINARIES_FEED) or FeedStatus(name=BINARIES_FEED)
+        session.add(status)
+        status.checked_at = utcnow()
+        status.error = f"{type(exc).__name__}: {exc}"[:500]
+        session.commit()
+        log.warning("Debian-Paketindizes konnten nicht geladen werden: %s", exc)
+    return status
+
+
+def source_for(session: Session, release: str, binaries: list[str]) -> dict[str, str]:
+    """Quellpaket je Binärpaket; ohne Eintrag gilt der Binärname."""
+    out = {b: b for b in binaries}
+    if not release or not binaries:
+        return out
+    rows = session.execute(
+        select(DebianBinary.binary, DebianBinary.source)
+        .where(DebianBinary.release == release, DebianBinary.binary.in_(binaries))
+    )
+    out.update({b: s for b, s in rows})
+    return out
+
+
+# ---------------------------------------------------------------------------
 # CVE-Berechnung
 # ---------------------------------------------------------------------------
 
@@ -160,7 +254,12 @@ def fixed_cves(session: Session, release: str, packages: list[HostPackage]) -> l
         return []
     by_source: dict[str, list[HostPackage]] = defaultdict(list)
     for pkg in packages:
-        by_source[pkg.source].append(pkg)
+        # Proxmox-eigene Pakete stehen nicht im Debian-Tracker; neue Pakete (ohne
+        # installierte Version, z. B. ein neuer Kernel) beheben nichts Bestehendes.
+        if pkg.tracked and pkg.installed:
+            by_source[pkg.source].append(pkg)
+    if not by_source:
+        return []
 
     rows = session.execute(
         select(DebianFix).where(DebianFix.release == release, DebianFix.source.in_(by_source.keys()))

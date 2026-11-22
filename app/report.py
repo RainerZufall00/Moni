@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.config import Config
 from app.debian import URGENCY_RANK, cves_by_source
-from app.hosts import is_stale
+from app.hosts import default_interval, is_stale
 from app.models import Host, utcnow
 from app.settings import load_settings
 
@@ -60,7 +60,7 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
     hosts = session.scalars(select(Host).order_by(Host.stage, Host.name)
                             .options(selectinload(Host.packages), selectinload(Host.cves))).all()
 
-    security = ReportSection("Security-Updates (Debian-Hosts)")
+    security = ReportSection("Security-Updates")
     other = ReportSection("Sonstige Updates")
     reboot = ReportSection("Reboot nötig")
     stale = ReportSection("Melden sich nicht")
@@ -68,7 +68,7 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
     for host in hosts:
         if host.last_seen_at is None:
             continue
-        if is_stale(host, settings.schedule.host_interval_hours, settings.rules.host_stale.factor, now):
+        if is_stale(host, default_interval(host, settings), settings.rules.host_stale.factor, now):
             stale.lines.append(f"{host.name}: letzte Meldung vor {_days(host.last_seen_at, now)}")
         by_source = cves_by_source(host)
         if by_source:
@@ -82,8 +82,16 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
                 f"**{host.name}** (Stufe {host.stage}): {len(cves)} CVEs, offen seit {_days(oldest, now)} – "
                 + ", ".join(parts)
             )
-        elif host.packages:
-            other.lines.append(f"{host.name}: {len(host.packages)} Updates ohne bekannte CVE")
+        else:
+            tracked = [p for p in host.packages if p.tracked]
+            if tracked:
+                other.lines.append(f"{host.name}: {len(tracked)} Updates ohne bekannte CVE")
+        untracked = [p.name for p in host.packages if not p.tracked]
+        if untracked:
+            kernel = any("kernel" in n for n in untracked)
+            names = ", ".join(sorted(untracked)[:4]) + (" …" if len(untracked) > 4 else "")
+            other.lines.append(f"{host.name}: {len(untracked)} Proxmox-Pakete ohne Security-Feed"
+                               f"{' (inkl. Kernel)' if kernel else ''}: {names}")
         if host.reboot_required:
             reboot.lines.append(host.name)
 

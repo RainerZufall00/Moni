@@ -13,7 +13,8 @@ from app.auth import current_user
 from app.config import Config, get_config
 from app.db import get_session, session_factory
 from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source, recompute_all, refresh_tracker
-from app.hosts import effective_interval, is_stale, release_known, set_token, valid_name
+from app import proxmox
+from app.hosts import default_interval, effective_interval, is_stale, release_known, set_token, valid_name
 from app.ingest import base_url
 from app.models import FeedStatus, Host
 from app.settings import AppSettings, load_settings
@@ -58,8 +59,8 @@ def host_view(host: Host, settings: AppSettings) -> HostView:
     security = sum(1 for p in host.packages if p.source in by_source or p.from_security_repo)
     urgencies = [c.urgency for lst in by_source.values() for c in lst]
     top = min(urgencies, key=lambda u: URGENCY_RANK.get(u, 9)) if urgencies else ""
-    interval = effective_interval(host, settings.schedule.host_interval_hours)
-    stale = is_stale(host, settings.schedule.host_interval_hours, settings.rules.host_stale.factor)
+    interval = effective_interval(host, default_interval(host, settings))
+    stale = is_stale(host, default_interval(host, settings), settings.rules.host_stale.factor)
     return HostView(host, len(host.packages), security, open_cves, top, stale, interval)
 
 
@@ -97,15 +98,35 @@ def tracker_ctx(db: Session) -> dict:
     return {"tracker": db.get(FeedStatus, FEED_NAME)}
 
 
+def proxmox_ctx(db: Session, cfg: Config) -> dict:
+    nodes = db.scalars(select(Host).where(Host.kind == "proxmox").order_by(Host.name)).all()
+    return {"pve_configured": cfg.proxmox_configured, "pve_url": cfg.proxmox_url, "pve_nodes": nodes,
+            "pve_insecure": cfg.proxmox_configured and not cfg.proxmox_verify_tls
+            and not cfg.proxmox_ca.get_secret_value()}
+
+
+@router.post("/systeme/proxmox", response_class=HTMLResponse)
+async def proxmox_poll_now(request: Request, user: dict = Depends(current_user),
+                           db: Session = Depends(get_session), cfg: Config = Depends(get_config)):
+    def run():
+        with session_factory()() as session:
+            return proxmox.poll(session, cfg)
+
+    errors = await run_in_threadpool(run)
+    db.expire_all()
+    return _render(request, "_proxmox_card.html", {**proxmox_ctx(db, cfg), "poll_errors": errors, "polled": True})
+
+
 @router.get("/systeme", response_class=HTMLResponse)
-def systems(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session)):
+def systems(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session),
+            cfg: Config = Depends(get_config)):
     settings = load_settings(db)
     hosts = db.scalars(select(Host).order_by(Host.name)
                        .options(selectinload(Host.packages), selectinload(Host.cves))).all()
     views = [host_view(h, settings) for h in hosts]
     views.sort(key=lambda v: (-v.open_cves, v.host.stage, v.host.name))
     return _render(request, "systems.html", _ctx(request, user, page_title="Systeme", views=views,
-                                                  **tracker_ctx(db)))
+                                                  **tracker_ctx(db), **proxmox_ctx(db, cfg)))
 
 
 def _refresh_and_recompute() -> None:
@@ -157,6 +178,9 @@ def _validate_host_form(db: Session, form, host: Host | None = None) -> tuple[di
         if other is not None and other is not host:
             errors["name"] = "Diesen Namen gibt es schon"
     data["stage"] = int(data["stage"]) if data["stage"] in {"1", "2", "3", "4"} else 3
+    if host is not None and host.kind == "proxmox":  # Intervall/Adresse gelten nur für Push-Hosts
+        data["interval"], data["moni_url"] = None, ""
+        return data, errors
     if not data["interval"].isdigit() or not 1 <= int(data["interval"]) <= 48:
         errors["interval"] = "1 bis 48 Stunden"
     else:
@@ -169,9 +193,10 @@ def _validate_host_form(db: Session, form, host: Host | None = None) -> tuple[di
 def _detail_response(request: Request, user: dict, db: Session, host: Host, **extra) -> HTMLResponse:
     settings = load_settings(db)
     view = host_view(host, settings)
+    cfg: Config = request.app.state.cfg
     ctx = _ctx(request, user, page_title=host.name, v=view, host=host, by_source=cves_by_source(host),
                release_known=release_known(db, host.os_codename), tracker=db.get(FeedStatus, FEED_NAME),
-               default_interval=settings.schedule.host_interval_hours, **extra)
+               default_interval=default_interval(host, settings), pve_url=cfg.proxmox_url, **extra)
     if extra.get("token"):
         ctx["install_cmd"] = install_command(host.moni_url, extra["token"], view.interval)
     resp = _render(request, "host_detail.html", ctx)
@@ -219,14 +244,15 @@ async def host_update(host_id: int, request: Request, user: dict = Depends(curre
     if not errors:
         host.name = data["name"]
         host.stage = data["stage"]
-        host.moni_url = data["moni_url"]
-        host.interval_hours = (None if data["interval"] == settings.schedule.host_interval_hours
-                               else data["interval"])
+        if host.kind != "proxmox":
+            host.moni_url = data["moni_url"]
+            host.interval_hours = (None if data["interval"] == settings.schedule.host_interval_hours
+                                   else data["interval"])
         db.commit()
     return _render(request, "_host_settings.html", _ctx(
         request, user, host=host, errors=errors, saved=not errors,
-        form=data if errors else None, default_interval=settings.schedule.host_interval_hours,
-        interval=effective_interval(host, settings.schedule.host_interval_hours),
+        form=data if errors else None, default_interval=default_interval(host, settings),
+        interval=effective_interval(host, default_interval(host, settings)),
     ))
 
 
@@ -234,6 +260,8 @@ async def host_update(host_id: int, request: Request, user: dict = Depends(curre
 def host_rotate_token(host_id: int, request: Request, user: dict = Depends(current_user),
                       db: Session = Depends(get_session)):
     host = _load_host(db, host_id)
+    if host.kind != "agent":
+        raise HTTPException(status_code=400, detail="Nur für Hosts mit Push-Script")
     token = set_token(host)
     db.commit()
     return _detail_response(request, user, db, host, token=token, rotated=True)

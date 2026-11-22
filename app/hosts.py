@@ -148,6 +148,22 @@ def build_report(*, hostname: str, kernel: str, agent_version: str, os_release: 
     )
 
 
+def replace_packages(host: Host, items: list[Upgradable], now: datetime) -> None:
+    """Paketliste des Hosts durch den neuen Stand ersetzen (``first_seen`` bleibt erhalten)."""
+    previous = {(p.name, p.arch): p for p in host.packages}
+    keep: list[HostPackage] = []
+    for item in items:
+        pkg = previous.get((item.name, item.arch))
+        if pkg is None:
+            pkg = HostPackage(name=item.name, arch=item.arch, first_seen=now)
+        pkg.source = item.source or item.name
+        pkg.installed = item.installed
+        pkg.candidate = item.candidate
+        pkg.origin = item.origin
+        keep.append(pkg)
+    host.packages = keep
+
+
 def apply_report(session: Session, host: Host, report: Report, now: datetime | None = None) -> int:
     """Push-Daten übernehmen, Pakete ersetzen, CVEs neu berechnen. Gibt offene CVEs zurück."""
     now = now or utcnow()
@@ -161,19 +177,7 @@ def apply_report(session: Session, host: Host, report: Report, now: datetime | N
     host.debian_version = report.debian_version
     host.reboot_required = report.reboot_required
     host.reboot_pkgs = report.reboot_pkgs
-
-    previous = {(p.name, p.arch): p for p in host.packages}
-    keep: list[HostPackage] = []
-    for item in report.packages:
-        pkg = previous.get((item.name, item.arch))
-        if pkg is None:
-            pkg = HostPackage(name=item.name, arch=item.arch, first_seen=now)
-        pkg.source = item.source
-        pkg.installed = item.installed
-        pkg.candidate = item.candidate
-        pkg.origin = item.origin
-        keep.append(pkg)
-    host.packages = keep
+    replace_packages(host, report.packages, now)
     session.flush()
     open_cves = update_host_cves(session, host, now)
     session.commit()
@@ -187,6 +191,13 @@ def apply_report(session: Session, host: Host, report: Report, now: datetime | N
 
 def effective_interval(host: Host, default_hours: int) -> int:
     return host.interval_hours or default_hours
+
+
+def default_interval(host: Host, settings) -> int:
+    """Erwartetes Meldeintervall: Push-Intervall der Hosts bzw. Abfrage-Intervall für Proxmox."""
+    if host.kind == "proxmox":
+        return settings.schedule.poll_interval_hours
+    return settings.schedule.host_interval_hours
 
 
 def is_stale(host: Host, default_hours: int, factor: float, now: datetime | None = None) -> bool:

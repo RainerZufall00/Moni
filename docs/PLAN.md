@@ -12,7 +12,7 @@ Neu gegenüber vorhandenen Tools (Dockhand, PatchMon usw.) ist vor allem:
 - Eine Übersicht über alle Systeme
 
 ## Umgebung
-- **Proxmox-VE-Host** (`proxmox.local`), Community-Repo `pve-no-subscription`, mehrere VMs (**nur Debian**)
+- **Proxmox-VE-Host** (`proxmox.local`), Community-Repo `pve-no-subscription`, mehrere VMs (**Debian**, dazu **Home Assistant OS**)
 - **2 VPS** bei einem externen Anbieter, Container über Dockhand per Hawser-Agent verwaltet
 - **Dockhand** läuft auf einer VM vor Ort (192.168.33.222); Hawser-Agents verbinden sich über die Pangolin-CLI (systemd-Dienst)
 - **Synology NAS** mit DSM, Container dort ebenfalls über Dockhand
@@ -61,6 +61,31 @@ Neu gegenüber vorhandenen Tools (Dockhand, PatchMon usw.) ist vor allem:
 - CVE-Bewertung der Debian-Pakete **zentral auf dem Server**, gleiche Logik wie bei den Hosts
 - Bewertet werden nur Pakete mit ausstehendem Update
 - `pve-*`-Pakete: kein maschinenlesbarer Security-Feed (nur Forum-Threads) → offener Punkt
+
+**Umsetzung (Schritt 3):**
+- Token-Benutzer `moni@pve` mit Rolle `PVEAuditor` (Benutzer und Token, wegen `privsep`), nur GET-Aufrufe:
+  `/nodes`, `/nodes/{node}/version`, `/nodes/{node}/status`, `/nodes/{node}/apt/update`, `/nodes/{node}/apt/versions`
+- `apt/update` liefert die von Proxmox gecachte Liste (`pveupdate` aktualisiert sie täglich); Moni löst kein `apt update` aus
+- Die API nennt **kein Quellpaket** → Zuordnung Binär → Quelle aus den Debian-Paketindizes
+  (`Packages.xz` von main, -updates, -security; ~10 MB je Release, täglich mit dem Tracker)
+- Debian-Release aus der PVE-Version (8 → bookworm, 9 → trixie)
+- Nur Pakete mit Origin „Debian“ werden mit dem Tracker abgeglichen; „Proxmox“-Pakete erscheinen mit „kein Feed“
+- Reboot nötig, wenn der neueste installierte Kernel nicht der laufende ist (`apt/versions`: `RunningKernel`)
+- Jeder Knoten wird ein eigenes System (Stufe 4 voreingestellt); TLS-Prüfung mit der Proxmox-CA als Secret
+
+### 5. Home Assistant (HAOS-VM auf Proxmox)
+- HAOS ist kein Debian (Buildroot-Appliance, kein apt, keine Root-Shell) → kein Push-Script, kein Debian-Tracker
+- **Pull über die REST-API** von HA im LAN (`http://<ha-ip>:8123`), nicht über Pangolin (dessen Auth würde die API-Aufrufe abfangen)
+  - Benötigt nur einen eigenen HA-Benutzer mit Long-Lived Access Token (Docker-Secret) – kein Zugriff auf die VM, kein SSH
+  - Update-Status: `GET /api/states` → `update.*`-Entities (Core, Supervisor, OS, Add-ons, HACS) mit installierter/neuester Version
+  - Zu prüfen: Sieht ein Nicht-Admin-Benutzer alle Update-Entities (v. a. Add-ons/OS)? Sonst Admin-Benutzer nur für Moni (Ausnahme wie Dockhand/DSM)
+- **Security:** GitHub Security Advisories von Home Assistant (Core, Supervisor, OS) mit CVE, CVSS, betroffenen und
+  gepatchten Versionen; für Core alternativ OSV.dev (PyPI-Paket `homeassistant`)
+  - CVE gilt als „vom Update behoben“, wenn installiert < gepatcht ≤ verfügbar → gleiche Regeln (KEV, EPSS, Stufe)
+- Lücken: HAOS-Kernel ohne Feed (wie `pve-*`; ggf. CVE-Nummern aus den Release-Notes lesen), Add-ons nur „Update verfügbar“
+  (später optional Trivy-Vergleich der offiziellen Add-on-Images von ghcr.io), HACS ohne Feed
+- Optional: HA-Alerts (alerts.home-assistant.io) mit den installierten Integrationen (`GET /api/config`) abgleichen
+- Moni braucht ausgehend `api.github.com` bzw. `api.osv.dev`
 
 ### 3. Container (Dockhand)
 - **Admin-Token** von Dockhand (Rollen/RBAC gibt es nur in der Enterprise-Version)
@@ -159,6 +184,8 @@ Konfiguration). Die Tabelle zeigt die Vorgaben.
 - [ ] Trivy: Scan per Digest aus der Registry (`--image-src remote`) testen; Verhalten bei den Docker-Hub-Limits
 - [ ] Später: Dockhand-Token weiter einschränken; Pangolin-Stufen automatisch über die Pangolin-API (Integration API, `authState`, Regeln pro Ressource)
 - [ ] Bekannte Einschränkung: Proxmox-API liefert nur Pakete mit ausstehendem Update; andere Pakete des Hosts werden nicht bewertet
+- [ ] Erste echte Abfrage gegen den Proxmox-Host (bisher mit nachgebildeten API-Antworten getestet)
+- [ ] Home Assistant: Rechte eines Nicht-Admin-Benutzers für die Update-Entities prüfen
 - [ ] Liste der Hosts und Dienste mit ihrer Pangolin-Stufe erstellen
 - [ ] HTTPS-Zugang fürs Dashboard festlegen (Pangolin-Ressource oder lokaler Proxy) – Voraussetzung für die PWA
 - [ ] Erste echte Anmeldung gegen Pocket ID testen (bisher nur mit nachgebildeten Antworten getestet)
@@ -166,7 +193,8 @@ Konfiguration). Die Tabelle zeigt die Vorgaben.
 ## Empfohlene Reihenfolge
 1. [x] Grundgerüst: FastAPI, SQLite, Web-UI (htmx), OIDC mit Pocket ID, ntfy-Anbindung, Einstellungen, PWA
 2. [x] Push-Script für die Debian-Hosts + zentrale CVE-Berechnung über den Debian Security Tracker
-3. [ ] Proxmox-Host per API (gleiche CVE-Logik)
+3. [x] Proxmox-Host per API (gleiche CVE-Logik)
+   - [ ] **3b:** Home Assistant per REST-API + GitHub-Advisories/OSV
 4. [ ] CVE-Anreicherung mit KEV und EPSS, Benachrichtigungsregeln, Sammelbericht, Alarm für stille Hosts
 5. [ ] Dockhand-Anbindung und Image-Vergleich mit Trivy
 6. [ ] DSM (Updates + Advisory-RSS)

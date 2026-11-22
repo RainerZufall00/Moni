@@ -56,7 +56,7 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
             scheduler = create_scheduler(cfg)
             with session_factory()() as session:
                 apply_schedule(scheduler, cfg, load_settings(session))
-            schedule_startup_jobs(scheduler)
+            schedule_startup_jobs(scheduler, cfg)
             scheduler.start()
         app.state.scheduler = scheduler
         yield
@@ -73,6 +73,7 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
         lifespan=lifespan,
     )
     app.dependency_overrides[get_config] = lambda: cfg
+    app.state.cfg = cfg
 
     https = (cfg.base_url or "").startswith("https://")
     app.add_middleware(

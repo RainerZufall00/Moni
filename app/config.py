@@ -50,10 +50,17 @@ class Config(BaseSettings):
     ntfy_topic: str = ""
     ntfy_token: SecretStr = SecretStr("")
 
+    # Proxmox VE (nur lesend: API-Token mit Rolle PVEAuditor bzw. Sys.Audit)
+    proxmox_url: str = Field(default="", description="z. B. https://192.168.33.10:8006")
+    proxmox_token: SecretStr = Field(default=SecretStr(""), description="user@realm!tokenid=geheimnis")
+    proxmox_verify_tls: bool = True
+    proxmox_ca: SecretStr = Field(default=SecretStr(""), description="PEM der Proxmox-CA (pve-root-ca.pem)")
+
     # Nur für lokale Entwicklung und Tests: Login abschalten.
     auth_disabled: bool = False
 
-    @field_validator("session_secret", "oidc_client_secret", "ntfy_token", mode="before")
+    @field_validator("session_secret", "oidc_client_secret", "ntfy_token", "proxmox_token", "proxmox_ca",
+                     mode="before")
     @classmethod
     def _strip_secret(cls, v):
         # Secret-Dateien enden oft mit Zeilenumbruch
@@ -62,6 +69,10 @@ class Config(BaseSettings):
     @property
     def allowed_groups(self) -> set[str]:
         return {g.strip() for g in self.oidc_allowed_groups.split(",") if g.strip()}
+
+    @property
+    def proxmox_configured(self) -> bool:
+        return bool(self.proxmox_url and self.proxmox_token.get_secret_value())
 
     @property
     def oidc_configured(self) -> bool:

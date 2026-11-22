@@ -69,10 +69,15 @@ class NotificationLog(Base):
 
 
 class Host(Base):
+    """Ein Debian-System: per Push-Script (kind="agent") oder per Proxmox-API (kind="proxmox")."""
+
     __tablename__ = "hosts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[str] = mapped_column(String(16), default="agent")
+    node: Mapped[str] = mapped_column(String(64), default="")  # Proxmox-Knotenname
+    poll_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     stage: Mapped[int] = mapped_column(Integer, default=3)
     interval_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None = Vorgabe
     moni_url: Mapped[str] = mapped_column(String(255), default="")  # Adresse, über die der Host pusht
@@ -118,6 +123,11 @@ class HostPackage(Base):
     @property
     def from_security_repo(self) -> bool:
         return "security" in self.origin
+
+    @property
+    def tracked(self) -> bool:
+        """Nur Debian-Pakete lassen sich mit dem Security Tracker abgleichen."""
+        return self.origin.lower() not in ("proxmox", "unknown")
 
     @property
     def origin_label(self) -> str:
@@ -171,6 +181,20 @@ class DebianFix(Base):
     cve: Mapped[str] = mapped_column(String(32), primary_key=True)
     fixed_version: Mapped[str] = mapped_column(String(128))
     urgency: Mapped[str] = mapped_column(String(32), default="")
+
+
+class DebianBinary(Base):
+    """Binärpaket → Quellpaket (aus den Debian-Paketindizes).
+
+    Nötig für Proxmox: dessen API liefert nur Binärpaketnamen, der Tracker
+    arbeitet mit Quellpaketen. Gespeichert werden nur abweichende Namen.
+    """
+
+    __tablename__ = "debian_binaries"
+
+    release: Mapped[str] = mapped_column(String(32), primary_key=True)
+    binary: Mapped[str] = mapped_column(String(128), primary_key=True)
+    source: Mapped[str] = mapped_column(String(128))
 
 
 class DebianCVE(Base):

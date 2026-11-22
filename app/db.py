@@ -1,9 +1,13 @@
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+
+log = logging.getLogger(__name__)
 
 
 class Base(DeclarativeBase):
@@ -39,7 +43,33 @@ def init_engine(database_url: str) -> Engine:
     from app import models  # noqa: F401  (Tabellen registrieren)
 
     Base.metadata.create_all(engine)
+    add_missing_columns(engine)
     return engine
+
+
+def add_missing_columns(engine: Engine) -> None:
+    """Einfache Migration: neue Spalten in bestehenden Tabellen ergänzen.
+
+    Reicht für additive Änderungen (neue Felder mit Vorgabewert). Umbenennen oder
+    Löschen von Spalten bräuchte eine echte Migration (dann: Alembic).
+    """
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            existing = {c["name"] for c in insp.get_columns(table.name)}
+            for column in table.columns:
+                if column.name in existing:
+                    continue
+                ddl_type = column.type.compile(dialect=engine.dialect)
+                default = column.default.arg if column.default is not None and column.default.is_scalar else None
+                clause = ""
+                if default is not None:
+                    value = int(default) if isinstance(default, bool) else default
+                    clause = f" DEFAULT {value!r}" if isinstance(value, str) else f" DEFAULT {value}"
+                if not column.nullable and default is None:
+                    clause = " DEFAULT ''" if "CHAR" in ddl_type or "TEXT" in ddl_type else " DEFAULT 0"
+                conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {ddl_type}{clause}'))
+                log.info("Spalte ergänzt: %s.%s", table.name, column.name)
 
 
 def session_factory() -> sessionmaker[Session]:
