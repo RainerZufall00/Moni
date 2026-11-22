@@ -1,0 +1,65 @@
+{% from "_macros.html" import icon %}
+<section id="connections" class="stack" aria-labelledby="conn-title">
+  <div class="page-head-text">
+    <h2 id="conn-title" class="section-title">Verbindungen</h2>
+    <p class="muted small">Quellen, die Moni abfragt. Zugangsdaten werden verschlüsselt gespeichert und nicht wieder angezeigt.</p>
+  </div>
+
+  {% if notice %}<p class="alert {{ 'alert-info' if notice[0] else 'alert-high' }}" role="status">{{ notice[1] }}</p>{% endif %}
+
+  {% if configured %}
+  <div class="card">
+    <ul class="conn-list">
+      {% for s in configured %}
+      <li class="conn-row">
+        <span class="conn-icon conn-{{ s.state }}">{{ icon(s.icon, 20) }}</span>
+        <div class="conn-text">
+          <span class="strong">{{ s.title }}</span>
+          <span class="muted small break">{{ s.url }}{% if s.via_env %} · aus Umgebungsvariablen{% endif %}</span>
+          <span class="small {{ 'text-crit' if s.state == 'error' else ('text-ok' if s.state == 'ok' else 'muted') }}">
+            {% if s.state == "ok" %}● {{ s.detail }}{% if s.last %} · abgefragt {{ s.last | ago }}{% endif %}
+            {% elif s.state == "error" %}▲ {{ s.detail }}
+            {% else %}{{ s.detail }}{% endif %}
+          </span>
+        </div>
+        <div class="conn-actions">
+          <button type="button" class="btn" hx-get="/einstellungen/verbindungen/{{ s.key }}/formular"
+                  hx-target="#conn-editor" hx-swap="innerHTML show:#conn-editor:top">Bearbeiten</button>
+          {% if not s.via_env %}
+          <button type="button" class="btn btn-danger" hx-post="/einstellungen/verbindungen/{{ s.key }}/entfernen"
+                  hx-target="#connections" hx-swap="outerHTML"
+                  hx-confirm="{{ s.title }} entfernen? Die Zugangsdaten und die zugehörigen Systeme in Moni werden gelöscht.">Entfernen</button>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div id="conn-editor"></div>
+
+  <div class="stack-xs">
+    <h3 class="sub-title">{{ "Quelle hinzufügen" if configured else "Welche Quellen soll Moni abfragen?" }}</h3>
+    <div class="source-grid">
+      {% for s in available %}
+      <button type="button" class="source-tile" hx-get="/einstellungen/verbindungen/{{ s.key }}/formular"
+              hx-target="#conn-editor" hx-swap="innerHTML show:#conn-editor:top">
+        <span class="source-icon">{{ icon(s.icon, 22) }}</span>
+        <span class="source-text"><span class="strong">{{ s.title }}</span><span class="muted small">{{ s.desc }}</span></span>
+        <span class="source-add">{{ icon("plus", 18) }}</span>
+      </button>
+      {% endfor %}
+      <a class="source-tile" href="/systeme/neu">
+        <span class="source-icon">{{ icon("terminal", 22) }}</span>
+        <span class="source-text"><span class="strong">Debian-Host</span><span class="muted small">VM oder VPS per Push-Script – unter Systeme anlegen</span></span>
+        <span class="source-add">{{ icon("plus", 18) }}</span>
+      </a>
+    </div>
+  </div>
+
+  <details class="card card-pad"{% if general.conn.ntfy_token or general.conn.nvd_api_key %} open{% endif %}>
+    <summary class="strong">Weitere Zugangsdaten <span class="muted small">· ntfy-Token, NVD-API-Key, Trivy</span></summary>
+    {% with section="general", conn=general.conn, env=general.env, result=None, errors=None, editor=False, embedded=True %}{% include "_conn_card.html" %}{% endwith %}
+  </details>
+</section>

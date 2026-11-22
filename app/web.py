@@ -159,7 +159,9 @@ def _settings_ctx(request: Request, cfg: Config, s: AppSettings, **extra) -> dic
 def settings_page(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session),
                   cfg: Config = Depends(get_config)):
     ctx = _settings_ctx(request, cfg, load_settings(db), user=user, active="settings", page_title="Einstellungen")
-    ctx["conn_cards"] = [_conn_ctx(request, db, sec) for sec in CONN_SECTIONS]
+    from app.web_connections import section_ctx
+
+    ctx.update(section_ctx(request, db))
     return render(request, "settings.html", ctx)
 
 
@@ -183,59 +185,6 @@ async def settings_save(request: Request, user: dict = Depends(current_user), db
 
 def _toast(request: Request, ok: bool, text: str) -> HTMLResponse:
     return render(request, "_toast.html", {"ok": ok, "text": text})
-
-
-CONN_SECTIONS = ["general", "proxmox", "homeassistant", "synology", "dockhand"]
-
-
-def _conn_ctx(request: Request, db: Session, section: str, **extra) -> dict:
-    from app import connections
-
-    base = request.app.state.cfg
-    env = {
-        "ntfy_token": bool(base.ntfy_token.get_secret_value()), "nvd_api_key": bool(base.nvd_api_key.get_secret_value()),
-        "trivy_server": base.trivy_server, "scans_per_run": base.scans_per_run,
-        "proxmox_url": base.proxmox_url, "proxmox_token": bool(base.proxmox_token.get_secret_value()),
-        "proxmox_ca": bool(base.proxmox_ca.get_secret_value()), "proxmox_verify_tls": base.proxmox_verify_tls,
-        "ha_url": base.ha_url, "ha_token": bool(base.ha_token.get_secret_value()), "ha_verify_tls": base.ha_verify_tls,
-        "synology_url": base.synology_url, "synology_user": base.synology_user,
-        "synology_password": bool(base.synology_password.get_secret_value()),
-        "synology_verify_tls": base.synology_verify_tls,
-        "dockhand_url": base.dockhand_url, "dockhand_token": bool(base.dockhand_token.get_secret_value()),
-        "dockhand_verify_tls": base.dockhand_verify_tls, "dockhand_auth_header": base.dockhand_auth_header,
-        "dockhand_auth_prefix": base.dockhand_auth_prefix,
-    }
-    return {"section": section, "conn": extra.pop("conn", None) or connections.load(db, base), "env": env, **extra}
-
-
-@router.post("/einstellungen/verbindungen/{section}", response_class=HTMLResponse)
-async def connection_save(section: str, request: Request, user: dict = Depends(current_user),
-                          db: Session = Depends(get_session)):
-    from fastapi import HTTPException
-    from fastapi.concurrency import run_in_threadpool
-
-    from app import connections
-    from app.scheduler import trigger_after_change, trigger_poll
-
-    if section not in CONN_SECTIONS:
-        raise HTTPException(status_code=404)
-    base = request.app.state.cfg
-    current = connections.load(db, base)
-    try:
-        updated = connections.apply_form(current, section, await request.form())
-    except ValidationError as exc:
-        msg = "; ".join(e["msg"].removeprefix("Value error, ") for e in exc.errors())
-        return render(request, "_conn_card.html", _conn_ctx(request, db, section, conn=current, errors=msg))
-    connections.save(db, base, updated)
-    eff = connections.effective_config(db, base)
-    result = await run_in_threadpool(connections.check, section, eff)
-    if section != "general" and result[0]:
-        if not trigger_poll(section, base):
-            pass  # ohne laufenden Scheduler (Tests) keine Hintergrund-Abfrage
-        result = (True, result[1] + " – erste Abfrage läuft im Hintergrund")
-    elif section == "general":
-        trigger_after_change(base, delay=1)
-    return render(request, "_conn_card.html", _conn_ctx(request, db, section, conn=updated, result=result))
 
 
 @router.post("/einstellungen/test-push", response_class=HTMLResponse)

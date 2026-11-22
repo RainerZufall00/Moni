@@ -1,4 +1,5 @@
-{#- Eine Verbindungskarte. Erwartet: section, conn, env, result (optional) -#}
+{#- Formular einer Verbindung. Erwartet: section, conn, env; optional: result, errors, editor, embedded, meta -#}
+{% from "_macros.html" import icon %}
 {% set titles = {"general": "Allgemein", "proxmox": "Proxmox VE", "homeassistant": "Home Assistant", "synology": "Synology DSM", "dockhand": "Dockhand"} %}
 {% macro secret(name, label, value, env_set, placeholder="", textarea=False, hint="") -%}
 <div class="field">
@@ -26,8 +27,13 @@
 <label class="check"><input type="checkbox" name="{{ section }}.verify_tls"{% if (src.verify_tls if src.url else env_value) %} checked{% endif %}> TLS-Zertifikat prüfen</label>
 {%- endmacro %}
 
-<form id="conn-{{ section }}" class="card card-pad" hx-post="/einstellungen/verbindungen/{{ section }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button">
-  <h2>{{ titles[section] }}</h2>
+<form id="conn-{{ section }}" class="{{ 'conn-form' if embedded else 'card card-pad conn-editor' }}" hx-post="/einstellungen/verbindungen/{{ section }}" hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button">
+  {% if not embedded %}
+  <div class="row-between">
+    <h2 class="conn-heading">{% if meta %}<span class="conn-icon">{{ icon(meta.icon, 20) }}</span>{% endif %}{{ titles[section] }}</h2>
+  </div>
+  {% if meta %}<p class="muted small">{{ meta.desc }}</p>{% endif %}
+  {% endif %}
   {% if section == "general" %}
     {{ secret("ntfy_token", "ntfy-Zugriffstoken", conn.ntfy_token, env.ntfy_token, "tk_…", hint="nur nötig, wenn das Topic geschützt ist") }}
     {{ secret("nvd_api_key", "NVD-API-Key", conn.nvd_api_key, env.nvd_api_key, hint="empfohlen – schnellere CVSS-Bewertung") }}
@@ -67,7 +73,8 @@
   {% if errors %}<p class="field-error" role="alert">{{ errors }}</p>{% endif %}
   <div class="btn-row">
     <button type="submit" class="btn btn-primary">{{ "Speichern" if section == "general" else "Speichern & prüfen" }}</button>
+    {% if editor %}<button type="button" class="btn" hx-get="/einstellungen/verbindungen" hx-target="#connections" hx-swap="outerHTML">Abbrechen</button>{% endif %}
     <span class="htmx-indicator muted small">{{ "speichere …" if section == "general" else "prüfe Verbindung …" }}</span>
-    {% if result %}<span class="{{ 'text-ok' if result[0] else 'text-crit' }} small" role="status">{{ result[1] }}</span>{% endif %}
   </div>
+  {% if result %}<p class="{{ 'text-ok' if result[0] else 'text-crit' }} small" role="status">{% if not result[0] and section != "general" %}Gespeichert, aber die Prüfung ist fehlgeschlagen: {% endif %}{{ result[1] }}</p>{% endif %}
 </form>

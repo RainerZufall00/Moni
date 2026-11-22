@@ -497,3 +497,29 @@ input[type="password"] { min-height: 44px; width: 100%; padding: 0 12px; border:
 .check.inline input { width: 14px; height: 14px; margin: 0; }
 .htmx-indicator { display: none; }
 .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline; }
+
+/* ---------- Verbindungen ---------- */
+.sub-title { font-size: 14px; font-weight: 600; color: var(--muted); margin: 0; }
+.conn-list { list-style: none; margin: 0; padding: 0; }
+.conn-row { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.conn-row:first-child { border-top: 0; }
+.conn-text { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.conn-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.conn-icon { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface-2); color: var(--muted); }
+.conn-icon.conn-ok { background: var(--ok-bg); color: var(--ok-text); }
+.conn-icon.conn-error { background: var(--crit-bg); color: var(--crit-text); }
+.conn-heading { display: flex; align-items: center; gap: 10px; }
+.conn-heading .conn-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--info-bg); color: var(--info-text); }
+.conn-editor { border-color: var(--info-border); }
+.conn-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.source-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.source-tile { display: flex; align-items: center; gap: 12px; padding: 14px 16px; min-height: 72px; text-align: left;
+  background: var(--surface); border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--text);
+  font: inherit; cursor: pointer; text-decoration: none; }
+.source-tile:hover { border-style: solid; border-color: var(--primary); background: var(--surface-2); text-decoration: none; }
+.source-icon { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--info-bg); color: var(--info-text); }
+.source-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.source-add { color: var(--link); flex-shrink: 0; }
+details.card > summary { list-style: revert; }
