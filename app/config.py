@@ -119,4 +119,12 @@ class Config(BaseSettings):
 
 @lru_cache
 def get_config() -> Config:
-    return Config()
+    try:
+        return Config()
+    except Exception as exc:  # pydantic_settings.SettingsError beim Lesen der Secrets
+        if "SecretsSettingsSource" in str(exc):
+            raise SystemExit(
+                f"Moni: Secret-Datei unter {SECRETS_DIR} nicht lesbar ({exc}). Moni läuft als UID 10001 – "
+                "auf dem Host z. B. 'chown 10001 /opt/moni/secrets/* && chmod 600 /opt/moni/secrets/*'."
+            ) from exc
+        raise

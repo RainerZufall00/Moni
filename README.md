@@ -35,7 +35,15 @@ automatisch mit Umschalter. Login per OIDC mit Pocket ID. REST-API unter `/api/v
 
 ## Installation
 
-Moni läuft mit Docker Compose (z. B. als Stack in Dockhand) in einem LXC im LAN.
+Moni läuft mit Docker Compose in einem LXC im LAN.
+
+**Als Stack in Dockhand:** [`compose.dockhand.yaml`](compose.dockhand.yaml) verwenden. Sie zieht
+das fertige Image `ghcr.io/rainerzufall00/moni:latest`, enthält alle Einstellungen direkt und
+erwartet die Secrets unter `/opt/moni/secrets/` (Anleitung im Kopf der Datei). Weil das Image privat
+ist, in Dockhand die Registry `ghcr.io` mit GitHub-Benutzer und einem Token (`read:packages`)
+hinterlegen. Die Secret-Dateien müssen der UID 10001 gehören.
+
+**Selbst bauen** (`compose.yaml`, mit `.env`):
 
 1. `.env.example` nach `.env` kopieren und ausfüllen.
 2. In Pocket ID einen OIDC-Client anlegen, Callback-URL: `<MONI_BASE_URL>/auth/callback`.
@@ -49,7 +57,7 @@ Moni läuft mit Docker Compose (z. B. als Stack in Dockhand) in einem LXC im LAN
    # leer lassen, solange die Quelle nicht angebunden ist:
    touch secrets/moni_proxmox_token secrets/moni_proxmox_ca secrets/moni_dockhand_token \
          secrets/moni_ha_token secrets/moni_synology_password
-   chmod 600 secrets/*
+   chmod 600 secrets/* && chown 10001 secrets/*                               # Moni läuft als UID 10001
    ```
 4. `docker compose up -d --build`, anmelden, unter *Einstellungen* einen Test-Push senden.
 

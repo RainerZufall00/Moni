@@ -1,0 +1,99 @@
+# Moni als Stack in Dockhand – zieht das fertige Image von ghcr.io (kein Build nötig).
+#
+# Vorher auf dem Docker-Host (LXC), einmalig per SSH:
+#   mkdir -p /opt/moni/secrets && cd /opt/moni/secrets
+#   openssl rand -base64 48 > moni_session_secret
+#   touch moni_oidc_client_secret moni_ntfy_token moni_nvd_api_key moni_proxmox_token moni_proxmox_ca \
+#         moni_dockhand_token moni_ha_token moni_synology_password
+#   chmod 600 * && chown 10001 *          # Moni läuft als UID 10001
+# Danach die Dateien mit den echten Werten füllen (leere Datei = Quelle nicht genutzt).
+#
+# Das Image ist privat (wie das Repository): In Dockhand die Registry ghcr.io mit deinem
+# GitHub-Benutzer und einem Token mit Recht "read:packages" hinterlegen.
+#
+# Unten alle mit <…> markierten Werte anpassen.
+
+services:
+  moni:
+    image: ghcr.io/rainerzufall00/moni:latest
+    container_name: moni
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      MONI_BASE_URL: "https://<moni.deine-domain.de>"
+      MONI_TIMEZONE: "Europe/Berlin"
+      # Pocket ID – Callback-URL im Client: <MONI_BASE_URL>/auth/callback
+      MONI_OIDC_ISSUER: "https://<id.deine-domain.de>"
+      MONI_OIDC_CLIENT_ID: "<client-id>"
+      MONI_OIDC_ALLOWED_GROUPS: ""
+      # ntfy (Server/Topic auch in der UI änderbar)
+      MONI_NTFY_URL: "https://<ntfy.deine-domain.de>"
+      MONI_NTFY_TOPIC: "homelab-updates"
+      # Quellen – leer lassen, was (noch) nicht angebunden ist
+      MONI_PROXMOX_URL: ""                 # z. B. https://192.168.33.10:8006
+      MONI_HA_URL: ""                      # z. B. http://192.168.33.40:8123
+      MONI_SYNOLOGY_URL: ""                # z. B. https://192.168.33.20:5001
+      MONI_SYNOLOGY_USER: ""
+      MONI_SYNOLOGY_VERIFY_TLS: "true"     # false bei selbst signiertem DSM-Zertifikat
+      MONI_DOCKHAND_URL: ""                # z. B. http://192.168.33.222:3000
+      MONI_TRIVY_SERVER: "http://trivy:4954"
+      # IP des Reverse Proxys, dem X-Forwarded-* geglaubt wird (Pangolin/Newt)
+      FORWARDED_ALLOW_IPS: "127.0.0.1"
+    volumes:
+      - moni-data:/data
+    depends_on:
+      - trivy
+    secrets:
+      - moni_session_secret
+      - moni_oidc_client_secret
+      - moni_ntfy_token
+      - moni_nvd_api_key
+      - moni_proxmox_token
+      - moni_proxmox_ca
+      - moni_dockhand_token
+      - moni_ha_token
+      - moni_synology_password
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  trivy:
+    image: aquasec/trivy:0.68.2
+    container_name: moni-trivy
+    restart: unless-stopped
+    command: ["server", "--listen", "0.0.0.0:4954", "--cache-dir", "/cache"]
+    volumes:
+      - trivy-cache:/cache
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+secrets:
+  moni_session_secret:
+    file: /opt/moni/secrets/moni_session_secret
+  moni_oidc_client_secret:
+    file: /opt/moni/secrets/moni_oidc_client_secret
+  moni_ntfy_token:
+    file: /opt/moni/secrets/moni_ntfy_token
+  moni_nvd_api_key:
+    file: /opt/moni/secrets/moni_nvd_api_key
+  moni_proxmox_token:
+    file: /opt/moni/secrets/moni_proxmox_token
+  moni_proxmox_ca:
+    file: /opt/moni/secrets/moni_proxmox_ca
+  moni_dockhand_token:
+    file: /opt/moni/secrets/moni_dockhand_token
+  moni_ha_token:
+    file: /opt/moni/secrets/moni_ha_token
+  moni_synology_password:
+    file: /opt/moni/secrets/moni_synology_password
+
+volumes:
+  moni-data:
+  trivy-cache:

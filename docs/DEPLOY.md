@@ -17,7 +17,7 @@ Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
 ## 2. Grundbetrieb
 
 - [ ] Repo auf den LXC (oder als Git-Stack in Dockhand), `.env` aus `.env.example`
-- [ ] `secrets/` anlegen (siehe README), `chmod 600 secrets/*`
+- [ ] Secrets anlegen (siehe README bzw. Kopf von `compose.dockhand.yaml`), `chmod 600`, `chown 10001`
 - [ ] Pocket ID: OIDC-Client „Moni“, Callback `<MONI_BASE_URL>/auth/callback`,
       optional Gruppe in `MONI_OIDC_ALLOWED_GROUPS`
 - [ ] `docker compose up -d --build`, dann `docker compose ps` → `moni` healthy
