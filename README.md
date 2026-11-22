@@ -9,7 +9,9 @@ Plan und Stand: [docs/PLAN.md](docs/PLAN.md)
 
 ## Stand
 
-Schritt 1 (Grundgerüst) ist fertig:
+Schritt 1 (Grundgerüst) und Schritt 2 (Debian-Hosts) sind fertig.
+
+Schritt 1:
 
 - FastAPI + SQLite + APScheduler, server-gerenderte UI mit Jinja und htmx (ohne Build-Schritt)
 - Login per OIDC mit Pocket ID (PKCE, optional auf Gruppen beschränkt)
@@ -18,7 +20,26 @@ Schritt 1 (Grundgerüst) ist fertig:
 - PWA für iPhone und iPad, Hell/Dunkel automatisch mit Umschalter
 - REST-API unter `/api/v1` (OpenAPI unter `/api/docs`, nach Login)
 
-Die Datenquellen folgen in den nächsten Schritten.
+Schritt 2:
+
+- Hosts in der UI anlegen (Pangolin-Stufe, Intervall, Adresse) → Token + Install-Befehl
+- Push-Script mit systemd-Timer, nur ausgehend, außer `curl` keine Zusatzsoftware
+- CVE-Berechnung zentral über den Debian Security Tracker (täglich zur einstellbaren Uhrzeit)
+- Übersicht, Host-Detail mit Paketen und behobenen CVEs, „offen seit“, Reboot, stille Hosts
+- Sammelbericht mit Security-Updates, Reboots und stillen Hosts
+
+Als Nächstes: Proxmox per API, dann KEV/EPSS/CVSS und die Sofort-Pushes.
+
+## Host anbinden
+
+1. In Moni unter **Systeme → Host hinzufügen** Namen, Pangolin-Stufe und die Adresse eintragen,
+   unter der der Host Moni erreicht (bei den VPS: durch den Pangolin-CLI-Tunnel).
+2. Den angezeigten Befehl auf dem Host ausführen (als root bzw. mit sudo). Der Token erscheint nur einmal.
+3. Der Host meldet sich sofort und danach im eingestellten Intervall.
+
+Entfernen auf dem Host: `sudo moni-agent uninstall`. Ausgehende Verbindungen: nur zu Moni
+(und `apt-get update` zu den eigenen Paketquellen). Moni selbst braucht Zugriff auf
+`security-tracker.debian.org`.
 
 ## Betrieb (Docker Compose über Dockhand)
 

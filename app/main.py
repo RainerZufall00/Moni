@@ -9,11 +9,11 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import __version__, api, auth, pwa, web
+from app import __version__, api, auth, ingest, pwa, web, web_hosts
 from app.auth import NotAuthenticated, not_authenticated_response
 from app.config import Config, get_config
 from app.db import init_engine, session_factory
-from app.scheduler import apply_schedule, create_scheduler
+from app.scheduler import apply_schedule, create_scheduler, schedule_startup_jobs
 from app.settings import load_settings
 from app.templating import STATIC_DIR
 
@@ -56,6 +56,7 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
             scheduler = create_scheduler(cfg)
             with session_factory()() as session:
                 apply_schedule(scheduler, cfg, load_settings(session))
+            schedule_startup_jobs(scheduler)
             scheduler.start()
         app.state.scheduler = scheduler
         yield
@@ -92,6 +93,10 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
     @app.middleware("http")
     async def security(request: Request, call_next):
         # Einfacher CSRF-Schutz zusätzlich zu SameSite=Lax: fremde Origins abweisen.
+        if request.url.path == "/api/v1/ingest":
+            length = request.headers.get("content-length", "")
+            if length.isdigit() and int(length) > ingest.MAX_BODY:
+                return PlainTextResponse("Zu groß", status_code=413)
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             origin = request.headers.get("origin")
             if origin and urlsplit(origin).netloc != request.headers.get("host"):
@@ -121,5 +126,7 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
     app.include_router(auth.router)
     app.include_router(api.router)
     app.include_router(api.docs_router)
+    app.include_router(ingest.router)
+    app.include_router(web_hosts.router)
     app.include_router(web.router)
     return app

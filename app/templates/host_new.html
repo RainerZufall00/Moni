@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block content %}
+<nav aria-label="Brotkrumen" class="crumbs"><a href="/systeme">Systeme</a> <span aria-hidden="true">/</span> <span>Neu</span></nav>
+{{ page_head("Host hinzufügen", "Danach bekommst du einen Token und den Install-Befehl für das Push-Script") }}
+
+<form class="card card-pad form-narrow" method="post" action="/systeme/neu"
+      hx-post="/systeme/neu" hx-target="#main" hx-select="#main" hx-swap="outerHTML">
+  {% include "_host_fields.html" %}
+  <div class="btn-row">
+    <button type="submit" class="btn btn-primary">Anlegen</button>
+    <a class="btn" href="/systeme">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}

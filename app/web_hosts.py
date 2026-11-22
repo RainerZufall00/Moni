@@ -1,0 +1,247 @@
+"""Web-UI: Debian-Hosts anlegen, Token/Install-Befehl, Paket- und CVE-Ansicht."""
+
+import re
+from dataclasses import dataclass
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import HTMLResponse, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.auth import current_user
+from app.config import Config, get_config
+from app.db import get_session, session_factory
+from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source, recompute_all, refresh_tracker
+from app.hosts import effective_interval, is_stale, release_known, set_token, valid_name
+from app.ingest import base_url
+from app.models import FeedStatus, Host
+from app.settings import AppSettings, load_settings
+from app.templating import templates
+
+router = APIRouter(include_in_schema=False)
+
+STAGE_SHORT = {1: "1 · public", 2: "2 · public + Auth", 3: "3 · privat", 4: "4 · intern"}
+STAGE_LONG = {
+    1: "Stufe 1 · public ohne Auth / mit Bypass-Regeln",
+    2: "Stufe 2 · public mit Auth (Pocket ID)",
+    3: "Stufe 3 · private Ressource",
+    4: "Stufe 4 · nicht über Pangolin erreichbar",
+}
+STAGE_BADGE = {1: "crit", 2: "med", 3: "info", 4: "neutral"}
+URGENCY_LABEL = {"high": "hoch", "medium": "mittel", "low": "niedrig", "unimportant": "unwichtig",
+                 "not yet assigned": "nicht bewertet", "end-of-life": "EOL"}
+URGENCY_BADGE = {"high": "crit", "medium": "high", "low": "med"}
+_URL_RE = re.compile(r"^https?://[A-Za-z0-9.:/_-]+$")
+
+
+@dataclass
+class HostView:
+    host: Host
+    updates: int
+    security_pkgs: int
+    open_cves: int
+    top_urgency: str
+    stale: bool
+    interval: int
+
+    @property
+    def status(self) -> str:
+        if self.host.last_seen_at is None:
+            return "wartet"
+        return "still" if self.stale else "ok"
+
+
+def host_view(host: Host, settings: AppSettings) -> HostView:
+    by_source = cves_by_source(host)
+    open_cves = sum(len(v) for v in by_source.values())
+    security = sum(1 for p in host.packages if p.source in by_source or p.from_security_repo)
+    urgencies = [c.urgency for lst in by_source.values() for c in lst]
+    top = min(urgencies, key=lambda u: URGENCY_RANK.get(u, 9)) if urgencies else ""
+    interval = effective_interval(host, settings.schedule.host_interval_hours)
+    stale = is_stale(host, settings.schedule.host_interval_hours, settings.rules.host_stale.factor)
+    return HostView(host, len(host.packages), security, open_cves, top, stale, interval)
+
+
+def install_command(moni_url: str, token: str, interval: int) -> str:
+    url = f"{moni_url.rstrip('/')}/agent/install.sh?interval={interval}"
+    return f"curl -fsSL '{url}' | sudo MONI_TOKEN={token} sh"
+
+
+def _ctx(request: Request, user: dict, **extra) -> dict:
+    return {
+        "user": user, "active": "systems", "stage_short": STAGE_SHORT, "stage_long": STAGE_LONG,
+        "stage_badge": STAGE_BADGE, "urgency_label": URGENCY_LABEL, "urgency_badge": URGENCY_BADGE,
+        **extra,
+    }
+
+
+def _load_host(db: Session, host_id: int) -> Host:
+    host = db.scalar(select(Host).where(Host.id == host_id)
+                     .options(selectinload(Host.packages), selectinload(Host.cves)))
+    if host is None:
+        raise HTTPException(status_code=404, detail="Host nicht gefunden")
+    return host
+
+
+def _render(request: Request, name: str, ctx: dict, **kw) -> HTMLResponse:
+    return templates.TemplateResponse(request, name, ctx, **kw)
+
+
+# ---------------------------------------------------------------------------
+# Liste und Tracker
+# ---------------------------------------------------------------------------
+
+
+def tracker_ctx(db: Session) -> dict:
+    return {"tracker": db.get(FeedStatus, FEED_NAME)}
+
+
+@router.get("/systeme", response_class=HTMLResponse)
+def systems(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session)):
+    settings = load_settings(db)
+    hosts = db.scalars(select(Host).order_by(Host.name)
+                       .options(selectinload(Host.packages), selectinload(Host.cves))).all()
+    views = [host_view(h, settings) for h in hosts]
+    views.sort(key=lambda v: (-v.open_cves, v.host.stage, v.host.name))
+    return _render(request, "systems.html", _ctx(request, user, page_title="Systeme", views=views,
+                                                  **tracker_ctx(db)))
+
+
+def _refresh_and_recompute() -> None:
+    with session_factory()() as session:
+        status = refresh_tracker(session, force=True)
+        if not status.error:
+            recompute_all(session)
+
+
+@router.post("/systeme/tracker", response_class=HTMLResponse)
+async def tracker_refresh(request: Request, user: dict = Depends(current_user),
+                          db: Session = Depends(get_session)):
+    await run_in_threadpool(_refresh_and_recompute)
+    db.expire_all()
+    return _render(request, "_tracker_card.html", tracker_ctx(db))
+
+
+# ---------------------------------------------------------------------------
+# Anlegen
+# ---------------------------------------------------------------------------
+
+
+def _default_url(request: Request, cfg: Config) -> str:
+    return (cfg.base_url or base_url(request)).rstrip("/")
+
+
+@router.get("/systeme/neu", response_class=HTMLResponse)
+def host_new(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session),
+             cfg: Config = Depends(get_config)):
+    settings = load_settings(db)
+    form = {"name": "", "stage": 3, "interval": settings.schedule.host_interval_hours,
+            "moni_url": _default_url(request, cfg)}
+    return _render(request, "host_new.html", _ctx(request, user, page_title="Host hinzufügen",
+                                                   form=form, errors={}))
+
+
+def _validate_host_form(db: Session, form, host: Host | None = None) -> tuple[dict, dict]:
+    data = {
+        "name": str(form.get("name", "")).strip(),
+        "stage": str(form.get("stage", "3")),
+        "interval": str(form.get("interval", "")).strip(),
+        "moni_url": str(form.get("moni_url", "")).strip().rstrip("/"),
+    }
+    errors: dict[str, str] = {}
+    if not valid_name(data["name"]):
+        errors["name"] = "Buchstaben, Ziffern, Punkt, - und _ (max. 64), z. B. vps-1"
+    else:
+        other = db.scalar(select(Host).where(Host.name == data["name"]))
+        if other is not None and other is not host:
+            errors["name"] = "Diesen Namen gibt es schon"
+    data["stage"] = int(data["stage"]) if data["stage"] in {"1", "2", "3", "4"} else 3
+    if not data["interval"].isdigit() or not 1 <= int(data["interval"]) <= 48:
+        errors["interval"] = "1 bis 48 Stunden"
+    else:
+        data["interval"] = int(data["interval"])
+    if not _URL_RE.match(data["moni_url"]):
+        errors["moni_url"] = "z. B. https://moni.example.org oder http://192.168.33.50:8000"
+    return data, errors
+
+
+def _detail_response(request: Request, user: dict, db: Session, host: Host, **extra) -> HTMLResponse:
+    settings = load_settings(db)
+    view = host_view(host, settings)
+    ctx = _ctx(request, user, page_title=host.name, v=view, host=host, by_source=cves_by_source(host),
+               release_known=release_known(db, host.os_codename), tracker=db.get(FeedStatus, FEED_NAME),
+               default_interval=settings.schedule.host_interval_hours, **extra)
+    if extra.get("token"):
+        ctx["install_cmd"] = install_command(host.moni_url, extra["token"], view.interval)
+    resp = _render(request, "host_detail.html", ctx)
+    if extra.get("push_url"):
+        resp.headers["HX-Push-Url"] = extra["push_url"]
+    return resp
+
+
+@router.post("/systeme/neu", response_class=HTMLResponse)
+async def host_create(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session)):
+    data, errors = _validate_host_form(db, await request.form())
+    if errors:
+        return _render(request, "host_new.html", _ctx(request, user, page_title="Host hinzufügen",
+                                                       form=data, errors=errors))
+    settings = load_settings(db)
+    host = Host(name=data["name"], stage=data["stage"], moni_url=data["moni_url"],
+                interval_hours=None if data["interval"] == settings.schedule.host_interval_hours
+                else data["interval"])
+    token = set_token(host)
+    db.add(host)
+    db.commit()
+    host = _load_host(db, host.id)
+    # Token nur in dieser Antwort – gespeichert wird nur der Hash.
+    return _detail_response(request, user, db, host, token=token, created=True,
+                            push_url=f"/systeme/{host.id}")
+
+
+# ---------------------------------------------------------------------------
+# Detail
+# ---------------------------------------------------------------------------
+
+
+@router.get("/systeme/{host_id}", response_class=HTMLResponse)
+def host_detail(host_id: int, request: Request, user: dict = Depends(current_user),
+                db: Session = Depends(get_session)):
+    return _detail_response(request, user, db, _load_host(db, host_id))
+
+
+@router.post("/systeme/{host_id}", response_class=HTMLResponse)
+async def host_update(host_id: int, request: Request, user: dict = Depends(current_user),
+                      db: Session = Depends(get_session)):
+    host = _load_host(db, host_id)
+    data, errors = _validate_host_form(db, await request.form(), host)
+    settings = load_settings(db)
+    if not errors:
+        host.name = data["name"]
+        host.stage = data["stage"]
+        host.moni_url = data["moni_url"]
+        host.interval_hours = (None if data["interval"] == settings.schedule.host_interval_hours
+                               else data["interval"])
+        db.commit()
+    return _render(request, "_host_settings.html", _ctx(
+        request, user, host=host, errors=errors, saved=not errors,
+        form=data if errors else None, default_interval=settings.schedule.host_interval_hours,
+        interval=effective_interval(host, settings.schedule.host_interval_hours),
+    ))
+
+
+@router.post("/systeme/{host_id}/token", response_class=HTMLResponse)
+def host_rotate_token(host_id: int, request: Request, user: dict = Depends(current_user),
+                      db: Session = Depends(get_session)):
+    host = _load_host(db, host_id)
+    token = set_token(host)
+    db.commit()
+    return _detail_response(request, user, db, host, token=token, rotated=True)
+
+
+@router.post("/systeme/{host_id}/loeschen")
+def host_delete(host_id: int, user: dict = Depends(current_user), db: Session = Depends(get_session)):
+    host = _load_host(db, host_id)
+    db.delete(host)
+    db.commit()
+    return Response(status_code=204, headers={"HX-Redirect": "/systeme"})

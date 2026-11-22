@@ -48,6 +48,22 @@ def local_dt(value: datetime | None) -> str:
     return local.strftime("%d.%m. %H:%M")
 
 
+def ago(value: datetime | None) -> str:
+    """Relative Dauer: 'vor 5 min', 'vor 3 h', 'vor 2 Tagen'."""
+    if value is None:
+        return "–"
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=ZoneInfo("UTC"))
+    seconds = (datetime.now(ZoneInfo("UTC")) - value).total_seconds()
+    if seconds < 90:
+        return "gerade eben"
+    if seconds < 3600:
+        return f"vor {int(seconds // 60)} min"
+    if seconds < 48 * 3600:
+        return f"vor {int(seconds // 3600)} h"
+    return f"vor {int(seconds // 86400)} Tagen"
+
+
 def de_number(value: float | int) -> str:
     if isinstance(value, float) and value.is_integer():
         value = int(value)
@@ -56,5 +72,6 @@ def de_number(value: float | int) -> str:
 
 templates.env.filters["local_dt"] = local_dt
 templates.env.filters["de_number"] = de_number
+templates.env.filters["ago"] = ago
 templates.env.globals["version"] = __version__
 templates.env.globals["nav"] = NAV

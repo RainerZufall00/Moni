@@ -7,13 +7,14 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 from pydantic import ValidationError
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app import notify
 from app.auth import current_user, optional_user, safe_next
 from app.config import Config, get_config
 from app.db import get_session
-from app.models import NotificationLog
+from app.debian import URGENCY_RANK
+from app.models import Host, HostCVE, NotificationLog
 from app.scheduler import REPORT_JOB, apply_schedule, run_daily_report
 from app.settings import (
     PRIORITY_LABELS,
@@ -70,24 +71,26 @@ def offline_page(request: Request):
 @router.get("/", response_class=HTMLResponse)
 def dashboard(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session),
               cfg: Config = Depends(get_config)):
+    from app.web_hosts import STAGE_BADGE, STAGE_SHORT, URGENCY_BADGE, URGENCY_LABEL, host_view
+
     settings = load_settings(db)
     pushes = db.scalars(select(NotificationLog).order_by(NotificationLog.created_at.desc()).limit(5)).all()
     stand = datetime.now(ZoneInfo(cfg.timezone)).strftime("Stand %H:%M")
+    hosts = db.scalars(select(Host).order_by(Host.name)
+                       .options(selectinload(Host.packages), selectinload(Host.cves))).all()
+    views = sorted((host_view(h, settings) for h in hosts),
+                   key=lambda v: ({"still": 0, "ok": 1, "wartet": 2}[v.status], v.host.name))
+    open_cves = db.execute(
+        select(HostCVE, Host).join(Host).where(HostCVE.resolved_at.is_(None))
+    ).all()
+    open_cves.sort(key=lambda r: (r.Host.stage, URGENCY_RANK.get(r.HostCVE.urgency, 9), r.HostCVE.first_seen))
     return render(request, "dashboard.html", {
         "user": user, "active": "risk", "page_title": "Risiko", "settings": settings, "pushes": pushes,
-        "counts": {"kev": 0, "high": 0, "report": 0, "unfixed": 0},
+        "counts": {"kev": None, "high": None, "report": len(open_cves), "unfixed": None},
         "next_report": next_report_text(request) if settings.report.enabled else None,
-        "stand": stand,
-    })
-
-
-@router.get("/systeme", response_class=HTMLResponse)
-def systems(request: Request, user: dict = Depends(current_user)):
-    return render(request, "placeholder.html", {
-        "user": user, "active": "systems", "page_title": "Systeme",
-        "subtitle": "Debian-Hosts, Proxmox und Synology",
-        "empty_icon": "server", "empty_title": "Noch keine Systeme",
-        "empty_text": "Hosts anlegen (Token und Install-Befehl) folgt mit dem Push-Script.",
+        "stand": stand, "views": views, "cve_rows": open_cves[:50], "cve_more": max(0, len(open_cves) - 50),
+        "stage_short": STAGE_SHORT, "stage_badge": STAGE_BADGE,
+        "urgency_label": URGENCY_LABEL, "urgency_badge": URGENCY_BADGE,
     })
 
 

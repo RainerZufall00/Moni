@@ -21,6 +21,34 @@
     if (btn) window.moniTheme.set(NEXT[window.moniTheme.get()]);
   });
 
+  // Kopieren-Buttons: data-copy="#id"
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target.closest("[data-copy]");
+    if (!btn) return;
+    var src = document.querySelector(btn.getAttribute("data-copy"));
+    if (!src) return;
+    var text = src.textContent.trim();
+    var done = function () {
+      var old = btn.dataset.label || btn.textContent;
+      btn.dataset.label = old;
+      btn.lastChild.textContent = " Kopiert";
+      setTimeout(function () { btn.lastChild.textContent = " " + old.trim(); }, 2000);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, function () { selectText(src); });
+    } else {
+      selectText(src); // ohne HTTPS: markieren, damit man selbst kopieren kann
+    }
+  });
+
+  function selectText(el) {
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
   document.addEventListener("change", function (ev) {
     var input = ev.target.closest('[data-theme-choice] input[name="theme"]');
     if (input) window.moniTheme.set(input.value);

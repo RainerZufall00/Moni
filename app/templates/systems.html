@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, page_head, empty_state %}
+{% block content %}
+{% call page_head("Systeme", "Debian-Hosts melden sich per Push-Script; Proxmox und Synology folgen") %}
+<a class="btn btn-primary" href="/systeme/neu">{{ icon("plus", 16) }} Host hinzufügen</a>
+{% endcall %}
+
+<section class="card">
+  {% if views %}
+  <div class="table-wrap">
+    <table class="data data-cards">
+      <thead>
+        <tr>
+          <th scope="col">Host</th>
+          <th scope="col">System</th>
+          <th scope="col">Pangolin</th>
+          <th scope="col">Updates</th>
+          <th scope="col">Security</th>
+          <th scope="col">CVEs mit Fix</th>
+          <th scope="col">Reboot</th>
+          <th scope="col">Letzte Meldung</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in views %}
+        <tr{% if v.stale %} class="row-warn"{% endif %}>
+          <td data-label="Host"><a class="strong" href="/systeme/{{ v.host.id }}">{{ v.host.name }}</a></td>
+          <td data-label="System" class="muted">{{ v.host.os_pretty or "–" }}</td>
+          <td data-label="Pangolin"><span class="badge badge-{{ stage_badge[v.host.stage] }}">{{ stage_short[v.host.stage] }}</span></td>
+          <td data-label="Updates">{{ v.updates if v.host.last_seen_at else "–" }}</td>
+          <td data-label="Security">{% if v.security_pkgs %}<span class="text-high strong">{{ v.security_pkgs }}</span>{% elif v.host.last_seen_at %}0{% else %}–{% endif %}</td>
+          <td data-label="CVEs mit Fix">
+            {% if v.open_cves %}{{ v.open_cves }}{% if v.top_urgency in urgency_badge %} <span class="badge badge-{{ urgency_badge[v.top_urgency] }}">{{ urgency_label[v.top_urgency] }}</span>{% endif %}
+            {% elif v.host.last_seen_at %}0{% else %}–{% endif %}
+          </td>
+          <td data-label="Reboot">{% if v.host.reboot_required %}<span class="badge badge-med">nötig</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td data-label="Letzte Meldung" class="nowrap">
+            {% if v.status == "wartet" %}<span class="muted">wartet auf erste Meldung</span>
+            {% elif v.status == "still" %}<span class="text-med strong">▲ still seit {{ v.host.last_seen_at | ago }}</span>
+            {% else %}<span class="text-ok">● {{ v.host.last_seen_at | ago }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ empty_state("server", "Noch keine Hosts", "Lege einen Host an – du bekommst einen Token und einen Install-Befehl für das Push-Script.") }}
+  {% endif %}
+</section>
+
+{% include "_tracker_card.html" %}
+{% endblock %}

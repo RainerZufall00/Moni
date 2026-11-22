@@ -1,17 +1,24 @@
 """Täglicher Sammelbericht.
 
-In Schritt 1 gibt es noch keine Datenquellen – der Bericht hat deshalb noch
-keine Abschnitte. Die Quellen (Hosts, Proxmox, Container, DSM) liefern später
-``ReportSection``-Einträge, die hier zusammengeführt werden.
+Fasst alles zusammen, was nicht sofort gemeldet wird: Security-Updates mit
+„offen seit“, sonstige Updates, nötige Reboots und stille Hosts. Weitere
+Quellen (Proxmox, Container, DSM) hängen später eigene Abschnitte an.
 """
 
 from dataclasses import dataclass, field
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
 
 from app.config import Config
+from app.debian import URGENCY_RANK, cves_by_source
+from app.hosts import is_stale
+from app.models import Host, utcnow
+from app.settings import load_settings
+
+URGENCY_DE = {"high": "hoch", "medium": "mittel", "low": "niedrig"}
 
 
 @dataclass
@@ -41,7 +48,45 @@ class Report:
         return "\n".join(parts).strip()
 
 
+def _days(since: datetime, now: datetime) -> str:
+    days = (now - since).days
+    return "heute" if days < 1 else ("1 Tag" if days == 1 else f"{days} Tagen")
+
+
 def build_daily_report(session: Session, cfg: Config) -> Report:
+    settings = load_settings(session)
+    now = utcnow()
     today = datetime.now(ZoneInfo(cfg.timezone)).strftime("%d.%m.%Y")
-    sections: list[ReportSection] = []  # wird mit den Datenquellen gefüllt
-    return Report(title=f"Sammelbericht {today}", sections=sections)
+    hosts = session.scalars(select(Host).order_by(Host.stage, Host.name)
+                            .options(selectinload(Host.packages), selectinload(Host.cves))).all()
+
+    security = ReportSection("Security-Updates (Debian-Hosts)")
+    other = ReportSection("Sonstige Updates")
+    reboot = ReportSection("Reboot nötig")
+    stale = ReportSection("Melden sich nicht")
+
+    for host in hosts:
+        if host.last_seen_at is None:
+            continue
+        if is_stale(host, settings.schedule.host_interval_hours, settings.rules.host_stale.factor, now):
+            stale.lines.append(f"{host.name}: letzte Meldung vor {_days(host.last_seen_at, now)}")
+        by_source = cves_by_source(host)
+        if by_source:
+            cves = [c for lst in by_source.values() for c in lst]
+            oldest = min(c.first_seen for c in cves)
+            parts = []
+            for source, lst in sorted(by_source.items(), key=lambda kv: (URGENCY_RANK.get(kv[1][0].urgency, 9), kv[0])):
+                urg = URGENCY_DE.get(lst[0].urgency)
+                parts.append(f"{source} ({len(lst)}{', ' + urg if urg else ''})")
+            security.lines.append(
+                f"**{host.name}** (Stufe {host.stage}): {len(cves)} CVEs, offen seit {_days(oldest, now)} – "
+                + ", ".join(parts)
+            )
+        elif host.packages:
+            other.lines.append(f"{host.name}: {len(host.packages)} Updates ohne bekannte CVE")
+        if host.reboot_required:
+            reboot.lines.append(host.name)
+
+    if reboot.lines:
+        reboot.lines = [", ".join(reboot.lines)]
+    return Report(title=f"Sammelbericht {today}", sections=[security, stale, reboot, other])

@@ -1,0 +1,204 @@
+import io
+import re
+import shutil
+import subprocess
+from datetime import timedelta
+
+import pytest
+
+from app import debian
+from app.db import session_factory
+from app.hosts import build_report, is_stale, parse_apt_upgradable, parse_dpkg_sources, parse_os_release
+from app.models import Host, utcnow
+from tests.test_debian import tracker_bytes
+
+OS_RELEASE = '''PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.2
+ID=debian
+'''
+
+APT = """Listing...
+libssl3t64/stable-security 3.5.1-1+deb13u1 amd64 [upgradable from: 3.5.1-1]
+openssl/stable-security 3.5.1-1+deb13u1 amd64 [upgradable from: 3.5.1-1]
+libc6/stable,now 2.41-12 amd64 [upgradable from: 2.41-11]
+tzdata/stable-updates 2025b-4+deb13u1 all [upgradable from: 2025b-4]
+"""
+
+DPKG = "libssl3t64:amd64\topenssl\t3.5.1-1\nopenssl\topenssl\t3.5.1-1\nlibc6:amd64\tglibc\t2.41-11\ntzdata\t\t2025b-4\n"
+
+
+def test_parsers():
+    osr = parse_os_release(OS_RELEASE)
+    assert osr["VERSION_CODENAME"] == "trixie" and osr["PRETTY_NAME"] == "Debian GNU/Linux 13 (trixie)"
+    pkgs = parse_apt_upgradable(APT)
+    assert [(p.name, p.origin, p.installed, p.candidate, p.arch) for p in pkgs][2] == (
+        "libc6", "stable,now", "2.41-11", "2.41-12", "amd64")
+    assert len(pkgs) == 4
+    assert parse_dpkg_sources(DPKG) == {"libssl3t64": "openssl", "openssl": "openssl",
+                                        "libc6": "glibc", "tzdata": "tzdata"}
+    report = build_report(hostname="vps-1.example\n", kernel="6.12.57+deb13-amd64\n", agent_version="1",
+                          os_release=OS_RELEASE, debian_version="13.2\n", reboot_required="1",
+                          reboot_pkgs="linux-image-amd64\nlinux-image-amd64\n", upgradable=APT, dpkg=DPKG)
+    assert report.codename == "trixie" and report.reboot_required
+    assert report.reboot_pkgs == ["linux-image-amd64"]
+    assert {p.name: p.source for p in report.packages}["libc6"] == "glibc"
+
+
+def test_testing_codename_from_debian_version():
+    report = build_report(hostname="", kernel="", agent_version="", os_release="ID=debian\n",
+                          debian_version="forky/sid\n", reboot_required="0", reboot_pkgs="", upgradable="", dpkg="")
+    assert report.codename == "forky"
+
+
+def create_host(client, name="vps-1", stage="1", url="http://192.168.33.50:8000"):
+    r = client.post("/systeme/neu", data={"name": name, "stage": stage, "interval": "6", "moni_url": url})
+    assert r.status_code == 200, r.text
+    m = re.search(r"MONI_TOKEN=(mn_[A-Za-z0-9_-]+)", r.text)
+    assert m, "Install-Befehl mit Token fehlt"
+    host_id = int(re.search(r'hx-post="/systeme/(\d+)/token"', r.text).group(1))
+    return host_id, m.group(1), r
+
+
+def ingest(client, token, **overrides):
+    data = {"agent_version": "1", "hostname": "vps-1", "kernel": "6.12.57+deb13-amd64", "os_release": OS_RELEASE,
+            "debian_version": "13.2", "reboot_required": "0", "reboot_pkgs": "", "upgradable": APT, "dpkg": DPKG}
+    data.update(overrides)
+    files = {k: (None, v) for k, v in data.items()}  # multipart wie curl -F
+    return client.post("/api/v1/ingest", files=files, headers={"Authorization": f"Bearer {token}"})
+
+
+@pytest.fixture
+def tracker_loaded(client):
+    with session_factory()() as s:
+        debian.import_tracker(s, io.BytesIO(tracker_bytes()))
+        debian.feed_status(s).entries = 5
+        s.commit()
+
+
+def test_create_host_shows_install_command_once(client):
+    host_id, token, r = create_host(client)
+    assert r.headers["hx-push-url"] == f"/systeme/{host_id}"
+    import html
+    assert "curl -fsSL 'http://192.168.33.50:8000/agent/install.sh?interval=6' | sudo MONI_TOKEN=" in html.unescape(r.text)
+    detail = client.get(f"/systeme/{host_id}").text
+    assert token not in detail and token[:7] in detail
+    with session_factory()() as s:
+        assert s.get(Host, host_id).token_hash != token  # nur Hash gespeichert
+
+
+def test_create_host_validation(client):
+    r = client.post("/systeme/neu", data={"name": "bad name!", "stage": "1", "interval": "0", "moni_url": "ftp://x"})
+    assert "Buchstaben, Ziffern" in r.text and "1 bis 48" in r.text and "z. B. https://" in r.text
+    create_host(client)
+    r = client.post("/systeme/neu", data={"name": "vps-1", "stage": "1", "interval": "6",
+                                           "moni_url": "http://moni.lan:8000"})
+    assert "gibt es schon" in r.text
+
+
+def test_ingest_end_to_end(client, tracker_loaded):
+    host_id, token, _ = create_host(client)
+    r = ingest(client, token)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"host": "vps-1", "packages": 4, "security_cves": 2}
+
+    api = client.get(f"/api/v1/hosts/{host_id}").json()
+    assert api["os_codename"] == "trixie" and api["updates"] == 4
+    assert {c["cve"] for c in api["cves"]} == {"CVE-2026-0001", "CVE-2026-0100"}
+
+    page = client.get(f"/systeme/{host_id}").text
+    assert "CVE-2026-0001" in page and "Debian GNU/Linux 13 (trixie)" in page
+    dash = client.get("/").text
+    assert "CVE-2026-0001" in dash and "vps-1" in dash
+    assert "vps-1" in client.get("/systeme").text
+
+    # Updates eingespielt: leere Liste → CVEs erledigt
+    r = ingest(client, token, upgradable="Listing...\n", dpkg="")
+    assert r.json()["security_cves"] == 0
+    assert "Alles aktuell" in client.get(f"/systeme/{host_id}").text
+
+
+def test_ingest_rejects_bad_tokens(client):
+    _, token, _ = create_host(client)
+    assert ingest(client, "mn_falsch").status_code == 401
+    assert ingest(client, token[3:]).status_code == 401
+    assert client.post("/api/v1/ingest", files={"hostname": (None, "x")}).status_code == 401
+
+
+def test_ingest_without_session_even_when_login_enabled(cfg, tracker_loaded):
+    """Der Agent hat keine OIDC-Sitzung – der Host-Token muss reichen."""
+    from fastapi.testclient import TestClient
+
+    from app.hosts import set_token
+    from app.main import create_app
+
+    with session_factory()() as s:
+        host = Host(name="lxc-1", moni_url="http://x", token_hash="", token_hint="")
+        token = set_token(host)
+        s.add(host)
+        s.commit()
+    cfg.auth_disabled = False
+    cfg.oidc_issuer, cfg.oidc_client_id = "https://id.example.org", "moni"
+    with TestClient(create_app(cfg, start_scheduler=False)) as c:
+        assert ingest(c, token).status_code == 200
+        assert c.get("/systeme", follow_redirects=False).status_code == 303
+
+
+def test_rotate_token_invalidates_old(client):
+    host_id, old, _ = create_host(client)
+    r = client.post(f"/systeme/{host_id}/token")
+    new = re.search(r"MONI_TOKEN=(mn_[A-Za-z0-9_-]+)", r.text).group(1)
+    assert new != old
+    assert ingest(client, old).status_code == 401
+    assert ingest(client, new).status_code == 200
+
+
+def test_update_and_delete_host(client):
+    host_id, _, _ = create_host(client)
+    r = client.post(f"/systeme/{host_id}", data={"name": "vps-eins", "stage": "2", "interval": "12",
+                                                 "moni_url": "http://10.0.0.5:8000"})
+    assert "Gespeichert" in r.text
+    api = client.get(f"/api/v1/hosts/{host_id}").json()
+    assert api["name"] == "vps-eins" and api["stage"] == 2
+    r = client.post(f"/systeme/{host_id}/loeschen")
+    assert r.headers["hx-redirect"] == "/systeme"
+    assert client.get(f"/systeme/{host_id}").status_code == 404
+
+
+def test_stale_detection():
+    host = Host(name="x", interval_hours=None, last_seen_at=utcnow() - timedelta(hours=13))
+    assert is_stale(host, default_hours=6, factor=2.0)
+    assert not is_stale(host, default_hours=12, factor=2.0)
+    host.last_seen_at = None
+    assert not is_stale(host, default_hours=6, factor=2.0)
+
+
+def test_report_lists_security_updates(client, tracker_loaded, ntfy_calls):
+    import json
+
+    _, token, _ = create_host(client)
+    ingest(client, token, reboot_required="1")
+    client.post("/einstellungen/bericht-senden")
+    msg = json.loads(ntfy_calls[-1].content)["message"]
+    assert "**vps-1** (Stufe 1): 2 CVEs" in msg and "openssl (1, hoch)" in msg
+    assert "Reboot nötig" in msg
+
+
+def test_install_script_rendering_and_syntax(client, tmp_path):
+    r = client.get("/agent/install.sh?interval=12")
+    assert r.status_code == 200
+    script = r.text
+    assert "__" not in script.replace("__name__", "")  # alle Platzhalter ersetzt
+    assert 'MONI_URL="${MONI_URL:-http://testserver}"' in script
+    assert 'MONI_INTERVAL="${MONI_INTERVAL:-12}"' in script
+    assert "AGENT_VERSION=1" in script
+    path = tmp_path / "install.sh"
+    path.write_text(script)
+    for shell in ("sh", "bash", "dash"):
+        if shutil.which(shell):
+            subprocess.run([shell, "-n", str(path)], check=True)
+    if shutil.which("shellcheck"):
+        subprocess.run(["shellcheck", "-s", "sh", str(path)], check=True)

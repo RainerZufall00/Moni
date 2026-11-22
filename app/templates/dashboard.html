@@ -1,28 +1,29 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, page_head, priority_badge, empty_state %}
+{% macro count(value) %}{{ "–" if value is none else value }}{% endmacro %}
 {% block content %}
 {{ page_head("Risikoübersicht", "Nur CVEs mit verfügbarem Fix · " ~ stand) }}
 
 <section class="tiles" aria-label="Risikostufen">
   <div class="tile tile-crit">
     <span class="tile-label">Sofort · KEV</span>
-    <span class="tile-value">{{ counts.kev }}</span>
-    <span class="tile-sub">gemeldet mit Priorität {{ settings.rules.kev.priority }}</span>
+    <span class="tile-value">{{ count(counts.kev) }}</span>
+    <span class="tile-sub">{% if counts.kev is none %}Abgleich mit CISA KEV folgt{% else %}gemeldet mit Priorität {{ settings.rules.kev.priority }}{% endif %}</span>
   </div>
   <div class="tile tile-high">
     <span class="tile-label">Hoch · Stufe {{ settings.rules.high_risk.stages | join("–") or "–" }}</span>
-    <span class="tile-value">{{ counts.high }}</span>
-    <span class="tile-sub">CVSS ≥ {{ settings.rules.high_risk.cvss_min | de_number }} oder EPSS ≥ {{ settings.rules.high_risk.epss_min_percent | de_number }} %</span>
+    <span class="tile-value">{{ count(counts.high) }}</span>
+    <span class="tile-sub">CVSS ≥ {{ settings.rules.high_risk.cvss_min | de_number }} oder EPSS ≥ {{ settings.rules.high_risk.epss_min_percent | de_number }} %{% if counts.high is none %} · folgt{% endif %}</span>
   </div>
   <div class="tile tile-info">
     <span class="tile-label">Sammelbericht</span>
-    <span class="tile-value">{{ counts.report }}</span>
+    <span class="tile-value">{{ count(counts.report) }}</span>
     <span class="tile-sub">{{ next_report or "abgeschaltet" }}</span>
   </div>
   <div class="tile">
     <span class="tile-label">Ohne Fix</span>
-    <span class="tile-value">{{ counts.unfixed }}</span>
-    <span class="tile-sub">nur Anzeige · kein Push</span>
+    <span class="tile-value">{{ count(counts.unfixed) }}</span>
+    <span class="tile-sub">nur Container · kein Push</span>
   </div>
 </section>
 
@@ -30,15 +31,53 @@
   <section class="card split-main">
     <div class="card-head">
       <h2>Priorisierte CVEs</h2>
-      <span class="muted">sortiert nach KEV, CVSS/EPSS und Stufe</span>
+      <span class="muted">sortiert nach Stufe, Debian-Dringlichkeit und Alter · CVSS/EPSS/KEV folgen</span>
     </div>
-    {{ empty_state("shield-alert", "Noch keine Daten", "Sobald die ersten Hosts melden, stehen hier die CVEs mit verfügbarem Fix.") }}
+    {% if cve_rows %}
+    <div class="table-wrap">
+      <table class="data data-cards">
+        <thead>
+          <tr><th scope="col">CVE</th><th scope="col">Betroffen</th><th scope="col">Fix über</th><th scope="col">Debian</th><th scope="col">Stufe</th><th scope="col">Offen seit</th></tr>
+        </thead>
+        <tbody>
+          {% for row in cve_rows %}
+          {% set c, h = row.HostCVE, row.Host %}
+          <tr>
+            <td data-label="CVE"><a class="mono" href="https://security-tracker.debian.org/tracker/{{ c.cve }}" target="_blank" rel="noopener noreferrer">{{ c.cve }}</a></td>
+            <td data-label="Betroffen"><a href="/systeme/{{ h.id }}">{{ h.name }}</a></td>
+            <td data-label="Fix über" class="small"><span class="strong">{{ c.source }}</span> <span class="mono muted">{{ c.fixed_version }}</span></td>
+            <td data-label="Debian">{% if c.urgency in urgency_badge %}<span class="badge badge-{{ urgency_badge[c.urgency] }}">{{ urgency_label[c.urgency] }}</span>{% else %}<span class="muted small">{{ urgency_label.get(c.urgency, c.urgency or "–") }}</span>{% endif %}</td>
+            <td data-label="Stufe"><span class="badge badge-{{ stage_badge[h.stage] }}">{{ h.stage }}</span></td>
+            <td data-label="Offen seit" class="nowrap">{{ c.first_seen | ago }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if cve_more %}<p class="muted small card-foot">+ {{ cve_more }} weitere – siehe die einzelnen Systeme</p>{% endif %}
+    {% elif views %}
+    {{ empty_state("shield-check", "Keine offenen CVEs mit Fix", "Die ausstehenden Updates beheben keine bekannten Sicherheitslücken – oder die Tracker-Daten fehlen noch.") }}
+    {% else %}
+    {{ empty_state("shield-alert", "Noch keine Daten", "Lege unter Systeme einen Host an. Sobald er meldet, stehen hier die CVEs mit verfügbarem Fix.") }}
+    {% endif %}
   </section>
 
   <div class="split-side">
     <section class="card">
-      <div class="card-head"><h2>Systemstatus</h2></div>
+      <div class="card-head"><h2>Systemstatus</h2><a href="/systeme">Alle</a></div>
+      {% if views %}
+      <ul class="status-list">
+        {% for v in views %}
+        <li class="{{ 'is-warn' if v.status == 'still' else '' }}">
+          <span class="dot dot-{{ v.status }}" aria-hidden="true"></span>
+          <a href="/systeme/{{ v.host.id }}" class="status-name">{{ v.host.name }}{% if v.host.reboot_required %} <span class="text-med small">· Reboot</span>{% endif %}</a>
+          <span class="muted small">{% if v.status == "wartet" %}wartet{% elif v.status == "still" %}<span class="text-med">still · {{ v.host.last_seen_at | ago }}</span>{% else %}{{ v.host.last_seen_at | ago }}{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
       {{ empty_state("server", "Noch keine Systeme", "Hosts werden unter Systeme angelegt.") }}
+      {% endif %}
     </section>
 
     <section class="card">

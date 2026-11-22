@@ -1,13 +1,41 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    TypeDecorator,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+class UTCDateTime(TypeDecorator):
+    """SQLite speichert keine Zeitzone – beim Lesen immer als UTC zurückgeben."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and value.tzinfo is not None:
+            value = value.astimezone(UTC).replace(tzinfo=None)
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value
 
 
 class SettingRow(Base):
@@ -17,7 +45,7 @@ class SettingRow(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
 
 class NotificationLog(Base):
@@ -26,10 +54,141 @@ class NotificationLog(Base):
     __tablename__ = "notification_log"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
     kind: Mapped[str] = mapped_column(String(32))
     priority: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(String(255))
     message: Mapped[str] = mapped_column(Text, default="")
     ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+# ---------------------------------------------------------------------------
+# Debian-Hosts (Push-Modell)
+# ---------------------------------------------------------------------------
+
+
+class Host(Base):
+    __tablename__ = "hosts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True)
+    stage: Mapped[int] = mapped_column(Integer, default=3)
+    interval_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None = Vorgabe
+    moni_url: Mapped[str] = mapped_column(String(255), default="")  # Adresse, über die der Host pusht
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    token_hint: Mapped[str] = mapped_column(String(16))  # Anfang des Tokens zur Wiedererkennung
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    # Aus dem letzten Push
+    last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    hostname: Mapped[str] = mapped_column(String(255), default="")
+    os_pretty: Mapped[str] = mapped_column(String(128), default="")
+    os_codename: Mapped[str] = mapped_column(String(32), default="")
+    debian_version: Mapped[str] = mapped_column(String(32), default="")
+    kernel: Mapped[str] = mapped_column(String(128), default="")
+    reboot_required: Mapped[bool] = mapped_column(Boolean, default=False)
+    reboot_pkgs: Mapped[list] = mapped_column(JSON, default=list)
+    agent_version: Mapped[str] = mapped_column(String(16), default="")
+    stale_notified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+    packages: Mapped[list["HostPackage"]] = relationship(
+        back_populates="host", cascade="all, delete-orphan", order_by="HostPackage.name"
+    )
+    cves: Mapped[list["HostCVE"]] = relationship(back_populates="host", cascade="all, delete-orphan")
+
+
+class HostPackage(Base):
+    """Ein Paket mit ausstehendem Update (Stand des letzten Pushes)."""
+
+    __tablename__ = "host_packages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("hosts.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(128))
+    source: Mapped[str] = mapped_column(String(128))
+    arch: Mapped[str] = mapped_column(String(16), default="")
+    installed: Mapped[str] = mapped_column(String(128))
+    candidate: Mapped[str] = mapped_column(String(128))
+    origin: Mapped[str] = mapped_column(String(255), default="")
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    host: Mapped[Host] = relationship(back_populates="packages")
+
+    @property
+    def from_security_repo(self) -> bool:
+        return "security" in self.origin
+
+    @property
+    def origin_label(self) -> str:
+        """``stable,stable-security`` → ``stable-security`` (das aussagekräftigste Archiv)."""
+        parts = [p for p in self.origin.split(",") if p and p != "now"]
+        for marker in ("security", "updates", "backports"):
+            for part in parts:
+                if marker in part:
+                    return part
+        return parts[0] if parts else ""
+
+
+class HostCVE(Base):
+    """Eine CVE, die ein ausstehendes Update auf einem Host behebt.
+
+    Bleibt nach dem Einspielen mit ``resolved_at`` erhalten – daraus ergeben
+    sich „offen seit“ und später die Regel „pro Host und CVE nur einmal melden“.
+    """
+
+    __tablename__ = "host_cves"
+    __table_args__ = (
+        UniqueConstraint("host_id", "cve", "source"),
+        Index("ix_host_cves_open", "host_id", "resolved_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("hosts.id", ondelete="CASCADE"))
+    cve: Mapped[str] = mapped_column(String(32), index=True)
+    source: Mapped[str] = mapped_column(String(128))
+    fixed_version: Mapped[str] = mapped_column(String(128))
+    urgency: Mapped[str] = mapped_column(String(32), default="")
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_seen: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+    host: Mapped[Host] = relationship(back_populates="cves")
+
+
+# ---------------------------------------------------------------------------
+# Debian Security Tracker (lokale Kopie, täglich aktualisiert)
+# ---------------------------------------------------------------------------
+
+
+class DebianFix(Base):
+    """Eine im Tracker als behoben markierte CVE pro Quellpaket und Release."""
+
+    __tablename__ = "debian_fixes"
+
+    source: Mapped[str] = mapped_column(String(128), primary_key=True)
+    release: Mapped[str] = mapped_column(String(32), primary_key=True)
+    cve: Mapped[str] = mapped_column(String(32), primary_key=True)
+    fixed_version: Mapped[str] = mapped_column(String(128))
+    urgency: Mapped[str] = mapped_column(String(32), default="")
+
+
+class DebianCVE(Base):
+    __tablename__ = "debian_cves"
+
+    cve: Mapped[str] = mapped_column(String(32), primary_key=True)
+    description: Mapped[str] = mapped_column(Text, default="")
+    scope: Mapped[str] = mapped_column(String(16), default="")
+
+
+class FeedStatus(Base):
+    """Stand externer Datenquellen (Debian-Tracker, später KEV/EPSS)."""
+
+    __tablename__ = "feed_status"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_modified: Mapped[str] = mapped_column(String(64), default="")
+    entries: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -42,6 +42,20 @@ Neu gegenüber vorhandenen Tools (Dockhand, PatchMon usw.) ist vor allem:
 - Nur CVEs mit verfügbarem Fix; CVEs ohne Fix werden bei Hosts nicht erfasst
 - Host wird **in der UI angelegt** → Token pro Host + Install-Befehl für Script und Timer
 
+**Umsetzung (Schritt 2):**
+- Install-Befehl: `curl -fsSL '<Moni-URL>/agent/install.sh?interval=6' | sudo MONI_TOKEN=mn_… sh`
+  → legt `/usr/local/sbin/moni-agent`, `/etc/moni-agent.conf` (0600) und `moni-agent.timer` an; Entfernen mit `moni-agent uninstall`
+- Der Agent schickt nur Rohdaten (`/etc/os-release`, `apt list --upgradable`, `dpkg-query` mit Quellpaket,
+  Reboot-Datei) per `curl -F` an `POST /api/v1/ingest`; ausgewertet wird auf dem Server
+- Vor dem Melden `apt-get update` (abschaltbar mit `MONI_APT_UPDATE=0`)
+- Token nur als SHA-256-Hash gespeichert, wird nur beim Anlegen/Erneuern einmal angezeigt
+- Tracker-JSON (~90 MB) wird täglich per Datenstrom (ijson) eingelesen; gespeichert werden nur behobene
+  CVEs je Quellpaket und Release (ohne sid). CVE gilt als „vom Update behoben“, wenn
+  `installiert < fixed_version ≤ Kandidat` (Debian-Versionsvergleich)
+- „Offen seit“ = erster Push, in dem die CVE auftauchte; nach dem Einspielen wird sie als erledigt markiert
+- Getestet mit einem Debian-13.0-Container: 31 Updates, 68 CVEs – identisch mit einer unabhängigen
+  Neuberechnung aus den Tracker-Rohdaten
+
 ### 2. Proxmox-Host
 - **API:** `GET /nodes/{node}/apt/update` mit eigenem Token (`Sys.Audit`, nur lesen)
 - CVE-Bewertung der Debian-Pakete **zentral auf dem Server**, gleiche Logik wie bei den Hosts
@@ -141,6 +155,7 @@ Konfiguration). Die Tabelle zeigt die Vorgaben.
 ## Offene Punkte
 - [ ] **Lücke bei `pve-*`-Paketen** (Kernel, QEMU usw.): kein Feed, nur Forum-Threads – noch zu besprechen
 - [ ] Prüfen, ob der Pangolin-CLI-Tunnel von den VPS den Ingest-Port des Dashboards erreicht
+  (pro Host ist die „Moni-Adresse aus Sicht des Hosts“ einstellbar)
 - [ ] Trivy: Scan per Digest aus der Registry (`--image-src remote`) testen; Verhalten bei den Docker-Hub-Limits
 - [ ] Später: Dockhand-Token weiter einschränken; Pangolin-Stufen automatisch über die Pangolin-API (Integration API, `authState`, Regeln pro Ressource)
 - [ ] Bekannte Einschränkung: Proxmox-API liefert nur Pakete mit ausstehendem Update; andere Pakete des Hosts werden nicht bewertet
@@ -150,7 +165,7 @@ Konfiguration). Die Tabelle zeigt die Vorgaben.
 
 ## Empfohlene Reihenfolge
 1. [x] Grundgerüst: FastAPI, SQLite, Web-UI (htmx), OIDC mit Pocket ID, ntfy-Anbindung, Einstellungen, PWA
-2. [ ] Push-Script für die Debian-Hosts + zentrale CVE-Berechnung über den Debian Security Tracker
+2. [x] Push-Script für die Debian-Hosts + zentrale CVE-Berechnung über den Debian Security Tracker
 3. [ ] Proxmox-Host per API (gleiche CVE-Logik)
 4. [ ] CVE-Anreicherung mit KEV und EPSS, Benachrichtigungsregeln, Sammelbericht, Alarm für stille Hosts
 5. [ ] Dockhand-Anbindung und Image-Vergleich mit Trivy

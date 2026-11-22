@@ -1,0 +1,26 @@
+{% macro err(key) -%}{% if errors and errors.get(key) %}<span class="field-error" role="alert">{{ errors[key] }}</span>{% endif %}{%- endmacro %}
+<div class="field">
+  <label for="host-name">Name</label>
+  <input id="host-name" name="name" type="text" value="{{ form.name }}" required maxlength="64"
+         autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="z. B. vps-1">
+  {{ err("name") }}
+</div>
+<fieldset class="field">
+  <legend>Erreichbarkeit über Pangolin</legend>
+  {% for stage, label in stage_long.items() %}
+  <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if form.stage == stage %} checked{% endif %}> {{ label }}</label>
+  {% endfor %}
+</fieldset>
+<div class="field-row">
+  <div class="field">
+    <label for="host-interval">Push-Intervall (Stunden)</label>
+    <input id="host-interval" name="interval" type="number" min="1" max="48" value="{{ form.interval }}" required>
+    {{ err("interval") }}
+  </div>
+  <div class="field field-wide">
+    <label for="host-url">Moni-Adresse aus Sicht des Hosts</label>
+    <input id="host-url" name="moni_url" type="url" value="{{ form.moni_url }}" required autocomplete="off" spellcheck="false">
+    {{ err("moni_url") }}
+  </div>
+</div>
+<p class="muted small">Die VPS erreichen Moni über den Pangolin-CLI-Tunnel – trage hier die Adresse ein, unter der der Host Moni durch den Tunnel erreicht (z. B. die LAN-IP des LXC).</p>

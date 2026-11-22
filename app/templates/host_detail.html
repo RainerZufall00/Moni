@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, page_head, empty_state %}
+{% macro cve_item(c) -%}
+<li><a class="mono cve" href="https://security-tracker.debian.org/tracker/{{ c.cve }}" target="_blank" rel="noopener noreferrer">{{ c.cve }}</a>{% if c.urgency in urgency_badge %} <span class="badge badge-{{ urgency_badge[c.urgency] }}">{{ urgency_label[c.urgency] }}</span>{% endif %}</li>
+{%- endmacro %}
+{% block content %}
+<nav aria-label="Brotkrumen" class="crumbs"><a href="/systeme">Systeme</a> <span aria-hidden="true">/</span> <span>{{ host.name }}</span></nav>
+
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>{{ host.name }}</h1>
+    <div class="chips">
+      {% if host.os_pretty %}<span class="badge badge-neutral">{{ host.os_pretty }}{% if host.debian_version and host.debian_version[0].isdigit() %} · {{ host.debian_version }}{% endif %}</span>{% endif %}
+      {% if host.kernel %}<span class="badge badge-neutral">Kernel {{ host.kernel }}</span>{% endif %}
+      <span class="badge badge-{{ stage_badge[host.stage] }}">Stufe {{ stage_short[host.stage] }}</span>
+      {% if host.last_seen_at %}
+        {% if host.reboot_required %}<span class="badge badge-med" title="{{ host.reboot_pkgs | join(', ') }}">Reboot nötig</span>{% else %}<span class="badge badge-ok">kein Reboot nötig</span>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+  <div class="page-head-meta">
+    {% if v.status == "wartet" %}<span class="muted">wartet auf erste Meldung</span>
+    {% elif v.status == "still" %}<span class="text-med strong">▲ still seit {{ host.last_seen_at | ago }}</span>
+    {% else %}<span class="text-ok">● gemeldet {{ host.last_seen_at | ago }}</span>{% endif %}
+    <span class="muted small">Intervall {{ v.interval }} h{% if host.hostname and host.hostname != host.name %} · {{ host.hostname }}{% endif %}</span>
+  </div>
+</header>
+
+{% if install_cmd %}
+<section class="card card-pad callout" aria-labelledby="install-title">
+  <h2 id="install-title">{% if created %}Host angelegt – jetzt das Push-Script installieren{% else %}Neuer Token erzeugt{% endif %}</h2>
+  <p class="small">Auf <strong>{{ host.name }}</strong> ausführen. Der Token wird <strong>nur jetzt</strong> angezeigt; gespeichert wird nur sein Hash.{% if rotated %} Der alte Token ist ab sofort ungültig.{% endif %}</p>
+  <pre class="code" id="install-cmd">{{ install_cmd }}</pre>
+  <div class="btn-row">
+    <button type="button" class="btn btn-primary" data-copy="#install-cmd">{{ icon("copy", 16) }} Befehl kopieren</button>
+  </div>
+  <p class="muted small">Tipp: mit einem Leerzeichen am Anfang landet der Befehl nicht in der Shell-History (bei <code>HISTCONTROL=ignorespace</code>). Das Script legt <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (nur root lesbar) und einen systemd-Timer an und meldet sich sofort einmal.</p>
+</section>
+{% endif %}
+
+{% if host.last_seen_at %}
+<section class="tiles" aria-label="Kennzahlen">
+  <div class="tile"><span class="tile-label">Ausstehende Updates</span><span class="tile-value">{{ v.updates }}</span></div>
+  <div class="tile tile-high"><span class="tile-label">davon Security</span><span class="tile-value">{{ v.security_pkgs }}</span></div>
+  <div class="tile{% if v.open_cves %} tile-crit{% endif %}"><span class="tile-label">CVEs, die das Update behebt</span><span class="tile-value">{{ v.open_cves }}</span></div>
+  <div class="tile tile-info"><span class="tile-label">Debian-Release</span><span class="tile-value tile-value-sm">{{ host.os_codename or "?" }}</span></div>
+</section>
+{% if not tracker or not tracker.entries %}
+<p class="alert alert-high">Die Daten des Debian Security Trackers sind noch nicht geladen – CVEs werden berechnet, sobald sie da sind (unter Systeme → „Jetzt aktualisieren“).</p>
+{% elif not release_known %}
+<p class="alert alert-high">Das Release „{{ host.os_codename or "unbekannt" }}“ steht nicht im Debian Security Tracker – für diesen Host können keine CVEs berechnet werden.</p>
+{% endif %}
+{% endif %}
+
+<div class="split">
+  <section class="card split-main">
+    <div class="card-head">
+      <h2>Ausstehende Updates</h2>
+      <span class="muted">Pakete mit behobenen CVEs zuerst</span>
+    </div>
+    {% if not host.last_seen_at %}
+      {{ empty_state("activity", "Noch keine Meldung", "Sobald das Push-Script auf dem Host läuft, erscheinen hier die ausstehenden Updates.") }}
+    {% elif host.packages %}
+    {% set pkgs = host.packages | sort(attribute="name") %}
+    <div class="table-wrap">
+      <table class="data data-cards">
+        <thead>
+          <tr><th scope="col">Paket</th><th scope="col">Installiert → Kandidat</th><th scope="col">Repo</th><th scope="col">Behebt</th><th scope="col">Offen seit</th></tr>
+        </thead>
+        <tbody>
+          {% for group in [pkgs | selectattr("source", "in", by_source) | list, pkgs | rejectattr("source", "in", by_source) | list] %}
+          {% for p in group %}
+          {% set cves = by_source.get(p.source, []) %}
+          <tr{% if cves %} class="row-sec"{% endif %}>
+            <td data-label="Paket"><span class="strong">{{ p.name }}</span>{% if p.source != p.name %}<br><span class="muted small">Quelle: {{ p.source }}</span>{% endif %}</td>
+            <td data-label="Version" class="mono small">{{ p.installed }} → {{ p.candidate }}</td>
+            <td data-label="Repo"><span class="badge badge-{{ 'high' if p.from_security_repo else 'neutral' }}">{{ p.origin_label }}</span></td>
+            <td data-label="Behebt">
+              {% if cves %}
+              <ul class="cve-list">{% for c in cves[:4] %}{{ cve_item(c) }}{% endfor %}</ul>
+              {% if cves | length > 4 %}
+              <details class="cve-more">
+                <summary>+ {{ cves | length - 4 }} weitere</summary>
+                <ul class="cve-list">{% for c in cves[4:] %}{{ cve_item(c) }}{% endfor %}</ul>
+              </details>
+              {% endif %}
+              {% else %}<span class="muted">–</span>{% endif %}
+            </td>
+            <td data-label="Offen seit" class="nowrap">{% if cves %}{{ (cves | map(attribute="first_seen") | min) | ago }}{% else %}<span class="muted">–</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ empty_state("shield-check", "Alles aktuell", "Keine ausstehenden Updates beim letzten Push.") }}
+    {% endif %}
+  </section>
+
+  <div class="split-side">
+    {% set interval = v.interval %}
+    {% include "_host_settings.html" %}
+
+    <section class="card card-pad">
+      <h2>Push-Script</h2>
+      <p class="small">Token <code>{{ host.token_hint }}…</code> ist hinterlegt{% if host.agent_version %} · Agent v{{ host.agent_version }}{% endif %}.</p>
+      <p class="muted small">Neu installieren oder Token kompromittiert? Ein neuer Token macht den alten sofort ungültig und zeigt den Install-Befehl erneut an.</p>
+      <div class="btn-row">
+        <button type="button" class="btn" hx-post="/systeme/{{ host.id }}/token" hx-target="#main" hx-select="#main" hx-swap="outerHTML"
+                hx-confirm="Neuen Token erzeugen? Der Host meldet sich erst wieder, wenn der neue Install-Befehl ausgeführt wurde.">{{ icon("refresh", 16) }} Neuen Token erzeugen</button>
+      </div>
+      <p class="muted small">Entfernen auf dem Host: <code>sudo moni-agent uninstall</code></p>
+    </section>
+
+    <section class="card card-pad">
+      <h2>Host entfernen</h2>
+      <p class="muted small">Löscht den Host mit allen Paketen und dem CVE-Verlauf aus Moni.</p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-danger" hx-post="/systeme/{{ host.id }}/loeschen"
+                hx-confirm="{{ host.name }} wirklich aus Moni entfernen?">Entfernen</button>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

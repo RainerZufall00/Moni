@@ -6,7 +6,7 @@ Apps kommen, wenn die App ein Thema wird.
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -16,7 +16,7 @@ from app import __version__, notify
 from app.auth import current_user
 from app.config import Config, get_config
 from app.db import get_session
-from app.models import NotificationLog
+from app.models import Host, NotificationLog
 from app.scheduler import apply_schedule
 from app.settings import AppSettings, load_settings, save_settings
 
@@ -90,6 +90,68 @@ async def test_notification(user: dict = Depends(current_user), db: Session = De
     result = await notify.send(db, notify.resolve_target(cfg, load_settings(db)), kind="test",
                                title="Moni: Test-Push", message="Die Verbindung zu ntfy funktioniert.")
     return SendResult(ok=result.ok, error=result.error)
+
+
+class HostCVEOut(BaseModel):
+    cve: str
+    source: str
+    fixed_version: str
+    urgency: str
+    first_seen: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class HostPackageOut(BaseModel):
+    name: str
+    source: str
+    arch: str
+    installed: str
+    candidate: str
+    origin: str
+
+    model_config = {"from_attributes": True}
+
+
+class HostOut(BaseModel):
+    id: int
+    name: str
+    stage: int
+    last_seen_at: datetime | None
+    os_pretty: str
+    os_codename: str
+    kernel: str
+    reboot_required: bool
+    updates: int
+    open_cves: int
+
+
+class HostDetailOut(HostOut):
+    packages: list[HostPackageOut]
+    cves: list[HostCVEOut]
+
+
+def _host_out(h: Host, detail: bool = False):
+    open_cves = [c for c in h.cves if c.resolved_at is None]
+    base = dict(id=h.id, name=h.name, stage=h.stage, last_seen_at=h.last_seen_at, os_pretty=h.os_pretty,
+                os_codename=h.os_codename, kernel=h.kernel, reboot_required=h.reboot_required,
+                updates=len(h.packages), open_cves=len(open_cves))
+    if not detail:
+        return HostOut(**base)
+    return HostDetailOut(**base, packages=h.packages, cves=sorted(open_cves, key=lambda c: c.cve))
+
+
+@router.get("/hosts", response_model=list[HostOut])
+def list_hosts(user: dict = Depends(current_user), db: Session = Depends(get_session)):
+    return [_host_out(h) for h in db.scalars(select(Host).order_by(Host.name))]
+
+
+@router.get("/hosts/{host_id}", response_model=HostDetailOut)
+def get_host(host_id: int, user: dict = Depends(current_user), db: Session = Depends(get_session)):
+    host = db.get(Host, host_id)
+    if host is None:
+        raise HTTPException(status_code=404, detail="Host nicht gefunden")
+    return _host_out(host, detail=True)
 
 
 @docs_router.get("/api/docs")
