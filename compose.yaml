@@ -11,6 +11,8 @@ services:
     env_file: .env
     volumes:
       - moni-data:/data
+    depends_on:
+      - trivy
     secrets:
       - moni_session_secret
       - moni_oidc_client_secret
@@ -18,9 +20,23 @@ services:
       - moni_proxmox_token
       - moni_proxmox_ca
       - moni_nvd_api_key
+      - moni_dockhand_token
     read_only: true
     tmpfs:
       - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # Trivy im Server-Modus: hält die Schwachstellen-Datenbank, nur intern erreichbar
+  trivy:
+    image: aquasec/trivy:0.68.2
+    container_name: moni-trivy
+    restart: unless-stopped
+    command: ["server", "--listen", "0.0.0.0:4954", "--cache-dir", "/cache"]
+    volumes:
+      - trivy-cache:/cache
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -39,6 +55,9 @@ secrets:
     file: ./secrets/moni_proxmox_ca
   moni_nvd_api_key:
     file: ./secrets/moni_nvd_api_key
+  moni_dockhand_token:
+    file: ./secrets/moni_dockhand_token
 
 volumes:
   moni-data:
+  trivy-cache:

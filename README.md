@@ -43,6 +43,14 @@ Schritt 4:
 - Alarm, wenn sich ein System nicht mehr meldet (einmal pro Ausfall)
 - Risikoübersicht mit KEV/CVSS/EPSS und Push-Status, CVE-Detailseite, Sammelbericht mit „offen und kritisch“
 
+Schritt 5:
+
+- Container aus Dockhand (alle Umgebungen, nur GET), Pangolin-Stufe je Container
+- Bei neuem Image: Trivy scannt altes und neues Image direkt aus der Registry und zeigt den
+  Unterschied (behoben / neu / bleibt offen); Sofort-Push, wenn das Update eine kritische CVE behebt
+  oder eine behobene CVE in KEV steht bzw. über den CVSS/EPSS-Schwellen liegt
+- Ohne neues Image: offene CVEs nur in der Anzeige („Ohne Fix“), kein Push
+
 ## Host anbinden
 
 1. In Moni unter **Systeme → Host hinzufügen** Namen, Pangolin-Stufe und die Adresse eintragen,
@@ -90,6 +98,22 @@ und in `.env` `MONI_PROXMOX_URL=https://<proxmox-ip>:8006` setzen. Moni fragt im
 unter Einstellungen → Zeitplan ab (Standard 6 h), sofort über Systeme → „Jetzt abfragen“.
 Alle Knoten eines Clusters erscheinen als eigene Systeme (Pangolin-Stufe 4 voreingestellt).
 
+## Dockhand anbinden
+
+1. In Dockhand einen eigenen Benutzer nur für Moni anlegen und für ihn einen API-Token erzeugen.
+   (Rollen gibt es nur in der Enterprise-Version – der Token hat Admin-Rechte; Moni ruft
+   ausschließlich GET-Endpunkte auf. Behandle Moni deshalb selbst als kritisches System.)
+2. Token als `secrets/moni_dockhand_token` ablegen, `MONI_DOCKHAND_URL` in `.env` setzen.
+3. In Dockhand die eigenen Benachrichtigungen für Updates und CVEs abschalten – Moni meldet.
+4. Unter **Container → Jetzt abfragen** prüfen. Die Diagnose auf jeder Container-Seite zeigt,
+   welche Felder Dockhand liefert. Fehlt der Digest des laufenden Images, ist kein Vergleich möglich.
+
+Genutzt werden `/api/environments`, `/api/containers?env=…`, `/api/containers/pending-updates?env=…`
+und `/api/images?env=…`. Die Feldnamen liest Moni tolerant (z. B. `currentDigest`, `RepoDigests`).
+Trivy lädt die Images direkt aus der Registry; Images aus privaten Registries brauchen Zugangsdaten
+und werden derzeit nicht gescannt. Damit Docker-Hub-Limits nicht greifen, scannt Moni höchstens
+`MONI_SCANS_PER_RUN` Images je Abfrage und speichert Ergebnisse je Digest.
+
 ## Betrieb (Docker Compose über Dockhand)
 
 1. `.env.example` nach `.env` kopieren und ausfüllen.
@@ -102,6 +126,7 @@ Alle Knoten eines Clusters erscheinen als eigene Systeme (Pangolin-Stufe 4 vorei
    printf '%s' '<ntfy-Zugriffstoken>'         > secrets/moni_ntfy_token           # leer = ohne Token
    touch secrets/moni_proxmox_token secrets/moni_proxmox_ca                     # leer = ohne Proxmox
    printf '%s' '<NVD-API-Key>'               > secrets/moni_nvd_api_key          # optional, siehe unten
+   touch secrets/moni_dockhand_token                                            # leer = ohne Dockhand
    chmod 600 secrets/*
    ```
 4. `docker compose up -d --build`

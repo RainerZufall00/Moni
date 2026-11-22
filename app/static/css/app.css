@@ -484,3 +484,7 @@ table.data tr.row-sec td:first-child { box-shadow: inset 3px 0 0 var(--high-text
 .split-main-wide { flex: 3 1 880px; }
 .feed-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .feed-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; }
+.digests { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.break { word-break: break-all; }
+.stack { display: flex; flex-direction: column; gap: 20px; }
+details.card summary { cursor: pointer; min-height: 24px; }

@@ -1,0 +1,71 @@
+"""Container als Quelle für Regeln, CVE-Bewertung, Dashboard und Sammelbericht."""
+
+from collections import defaultdict
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app import enrich, report, rules, web
+from app.models import Container, ContainerCVE
+from app.report import ReportSection
+from app.rules import Finding
+from app.settings import AppSettings
+
+
+def container_findings(session: Session) -> list[Finding]:
+    """CVEs, die ein verfügbares neues Image behebt (= „CVE mit Fix“ für Container)."""
+    rows = session.execute(
+        select(ContainerCVE, Container).join(Container)
+        .where(Container.has_update.is_(True), ContainerCVE.status == "fixed")
+    ).all()
+    return [
+        Finding(subject=f"ctr:{c.id}", subject_name=f"{c.name} ({c.env_name})", url=f"/container/{c.id}",
+                stage=c.stage, cve=v.cve, fix=f"neues Image ({v.pkg} {v.fixed_version})".strip(),
+                first_seen=c.update_seen_at or v.first_seen, kind="image", cvss=v.cvss, severity=v.severity,
+                description=v.title)
+        for v, c in rows
+    ]
+
+
+def container_cves(session: Session) -> list[str]:
+    return list(session.scalars(
+        select(ContainerCVE.cve).join(Container).where(ContainerCVE.status.in_(("fixed", "open")))
+    ))
+
+
+def unfixed_count(session: Session) -> int:
+    """Offene CVEs ohne neues Image (je Container und CVE gezählt)."""
+    return len(set(session.execute(
+        select(ContainerCVE.container_id, ContainerCVE.cve).where(ContainerCVE.status == "open")
+    ).all()))
+
+
+def report_sections(session: Session, s: AppSettings) -> list[ReportSection]:
+    containers = session.scalars(select(Container).where(Container.has_update.is_(True))
+                                 .options(selectinload(Container.cves)).order_by(Container.stage, Container.name)).all()
+    security = ReportSection("Neue Container-Images mit Sicherheits-Fixes")
+    plain = ReportSection("Neue Container-Images ohne Sicherheitsbezug")
+    for c in containers:
+        counts = defaultdict(set)
+        for v in c.cves:
+            counts[(v.status, v.severity)].add(v.cve)
+        crit, high = len(counts[("fixed", "CRITICAL")]), len(counts[("fixed", "HIGH")])
+        added = len(counts[("new", "CRITICAL")] | counts[("new", "HIGH")])
+        if crit or high:
+            line = f"**{c.name}** ({c.env_name}, Stufe {c.stage}): behebt {crit} kritische, {high} hohe"
+            if added:
+                line += f"; {added} neu"
+            security.lines.append(line)
+        else:
+            plain.lines.append(f"{c.name} ({c.env_name})" + (f" – Scan: {c.scan_error[:80]}" if c.scan_error else ""))
+    if len(plain.lines) > 1:
+        plain.lines = [", ".join(plain.lines)]
+    return [security, plain]
+
+
+def register() -> None:
+    if container_findings not in rules.FINDING_PROVIDERS:
+        rules.FINDING_PROVIDERS.append(container_findings)
+        enrich.CVE_PROVIDERS.append(container_cves)
+        report.REPORT_PROVIDERS.append(report_sections)
+        web.UNFIXED_PROVIDERS.append(unfixed_count)

@@ -267,3 +267,75 @@ class NotificationState(Base):
     epss: Mapped[float] = mapped_column(default=0.0)
     stage: Mapped[int] = mapped_column(Integer, default=4)
     notified_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+# ---------------------------------------------------------------------------
+# Container (Dockhand) und Image-Scans (Trivy)
+# ---------------------------------------------------------------------------
+
+
+class Container(Base):
+    """Ein Container aus Dockhand. Schlüssel ist Umgebung + Name (die ID ändert sich beim Neuanlegen)."""
+
+    __tablename__ = "containers"
+    __table_args__ = (UniqueConstraint("env_id", "name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    env_id: Mapped[str] = mapped_column(String(64))
+    env_name: Mapped[str] = mapped_column(String(128), default="")
+    name: Mapped[str] = mapped_column(String(255))
+    image: Mapped[str] = mapped_column(String(512), default="")  # z. B. ghcr.io/immich-app/immich-server:latest
+    state: Mapped[str] = mapped_column(String(32), default="")
+    image_id: Mapped[str] = mapped_column(String(128), default="")
+    current_digest: Mapped[str] = mapped_column(String(128), default="")  # sha256:… des laufenden Images
+    new_digest: Mapped[str] = mapped_column(String(128), default="")
+    has_update: Mapped[bool] = mapped_column(Boolean, default=False)
+    update_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    stage: Mapped[int] = mapped_column(Integer, default=3)
+    last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    scanned_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    scan_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    raw_keys: Mapped[list] = mapped_column(JSON, default=list)  # Diagnose: Feldnamen aus Dockhand
+
+    cves: Mapped[list["ContainerCVE"]] = relationship(back_populates="container", cascade="all, delete-orphan")
+
+    @property
+    def repo(self) -> str:
+        """Image ohne Tag/Digest: ghcr.io/x/y:latest → ghcr.io/x/y."""
+        ref = self.image.split("@", 1)[0]
+        last = ref.rsplit("/", 1)[-1]
+        return ref.rsplit(":", 1)[0] if ":" in last else ref
+
+
+class ContainerCVE(Base):
+    """Ergebnis des Image-Vergleichs: fixed (neues Image behebt), new (kommt neu hinzu),
+    open (bleibt bzw. ohne neues Image offen)."""
+
+    __tablename__ = "container_cves"
+    __table_args__ = (UniqueConstraint("container_id", "cve", "pkg"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    container_id: Mapped[int] = mapped_column(ForeignKey("containers.id", ondelete="CASCADE"), index=True)
+    cve: Mapped[str] = mapped_column(String(64))
+    pkg: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(8))  # fixed | new | open
+    severity: Mapped[str] = mapped_column(String(16), default="")
+    cvss: Mapped[float | None] = mapped_column(nullable=True)
+    installed: Mapped[str] = mapped_column(String(128), default="")
+    fixed_version: Mapped[str] = mapped_column(String(255), default="")
+    title: Mapped[str] = mapped_column(Text, default="")
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    container: Mapped[Container] = relationship(back_populates="cves")
+
+
+class ImageScan(Base):
+    """Trivy-Ergebnis je Image (Cache), Schlüssel: Referenz mit Digest oder Tag."""
+
+    __tablename__ = "image_scans"
+
+    ref: Mapped[str] = mapped_column(String(600), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(128), default="")
+    scanned_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    vulns: Mapped[list] = mapped_column(JSON, default=list)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)

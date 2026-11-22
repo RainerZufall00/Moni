@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, page_head, empty_state %}
+{% block content %}
+{{ page_head("Container", (total ~ " Container · " ~ updates ~ " mit neuem Image") if total else "Dockhand-Umgebungen und Image-Vergleich mit Trivy") }}
+
+{% for env, items in envs.items() %}
+<section class="card">
+  <div class="card-head"><h2>{{ env }}</h2><span class="muted">{{ items | length }} Container</span></div>
+  <div class="table-wrap">
+    <table class="data data-cards">
+      <thead>
+        <tr><th scope="col">Container</th><th scope="col">Image</th><th scope="col">Pangolin</th><th scope="col">Neues Image</th><th scope="col">Behebt</th><th scope="col">Neu</th><th scope="col">Offen</th><th scope="col">Scan</th></tr>
+      </thead>
+      <tbody>
+        {% for c, n in items %}
+        <tr{% if c.has_update and n.fixed_critical %} class="row-sec"{% endif %}>
+          <td data-label="Container"><a class="strong" href="/container/{{ c.id }}">{{ c.name }}</a>{% if c.state and c.state not in ("running", "Running") %} <span class="badge badge-neutral">{{ c.state }}</span>{% endif %}</td>
+          <td data-label="Image" class="mono small">{{ c.image }}</td>
+          <td data-label="Pangolin"><span class="badge badge-{{ stage_badge[c.stage] }}">{{ stage_short[c.stage] }}</span></td>
+          <td data-label="Neues Image">{% if c.has_update %}<span class="badge badge-high">verfügbar</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td data-label="Behebt">{% if c.has_update and n.fixed %}{% if n.fixed_critical %}<span class="badge badge-crit">{{ n.fixed_critical }} krit.</span> {% endif %}{% if n.fixed_high %}<span class="badge badge-high">{{ n.fixed_high }} hoch</span>{% endif %}{% elif c.has_update %}<span class="muted small">nichts Kritisches</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td data-label="Neu">{{ n.new or "–" }}</td>
+          <td data-label="Offen" title="Kritisch/hoch mit Fix upstream, aber ohne neues Image">{{ n.open or "–" }}</td>
+          <td data-label="Scan" class="small nowrap">{% if c.scan_error %}<span class="text-crit" title="{{ c.scan_error }}">Fehler</span>{% elif c.scanned_at %}<span class="muted">{{ c.scanned_at | ago }}</span>{% else %}<span class="muted">ausstehend</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="card">
+  {{ empty_state("box", "Noch keine Container", "Sobald Dockhand angebunden ist, erscheinen hier alle Container seiner Umgebungen.") }}
+</section>
+{% endfor %}
+
+{% include "_dockhand_card.html" %}
+{% endblock %}

@@ -110,6 +110,8 @@ def instant_level(f: Finding, s: AppSettings) -> str | None:
         return "kev"
     if s.rules.high_risk.enabled and high_risk(f, s):
         return "high"
+    if f.kind == "image" and s.rules.image_fixes_critical.enabled and f.severity.upper() == "CRITICAL":
+        return "image"
     return None
 
 
@@ -184,8 +186,11 @@ def plan_pushes(session: Session, s: AppSettings) -> list[PendingPush]:
         key = (f.subject, level)
         if key not in pushes:
             pushes[key] = PendingPush(level, f.subject, f.subject_name, f.url, f.stage)
+        if any(other.cve == f.cve for other, _ in pushes[key].items):
+            continue  # dieselbe CVE in einem weiteren Paket
         pushes[key].items.append((f, reason))
-    return sorted(pushes.values(), key=lambda p: (0 if p.level == "kev" else 1, p.stage, p.subject_name))
+    order = {"kev": 0, "high": 1, "image": 2}
+    return sorted(pushes.values(), key=lambda p: (order.get(p.level, 9), p.stage, p.subject_name))
 
 
 def _record(session: Session, f: Finding, level: str) -> None:
@@ -209,11 +214,14 @@ async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
     results = []
 
     for push in plan_pushes(session, s):
-        rule = s.rules.kev if push.level == "kev" else s.rules.high_risk
+        rule = {"kev": s.rules.kev, "high": s.rules.high_risk, "image": s.rules.image_fixes_critical}[push.level]
         n = len(push.items)
         if push.level == "kev":
             title = f"KEV: {push.subject_name} – {n} ausgenutzte Lücke{'n' if n > 1 else ''} mit Fix"
             tags = ["rotating_light"]
+        elif push.level == "image":
+            title = f"{push.subject_name}: neues Image behebt {n} kritische Lücke{'n' if n > 1 else ''}"
+            tags = ["whale"]
         else:
             title = f"{push.subject_name}: {n} kritische Lücke{'n' if n > 1 else ''} mit Fix (Stufe {push.stage})"
             tags = ["warning"]
@@ -221,7 +229,8 @@ async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
         if n > 10:
             lines.append(f"- … und {n - 10} weitere")
         lines.append("")
-        lines.append("Update einspielen – Details in Moni.")
+        lines.append("Update in Dockhand einspielen – Details in Moni." if push.subject.startswith("ctr:")
+                     else "Update einspielen – Details in Moni.")
         result = await notify.send(
             session, target, kind=push.level, title=title, message="\n".join(lines),
             priority=rule.priority, tags=tags, click=f"{base}{push.url}" if base else None,
@@ -262,7 +271,11 @@ async def check_stale(session: Session, cfg: Config, s: AppSettings, target, bas
 
 def summary(session: Session, s: AppSettings) -> dict:
     """Zahlen und sortierte Liste für Dashboard und Bericht."""
-    findings = sorted(all_findings(session), key=sort_key)
+    findings, seen = [], set()
+    for f in sorted(all_findings(session), key=sort_key):
+        if (f.subject, f.cve) not in seen:  # dieselbe CVE in mehreren Paketen eines Systems
+            seen.add((f.subject, f.cve))
+            findings.append(f)
     counts = defaultdict(int)
     for f in findings:
         counts[classify(f, s)] += 1

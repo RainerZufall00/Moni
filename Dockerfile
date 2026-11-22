@@ -1,3 +1,6 @@
+# Trivy-Client für Image-Scans (die Datenbank hält der separate Trivy-Server)
+FROM aquasec/trivy:0.68.2 AS trivy
+
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -6,6 +9,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     MONI_DATABASE_URL=sqlite:////data/moni.db \
     # Nur diesem Proxy X-Forwarded-* glauben (bei Bedarf in .env überschreiben)
     FORWARDED_ALLOW_IPS=127.0.0.1
+
+COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy
 
 WORKDIR /srv
 COPY pyproject.toml ./

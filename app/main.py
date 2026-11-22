@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import __version__, api, auth, ingest, pwa, web, web_hosts
+from app import __version__, api, auth, ingest, pwa, web, web_containers, web_hosts
 from app.auth import NotAuthenticated, not_authenticated_response
 from app.config import Config, get_config
 from app.db import init_engine, session_factory
@@ -48,6 +48,9 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
         log.warning("MONI_AUTH_DISABLED ist gesetzt – Login abgeschaltet. Nur für die Entwicklung!")
 
     init_engine(cfg.database_url)
+    from app import containers
+
+    containers.register()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -129,5 +132,6 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
     app.include_router(api.docs_router)
     app.include_router(ingest.router)
     app.include_router(web_hosts.router)
+    app.include_router(web_containers.router)
     app.include_router(web.router)
     return app

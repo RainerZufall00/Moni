@@ -130,16 +130,6 @@ def cve_detail(cve_id: str, request: Request, user: dict = Depends(current_user)
     })
 
 
-@router.get("/container", response_class=HTMLResponse)
-def containers(request: Request, user: dict = Depends(current_user)):
-    return render(request, "placeholder.html", {
-        "user": user, "active": "containers", "page_title": "Container",
-        "subtitle": "Dockhand-Umgebungen und Image-Vergleich",
-        "empty_icon": "box", "empty_title": "Noch nicht angebunden",
-        "empty_text": "Dockhand und der Trivy-Vergleich folgen in einem späteren Schritt.",
-    })
-
-
 @router.get("/pushes", response_class=HTMLResponse)
 def pushes(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session)):
     rows = db.scalars(select(NotificationLog).order_by(NotificationLog.created_at.desc()).limit(200)).all()

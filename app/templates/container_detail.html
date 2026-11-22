@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, empty_state, cvss_badge, kev_badge %}
+{% macro vuln_table(items, show_push=False) %}
+<div class="table-wrap">
+  <table class="data data-cards">
+    <thead><tr><th scope="col">CVE</th><th scope="col">Paket</th><th scope="col">Version</th><th scope="col">Schwere</th><th scope="col">CVSS</th>{% if show_push %}<th scope="col">Push</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for v in items %}
+      {% set f = scores.get(v.cve) %}
+      <tr>
+        <td data-label="CVE">{% if f %}{{ kev_badge(f) }} {% endif %}{% if v.cve.startswith("CVE-") %}<a class="mono cve" href="/cve/{{ v.cve }}" title="{{ v.title }}">{{ v.cve }}</a>{% else %}<span class="mono cve" title="{{ v.title }}">{{ v.cve }}</span>{% endif %}</td>
+        <td data-label="Paket" class="small">{{ v.pkg }}</td>
+        <td data-label="Version" class="mono small nowrap">{{ v.installed }}{% if v.fixed_version %} → {{ v.fixed_version }}{% endif %}</td>
+        <td data-label="Schwere"><span class="badge badge-{{ 'crit' if v.severity == 'CRITICAL' else 'high' }}">{{ "kritisch" if v.severity == "CRITICAL" else "hoch" }}</span></td>
+        <td data-label="CVSS">{{ cvss_badge(v.cvss) }}</td>
+        {% if show_push %}{% set st = states.get(v.cve) %}<td data-label="Push" class="push-state">{% if st %}<span class="text-ok">gesendet {{ st.notified_at | local_dt }}</span>{% elif f and instant(f) %}<span class="text-med">ausstehend</span>{% else %}<span class="muted">Bericht</span>{% endif %}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+{% block content %}
+<nav aria-label="Brotkrumen" class="crumbs"><a href="/container">Container</a> <span aria-hidden="true">/</span> <span>{{ c.env_name }}</span> <span aria-hidden="true">/</span> <span>{{ c.name }}</span></nav>
+<header class="page-head">
+  <div class="page-head-text">
+    <h1>{{ c.name }}</h1>
+    <span class="mono small muted">{{ c.image }}</span>
+    <div class="chips">
+      {% if c.has_update %}<span class="badge badge-high">Dockhand: neues Image verfügbar</span>{% else %}<span class="badge badge-ok">aktuell</span>{% endif %}
+      <span class="badge badge-neutral">Umgebung {{ c.env_name }}</span>
+      <span class="badge badge-{{ stage_badge[c.stage] }}">Stufe {{ stage_short[c.stage] }}</span>
+    </div>
+  </div>
+  <div class="page-head-meta">
+    {% if c.scanned_at %}<span class="muted small">Trivy-Scan {{ c.scanned_at | ago }}</span>{% endif %}
+    <span class="muted small">Update selbst in Dockhand einspielen</span>
+  </div>
+</header>
+
+{% if c.scan_error %}<p class="alert alert-high" role="status">{{ c.scan_error }}</p>{% endif %}
+
+<section class="digests" aria-label="Digest-Vergleich">
+  <div class="card card-pad">
+    <span class="tile-label">Läuft aktuell</span>
+    <span class="mono small break">{{ c.current_digest or "Digest unbekannt" }}</span>
+  </div>
+  {% if c.has_update %}
+  <div class="card card-pad callout">
+    <span class="tile-label">Neu in der Registry</span>
+    <span class="mono small break">{{ c.new_digest or c.image }}</span>
+  </div>
+  {% endif %}
+</section>
+
+{% if c.has_update and c.scanned_at and not c.scan_error %}
+<section class="card card-pad callout">
+  <p class="strong">{% if n.fixed %}Update behebt {{ n.fixed }} CVE{{ "s" if n.fixed != 1 }}: {{ n.fixed_critical }} kritische, {{ n.fixed_high }} hohe{% if fixed_kev %} – davon {{ fixed_kev }} in KEV{% else %} – keine davon in KEV{% endif %}.{% else %}Das neue Image behebt keine kritischen oder hohen CVEs.{% endif %}</p>
+  <p class="small">Neu hinzu: {{ n.new }} · bleibt offen: {{ n.open }}</p>
+</section>
+{% endif %}
+
+<div class="split">
+  <div class="split-main stack">
+    {% if c.has_update %}
+    <section class="card">
+      <div class="card-head"><h2>Vom Update behoben ({{ n.fixed }})</h2></div>
+      {% if groups.fixed %}{{ vuln_table(groups.fixed, show_push=True) }}{% else %}{{ empty_state("shield-check", "Nichts Kritisches behoben", "Das neue Image ändert nichts an kritischen oder hohen CVEs.") }}{% endif %}
+    </section>
+    {% if groups.new %}
+    <section class="card">
+      <div class="card-head"><h2>Kommt mit dem Update neu hinzu ({{ n.new }})</h2></div>
+      {{ vuln_table(groups.new) }}
+    </section>
+    {% endif %}
+    {% endif %}
+    <section class="card">
+      <div class="card-head"><h2>{{ "Bleibt offen" if c.has_update else "Offen im laufenden Image" }} ({{ n.open }})</h2><span class="muted">Fix upstream vorhanden, aber nicht im Image · nur Anzeige, kein Push</span></div>
+      {% if groups.open %}{{ vuln_table(groups.open) }}{% else %}{{ empty_state("shield-check", "Keine offenen kritischen/hohen CVEs", "Trivy findet nichts mit verfügbarem Fix.") }}{% endif %}
+    </section>
+  </div>
+  <div class="split-side">
+    {% include "_container_stage.html" %}
+    <details class="card card-pad">
+      <summary class="strong small">Diagnose: Felder aus Dockhand</summary>
+      <p class="muted small">Zum Abgleich mit der Dockhand-API (<code>/api/docs</code> deiner Instanz). Werte werden nicht gespeichert.</p>
+      <p class="mono small break">{{ c.raw_keys | join(", ") or "–" }}</p>
+      <p class="muted small">Image-ID: <span class="mono">{{ c.image_id or "–" }}</span></p>
+    </details>
+  </div>
+</div>
+{% endblock %}

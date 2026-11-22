@@ -1,0 +1,311 @@
+"""Dockhand abfragen (nur GET) und Container-Updates mit Trivy bewerten.
+
+Genutzte Endpunkte (Dockhand-API, Admin-Token eines eigenen Benutzers):
+
+- ``GET /api/environments``                        – Umgebungen (lokal, Hawser-Agents)
+- ``GET /api/containers?env=ID``                   – Container mit Image und Image-ID
+- ``GET /api/containers/pending-updates?env=ID``   – Container mit neuem Image (``hasImageUpdate``)
+- ``GET /api/images?env=ID``                       – Images mit RepoDigests (für das laufende Image)
+
+Die Antworten werden bewusst tolerant gelesen (verschiedene Schreibweisen der Felder);
+welche Felder deine Dockhand-Version liefert, zeigt die Diagnose auf der Container-Seite.
+"""
+
+import logging
+from datetime import timedelta
+from typing import Any
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import trivy
+from app.config import Config
+from app.models import Container, ContainerCVE, FeedStatus, utcnow
+
+FEED_NAME = "dockhand"
+
+log = logging.getLogger(__name__)
+
+# In Tests ersetzbar
+transport: httpx.BaseTransport | None = None
+
+
+class DockhandError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------------------
+# Tolerantes Lesen
+# ---------------------------------------------------------------------------
+
+
+def pick(d: Any, *names: str, default: Any = "") -> Any:
+    if not isinstance(d, dict):
+        return default
+    lower = {k.lower(): v for k, v in d.items()}
+    for name in names:
+        if name in d and d[name] not in (None, ""):
+            return d[name]
+        v = lower.get(name.lower())
+        if v not in (None, ""):
+            return v
+    return default
+
+
+def as_list(data: Any, *keys: str) -> list:
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key in (*keys, "data", "items", "results"):
+            if isinstance(data.get(key), list):
+                return data[key]
+        # {id: {...}} → Liste
+        if data and all(isinstance(v, dict) for v in data.values()):
+            return [{"id": k, **v} for k, v in data.items()]
+    return []
+
+
+def container_name(c: dict) -> str:
+    name = pick(c, "name", "containerName", "Name")
+    if not name:
+        names = pick(c, "Names", "names", default=[])
+        name = names[0] if isinstance(names, list) and names else ""
+    return str(name).lstrip("/")
+
+
+def digest_from(value: Any, repo: str = "") -> str:
+    """Digest aus 'repo@sha256:…', 'sha256:…' oder einer Liste solcher Werte."""
+    values = value if isinstance(value, list) else [value]
+    best = ""
+    for v in values:
+        if not isinstance(v, str) or "sha256:" not in v:
+            continue
+        ref, _, digest = v.rpartition("@")
+        digest = digest if digest.startswith("sha256:") else v[v.index("sha256:"):]
+        if not repo or not ref or ref == repo or ref.endswith("/" + repo) or repo.endswith("/" + ref):
+            return digest
+        best = best or digest
+    return best
+
+
+# ---------------------------------------------------------------------------
+# API
+# ---------------------------------------------------------------------------
+
+
+def client(cfg: Config) -> httpx.Client:
+    token = cfg.dockhand_token.get_secret_value()
+    return httpx.Client(
+        base_url=cfg.dockhand_url.rstrip("/"),
+        headers={cfg.dockhand_auth_header: f"{cfg.dockhand_auth_prefix}{token}", "Accept": "application/json"},
+        verify=cfg.dockhand_verify_tls,
+        timeout=60,
+        transport=transport,
+    )
+
+
+def _get(c: httpx.Client, path: str, params: dict | None = None) -> Any:
+    try:
+        resp = c.get(path, params=params)
+    except httpx.HTTPError as exc:
+        raise DockhandError(f"Dockhand nicht erreichbar: {exc}") from exc
+    if resp.status_code in (401, 403):
+        raise DockhandError(f"HTTP {resp.status_code} bei {path}: Token ungültig oder ohne Rechte")
+    if not resp.is_success:
+        raise DockhandError(f"HTTP {resp.status_code} bei {path}: {resp.text[:200]}")
+    try:
+        return resp.json()
+    except ValueError as exc:
+        raise DockhandError(f"Keine JSON-Antwort von {path} – stimmt MONI_DOCKHAND_URL?") from exc
+
+
+def fetch_env(c: httpx.Client, env_id: str) -> tuple[list[dict], list[dict], list[dict]]:
+    params = {"env": env_id}
+    containers = as_list(_get(c, "/api/containers", params), "containers")
+    pending = as_list(_get(c, "/api/containers/pending-updates", params), "updates", "pending", "containers")
+    try:
+        images = as_list(_get(c, "/api/images", params), "images")
+    except DockhandError as exc:
+        log.info("Dockhand: Images für %s nicht abrufbar (%s) – laufender Digest ggf. unbekannt", env_id, exc)
+        images = []
+    return containers, pending, images
+
+
+# ---------------------------------------------------------------------------
+# Abgleich
+# ---------------------------------------------------------------------------
+
+
+def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict], pending: list[dict],
+            images: list[dict]) -> set[int]:
+    now = utcnow()
+    image_digests = {}
+    for img in images:
+        iid = str(pick(img, "Id", "id", "imageId"))
+        if iid:
+            image_digests[iid] = pick(img, "RepoDigests", "repoDigests", "digests", default=[])
+
+    pend_by_id, pend_by_name = {}, {}
+    for p in pending:
+        flag = pick(p, "hasImageUpdate", "hasUpdate", "updateAvailable", default=True)
+        if flag in (False, "false", 0):
+            continue
+        cid = str(pick(p, "containerId", "id", "Id"))
+        if cid:
+            pend_by_id[cid] = p
+        name = container_name(p)
+        if name:
+            pend_by_name[name] = p
+
+    existing = {c.name: c for c in session.scalars(select(Container).where(Container.env_id == env_id))}
+    seen: set[int] = set()
+    for raw in containers:
+        name = container_name(raw)
+        if not name:
+            continue
+        row = existing.get(name)
+        if row is None:
+            row = Container(env_id=env_id, name=name)
+            session.add(row)
+        cid = str(pick(raw, "id", "Id", "containerId"))
+        p = pend_by_id.get(cid) or pend_by_name.get(name)
+        row.env_name = env_name
+        row.image = str(pick(raw, "image", "Image", "imageName", "imageRef") or (pick(p, "image", "imageName") if p else ""))
+        row.state = str(pick(raw, "state", "State", "status", "Status"))[:32]
+        row.image_id = str(pick(raw, "imageId", "ImageID", "image_id"))
+        row.last_seen_at = now
+        repo = row.repo
+        current = ""
+        if p:
+            current = digest_from(pick(p, "currentDigest", "currentImageDigest", "repoDigest", "currentRepoDigest",
+                                       "localDigest", default=""), repo)
+        current = current or digest_from(pick(raw, "RepoDigests", "repoDigests", "imageDigest", "digest", default=[]), repo)
+        current = current or digest_from(image_digests.get(row.image_id, []), repo)
+        row.current_digest = current
+        if p:
+            new = digest_from(pick(p, "newDigest", "latestDigest", "newImageDigest", "remoteDigest", "newerVersion",
+                                   "registryDigest", default=""), repo)
+            has_update = not (new and current and new == current)
+            if has_update and (not row.has_update or (new and new != row.new_digest)):
+                row.update_seen_at = now  # neues Image entdeckt
+            row.has_update = has_update
+            row.new_digest = new
+        else:
+            row.has_update, row.new_digest, row.update_seen_at = False, "", None
+        keys = sorted(set(raw.keys()) | ({f"pending.{k}" for k in p.keys()} if p else set()))
+        row.raw_keys = keys[:80]
+        session.flush()
+        seen.add(row.id)
+
+    for name, row in existing.items():
+        if row.id not in seen:
+            session.delete(row)  # Container gibt es nicht mehr
+    return seen
+
+
+def _store_cves(container: Container, fixed: list[dict], added: list[dict], remaining: list[dict]) -> None:
+    previous = {(c.cve, c.pkg): c for c in container.cves}
+    rows: list[ContainerCVE] = []
+    for status, items in (("fixed", fixed), ("new", added), ("open", remaining)):
+        for v in items:
+            row = previous.get((v["cve"], v["pkg"]))
+            if row is None:
+                row = ContainerCVE(cve=v["cve"], pkg=v["pkg"], first_seen=utcnow())
+            row.status = status
+            row.severity = v["severity"]
+            row.cvss = v["cvss"]
+            row.installed = v["installed"]
+            row.fixed_version = v["fixed"]
+            row.title = v["title"]
+            rows.append(row)
+    container.cves = rows
+
+
+def scan_container(session: Session, cfg: Config, container: Container) -> bool:
+    """Image(s) des Containers scannen bzw. aus dem Cache bewerten. False = nichts zu scannen."""
+    repo = container.repo
+    if container.has_update:
+        new_ref = f"{repo}@{container.new_digest}" if container.new_digest else container.image
+        new = trivy.scan(session, cfg, new_ref, timedelta(days=30) if container.new_digest else timedelta(hours=20))
+        if not container.current_digest:
+            container.scan_error = ("Digest des laufenden Images unbekannt – Vergleich nicht möglich. "
+                                    "Angezeigt wird nur, was im neuen Image offen bleibt.")
+            _store_cves(container, [], [], new.vulns if not new.error else [])
+        else:
+            old = trivy.scan(session, cfg, f"{repo}@{container.current_digest}", timedelta(days=30))
+            if old.error or new.error:
+                container.scan_error = old.error or new.error
+            else:
+                container.scan_error = None
+                if new.digest and new.digest == container.current_digest:
+                    container.has_update = False  # Registry hat nichts Neueres
+                    _store_cves(container, [], [], old.vulns)
+                else:
+                    _store_cves(container, *trivy.compare(old.vulns, new.vulns))
+                    container.new_digest = container.new_digest or new.digest
+    elif container.current_digest:
+        cur = trivy.scan(session, cfg, f"{repo}@{container.current_digest}", timedelta(days=7))
+        container.scan_error = cur.error
+        if not cur.error:
+            _store_cves(container, [], [], cur.vulns)
+    else:
+        container.scan_error = "Digest des laufenden Images unbekannt – kein Scan."
+        return False
+    container.scanned_at = utcnow()
+    session.commit()
+    return True
+
+
+def poll(session: Session, cfg: Config) -> list[str]:
+    """Dockhand abfragen und fällige Images scannen. Gibt Fehlermeldungen zurück."""
+    if not cfg.dockhand_configured:
+        return ["Dockhand ist nicht konfiguriert"]
+    errors = _poll(session, cfg)
+    status = session.get(FeedStatus, FEED_NAME) or FeedStatus(name=FEED_NAME)
+    session.add(status)
+    status.checked_at = utcnow()
+    status.error = "; ".join(errors)[:500] or None
+    if not errors:
+        status.updated_at = status.checked_at
+    status.entries = len(session.scalars(select(Container.id)).all())
+    session.commit()
+    for err in errors:
+        log.warning("Dockhand: %s", err)
+    return errors
+
+
+def _poll(session: Session, cfg: Config) -> list[str]:
+    errors: list[str] = []
+    try:
+        with client(cfg) as c:
+            envs = as_list(_get(c, "/api/environments"), "environments")
+            for env in envs:
+                env_id = str(pick(env, "id", "Id", "envId"))
+                env_name = str(pick(env, "name", "Name", default=env_id))
+                if not env_id:
+                    continue
+                try:
+                    _upsert(session, env_id, env_name, *fetch_env(c, env_id))
+                    session.commit()
+                except DockhandError as exc:
+                    session.rollback()
+                    errors.append(f"{env_name}: {exc}")
+    except DockhandError as exc:
+        session.rollback()
+        errors.append(str(exc))
+        return errors
+
+    # Scans: Container mit Update zuerst (öffentlichere Stufe zuerst), dann die übrigen
+    budget = cfg.scans_per_run
+    todo = session.scalars(select(Container).order_by(Container.has_update.desc(), Container.stage, Container.name)).all()
+    for container in todo:
+        if budget <= 0:
+            break
+        fresh = container.scanned_at and utcnow() - container.scanned_at < timedelta(
+            hours=20 if container.has_update else 24 * 7)
+        if fresh and not (container.has_update and container.scan_error):
+            continue
+        if scan_container(session, cfg, container):
+            budget -= 2 if container.has_update else 1
+    return errors

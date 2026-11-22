@@ -1,0 +1,19 @@
+{% from "_macros.html" import icon %}
+<section class="card card-pad" id="dockhand-card">
+  <div class="row-between wrap">
+    <div class="stack-xs">
+      <h2>Dockhand &amp; Trivy</h2>
+      {% if dh_configured %}
+        <span class="muted small">{{ dh_url }} · Trivy-Server {{ trivy_server }}{% if dh_status and dh_status.checked_at %} · abgefragt {{ dh_status.checked_at | local_dt }}{% endif %}</span>
+        {% if dh_status and dh_status.error %}<span class="text-crit small">{{ dh_status.error }}</span>{% endif %}
+      {% else %}
+        <span class="muted small">Nicht konfiguriert. Eigenen Dockhand-Benutzer mit API-Token anlegen, <code>MONI_DOCKHAND_URL</code> setzen und den Token als Secret <code>moni_dockhand_token</code> hinterlegen (Anleitung im README). Dockhands eigene Update-/CVE-Benachrichtigungen dann abschalten.</span>
+      {% endif %}
+    </div>
+    {% if dh_configured %}
+    <button type="button" class="btn" hx-post="/container/abfragen" hx-target="#toast" hx-swap="innerHTML" hx-disabled-elt="this">
+      {{ icon("refresh", 16) }} Jetzt abfragen
+    </button>
+    {% endif %}
+  </div>
+</section>

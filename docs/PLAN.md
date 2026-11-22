@@ -125,6 +125,17 @@ Grundregel: **Nur CVEs mit verfügbarem Fix zählen.** Alles ohne Fix höchstens
 3. Angezeigt wird nur der **Unterschied**: „Update behebt X kritische CVEs, davon Y in KEV“
 4. Ohne neues Image: offene CVEs nur im Dashboard, kein Push
 
+**Umsetzung (Schritt 5):**
+- Dockhand: `/api/environments`, `/api/containers?env=`, `/api/containers/pending-updates?env=`, `/api/images?env=`;
+  Felder werden tolerant gelesen (verschiedene Schreibweisen), Diagnose zeigt die gelieferten Feldnamen.
+  Das Dockhand-Repository untersagt das automatische Auslesen des Codes durch KI-Agenten – die Feldnamen
+  sind deshalb **gegen die eigene Dockhand-Instanz zu prüfen** (deren `/api/docs`)
+- Laufendes Image: Digest aus pending-updates, sonst aus `RepoDigests` des Containers bzw. von `/api/images`
+- Trivy-Client im Moni-Image, Trivy-Server als eigener Container (nur intern); Scan per `repo@sha256:…`
+  (`--image-src remote`, `--ignore-unfixed`, `CRITICAL,HIGH`); Cache je Digest (30 Tage), Tag-Scans 20 h
+- Vergleich je (CVE, Paket): behoben / neu / bleibt; gezählt werden eindeutige CVEs
+- Pangolin-Stufe je Container (Standard 3); Container verschwinden, wenn Dockhand sie nicht mehr meldet
+
 ## Erreichbarkeit (Gewichtung)
 Pro Dienst bzw. Host wird die Pangolin-Stufe **in v1 manuell in der UI** gesetzt:
 
@@ -192,6 +203,7 @@ Konfiguration). Die Tabelle zeigt die Vorgaben.
 - [ ] Trivy: Scan per Digest aus der Registry (`--image-src remote`) testen; Verhalten bei den Docker-Hub-Limits
 - [ ] Später: Dockhand-Token weiter einschränken; Pangolin-Stufen automatisch über die Pangolin-API (Integration API, `authState`, Regeln pro Ressource)
 - [ ] Bekannte Einschränkung: Proxmox-API liefert nur Pakete mit ausstehendem Update; andere Pakete des Hosts werden nicht bewertet
+- [ ] Dockhand-API-Feldnamen gegen die echte Instanz prüfen (Diagnose auf der Container-Seite)
 - [ ] Erste echte Abfrage gegen den Proxmox-Host (bisher mit nachgebildeten API-Antworten getestet)
 - [ ] Home Assistant: Rechte eines Nicht-Admin-Benutzers für die Update-Entities prüfen
 - [ ] Liste der Hosts und Dienste mit ihrer Pangolin-Stufe erstellen
@@ -204,5 +216,5 @@ Konfiguration). Die Tabelle zeigt die Vorgaben.
 3. [x] Proxmox-Host per API (gleiche CVE-Logik)
    - [ ] **3b:** Home Assistant per REST-API + GitHub-Advisories/OSV
 4. [x] CVE-Anreicherung mit KEV und EPSS, Benachrichtigungsregeln, Sammelbericht, Alarm für stille Hosts
-5. [ ] Dockhand-Anbindung und Image-Vergleich mit Trivy
+5. [x] Dockhand-Anbindung und Image-Vergleich mit Trivy
 6. [ ] DSM (Updates + Advisory-RSS)

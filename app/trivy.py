@@ -1,0 +1,124 @@
+"""Image-Scans mit Trivy im Client/Server-Modus.
+
+Der Trivy-Server (eigener Container) hält die Schwachstellen-Datenbank; der Client in
+Moni lädt die Image-Schichten direkt aus der Registry (``--image-src remote``) – Moni
+braucht also keinen Docker-Socket. Gescannt wird nur, was einen Fix hat
+(``--ignore-unfixed``), und nur CRITICAL/HIGH.
+"""
+
+import json
+import logging
+import subprocess
+from collections.abc import Callable
+from datetime import timedelta
+
+from sqlalchemy.orm import Session
+
+from app.config import Config
+from app.models import ImageScan, utcnow
+
+log = logging.getLogger(__name__)
+
+SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "UNKNOWN": 4}
+CVSS_SOURCES = ("nvd", "ghsa", "redhat")
+
+
+class TrivyError(Exception):
+    pass
+
+
+def run_trivy(cfg: Config, ref: str) -> dict:
+    """Trivy-Client aufrufen und das JSON-Ergebnis zurückgeben."""
+    cmd = [
+        cfg.trivy_bin, "image",
+        "--server", cfg.trivy_server,
+        "--image-src", "remote",
+        "--ignore-unfixed",
+        "--severity", "CRITICAL,HIGH",
+        "--scanners", "vuln",
+        "--format", "json",
+        "--quiet",
+        "--timeout", "15m",
+        "--cache-dir", cfg.trivy_cache_dir,
+        ref,
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1200, check=False)
+    except FileNotFoundError as exc:
+        raise TrivyError(f"Trivy nicht gefunden ({cfg.trivy_bin})") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise TrivyError(f"Trivy-Scan von {ref} dauerte zu lange") from exc
+    if proc.returncode != 0:
+        msg = (proc.stderr or proc.stdout).strip().splitlines()
+        raise TrivyError(f"Trivy-Fehler bei {ref}: {msg[-1] if msg else proc.returncode}"[:500])
+    try:
+        return json.loads(proc.stdout)
+    except ValueError as exc:
+        raise TrivyError(f"Trivy lieferte kein JSON für {ref}") from exc
+
+
+# In Tests ersetzbar
+runner: Callable[[Config, str], dict] = run_trivy
+
+
+def _cvss(v: dict) -> float | None:
+    data = v.get("CVSS") or {}
+    for src in CVSS_SOURCES + tuple(k for k in data if k not in CVSS_SOURCES):
+        entry = data.get(src) or {}
+        score = entry.get("V3Score") or entry.get("V40Score")
+        if score:
+            return float(score)
+    return None
+
+
+def normalize(report: dict) -> tuple[str, list[dict]]:
+    """(Digest, Liste der Schwachstellen) aus dem Trivy-JSON."""
+    meta = report.get("Metadata") or {}
+    digests = meta.get("RepoDigests") or []
+    digest = digests[0].split("@", 1)[-1] if digests else ""
+    vulns: dict[tuple[str, str], dict] = {}
+    for result in report.get("Results") or []:
+        for v in result.get("Vulnerabilities") or []:
+            vid = v.get("VulnerabilityID")
+            if not vid:
+                continue
+            key = (vid, v.get("PkgName", ""))
+            vulns[key] = {
+                "cve": vid,
+                "pkg": v.get("PkgName", ""),
+                "installed": v.get("InstalledVersion", ""),
+                "fixed": v.get("FixedVersion", ""),
+                "severity": (v.get("Severity") or "UNKNOWN").upper(),
+                "cvss": _cvss(v),
+                "title": (v.get("Title") or "")[:300],
+            }
+    return digest, sorted(vulns.values(), key=lambda x: (SEVERITY_RANK.get(x["severity"], 9), x["cve"], x["pkg"]))
+
+
+def scan(session: Session, cfg: Config, ref: str, max_age: timedelta) -> ImageScan:
+    """Image scannen oder ein ausreichend frisches Ergebnis aus dem Cache nehmen."""
+    cached = session.get(ImageScan, ref)
+    if cached is not None and cached.error is None and utcnow() - cached.scanned_at < max_age:
+        return cached
+    row = cached or ImageScan(ref=ref)
+    session.add(row)
+    row.scanned_at = utcnow()
+    try:
+        digest, vulns = normalize(runner(cfg, ref))
+        row.digest, row.vulns, row.error = digest, vulns, None
+        log.info("Trivy: %s – %d Schwachstellen mit Fix", ref, len(vulns))
+    except TrivyError as exc:
+        row.error = str(exc)
+        log.warning("%s", exc)
+    session.commit()
+    return row
+
+
+def compare(old: list[dict], new: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    """(behoben, neu, bleibt) zwischen altem und neuem Image."""
+    old_keys = {(v["cve"], v["pkg"]): v for v in old}
+    new_keys = {(v["cve"], v["pkg"]): v for v in new}
+    fixed = [v for k, v in old_keys.items() if k not in new_keys]
+    added = [v for k, v in new_keys.items() if k not in old_keys]
+    remaining = [v for k, v in new_keys.items() if k in old_keys]
+    return fixed, added, remaining

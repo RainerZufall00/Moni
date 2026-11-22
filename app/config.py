@@ -56,6 +56,17 @@ class Config(BaseSettings):
     proxmox_verify_tls: bool = True
     proxmox_ca: SecretStr = Field(default=SecretStr(""), description="PEM der Proxmox-CA (pve-root-ca.pem)")
 
+    # Dockhand (nur GET-Aufrufe) und Trivy
+    dockhand_url: str = Field(default="", description="z. B. http://192.168.33.222:3000")
+    dockhand_token: SecretStr = SecretStr("")
+    dockhand_auth_header: str = "Authorization"
+    dockhand_auth_prefix: str = "Bearer "
+    dockhand_verify_tls: bool = True
+    trivy_server: str = "http://trivy:4954"
+    trivy_bin: str = "trivy"
+    trivy_cache_dir: str = "/tmp/trivy-cache"
+    scans_per_run: int = Field(default=20, description="Höchstzahl Trivy-Scans je Abfrage (Registry-Limits)")
+
     # NVD-API-Key (optional): 50 statt 5 Anfragen je 30 s für CVSS
     nvd_api_key: SecretStr = SecretStr("")
 
@@ -63,7 +74,7 @@ class Config(BaseSettings):
     auth_disabled: bool = False
 
     @field_validator("session_secret", "oidc_client_secret", "ntfy_token", "proxmox_token", "proxmox_ca",
-                     "nvd_api_key",
+                     "nvd_api_key", "dockhand_token",
                      mode="before")
     @classmethod
     def _strip_secret(cls, v):
@@ -77,6 +88,10 @@ class Config(BaseSettings):
     @property
     def proxmox_configured(self) -> bool:
         return bool(self.proxmox_url and self.proxmox_token.get_secret_value())
+
+    @property
+    def dockhand_configured(self) -> bool:
+        return bool(self.dockhand_url and self.dockhand_token.get_secret_value())
 
     @property
     def oidc_configured(self) -> bool:

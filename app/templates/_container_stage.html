@@ -1,0 +1,12 @@
+<form id="container-stage" class="card card-pad" hx-post="/container/{{ c.id }}" hx-target="this" hx-swap="outerHTML">
+  <fieldset class="field">
+    <legend>Erreichbarkeit über Pangolin</legend>
+    {% for stage, label in stage_long.items() %}
+    <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if c.stage == stage %} checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+  </fieldset>
+  <div class="btn-row">
+    <button type="submit" class="btn btn-primary">Speichern</button>
+    {% if saved %}<span class="text-ok" role="status">Gespeichert</span>{% endif %}
+  </div>
+</form>
