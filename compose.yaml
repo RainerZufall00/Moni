@@ -1,4 +1,4 @@
-# Moni – Deployment im LXC über Dockhand.
+# Moni – Deployment mit eigenem Build (für Dockhand: compose.dockhand.yaml).
 # Secrets liegen als Dateien in ./secrets/ (nicht im Repo, siehe README; leere Datei = nicht genutzt),
 # alles andere in .env (Vorlage: .env.example).
 services:

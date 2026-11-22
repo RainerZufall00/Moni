@@ -35,7 +35,7 @@ automatisch mit Umschalter. Login per OIDC mit Pocket ID. REST-API unter `/api/v
 
 ## Installation
 
-Moni läuft mit Docker Compose in einem LXC im LAN.
+Moni läuft mit Docker Compose auf einer Docker-VM im LAN (z. B. als Stack in Dockhand).
 
 **Als Stack in Dockhand:** [`compose.dockhand.yaml`](compose.dockhand.yaml) verwenden. Sie zieht
 das fertige Image `ghcr.io/rainerzufall00/moni:latest`, enthält alle Einstellungen direkt und

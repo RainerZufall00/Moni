@@ -3,9 +3,9 @@
 Reihenfolge so wählen, dass jede Quelle einzeln geprüft werden kann. Jeder Schritt hat einen
 Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
 
-## 1. LXC und Netz
+## 1. Docker-VM und Netz
 
-- [ ] LXC mit Docker (Debian 13), ca. 1 GB RAM, 5 GB Platte (Trivy-DB ~1 GB, Moni-DB ~100 MB)
+- [ ] Docker-VM (die Maschine, auf der der Stack läuft): frei ca. 1 GB RAM, 5 GB Platte (Trivy-DB ~1 GB, Moni-DB ~100 MB)
 - [ ] Ausgehend erreichbar (Firewall/Pi-hole):
       `security-tracker.debian.org`, `deb.debian.org`, `www.cisa.gov`, `api.first.org`,
       `services.nvd.nist.gov`, `api.osv.dev`, `api.github.com`, `www.synology.com`,
@@ -16,7 +16,7 @@ Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
 
 ## 2. Grundbetrieb
 
-- [ ] Repo auf den LXC (oder als Git-Stack in Dockhand), `.env` aus `.env.example`
+- [ ] Stack in Dockhand mit `compose.dockhand.yaml` (oder Repo auf die VM und `compose.yaml` mit `.env`)
 - [ ] Secrets anlegen (siehe README bzw. Kopf von `compose.dockhand.yaml`), `chmod 600`, `chown 10001`
 - [ ] Pocket ID: OIDC-Client „Moni“, Callback `<MONI_BASE_URL>/auth/callback`,
       optional Gruppe in `MONI_OIDC_ALLOWED_GROUPS`
@@ -52,7 +52,7 @@ Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
 
 ## 5. Betrieb
 
-- [ ] Sicherung einplanen (Cron auf dem LXC, z. B. täglich):
+- [ ] Sicherung einplanen (Cron auf der Docker-VM, z. B. täglich):
       ```sh
       docker compose exec -T moni python -m app.backup && \
         docker compose cp moni:/data/backup/moni-$(date +%F).db /root/moni-backup/

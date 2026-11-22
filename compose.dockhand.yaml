@@ -1,6 +1,6 @@
 # Moni als Stack in Dockhand – zieht das fertige Image von ghcr.io (kein Build nötig).
 #
-# Vorher auf dem Docker-Host (LXC), einmalig per SSH:
+# Vorher auf der Docker-VM, auf der dieser Stack läuft (dort liest Docker die Dateien), einmalig per SSH:
 #   mkdir -p /opt/moni/secrets && cd /opt/moni/secrets
 #   openssl rand -base64 48 > moni_session_secret
 #   touch moni_oidc_client_secret moni_ntfy_token moni_nvd_api_key moni_proxmox_token moni_proxmox_ca \
