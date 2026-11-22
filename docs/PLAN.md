@@ -107,6 +107,12 @@ CVSS aus dem Advisory, falls die NVD keinen Wert hat. HA-Alerts und CVEs aus OS-
 - Security: **Synology-Advisory-RSS** (`https://www.synology.com/api/rssfeed/security/en-uk`) –
   neue Advisories, die DSM oder ein installiertes Paket nennen, werden gemeldet (keine exakte Versionslogik)
 
+**Umsetzung (Schritt 6):** DSM-API über `entry.cgi` (POST, Sitzung wird nach jeder Abfrage abgemeldet), Antworten tolerant
+gelesen; NAS als System (`kind=synology`, Stufe 3). RSS alle 6 h; Abgleich der Produkte im Titel mit „DSM“ und den Namen
+der installierten Pakete (ohne „Synology“-Präfix, ohne Klammerzusatz); gemeldet werden nur Hinweise der letzten 30 Tage,
+„None of Synology's products are affected“ wird ignoriert. Der Status „ongoing/resolved“ steht nicht im RSS.
+DSM-API gegen das dokumentierte Format getestet, **noch nicht gegen die echte NAS**.
+
 ## CVE-Bewertung
 Für jede CVE mit verfügbarem Fix:
 - **CVSS** (NVD): Schweregrad 0–10
@@ -222,4 +228,4 @@ Konfiguration). Die Tabelle zeigt die Vorgaben.
    - [x] **3b:** Home Assistant per REST-API + GitHub-Advisories/OSV
 4. [x] CVE-Anreicherung mit KEV und EPSS, Benachrichtigungsregeln, Sammelbericht, Alarm für stille Hosts
 5. [x] Dockhand-Anbindung und Image-Vergleich mit Trivy
-6. [ ] DSM (Updates + Advisory-RSS)
+6. [x] DSM (Updates + Advisory-RSS)

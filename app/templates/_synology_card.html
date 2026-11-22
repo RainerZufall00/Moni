@@ -1,0 +1,21 @@
+{% from "_macros.html" import icon %}
+<section class="card card-pad" id="synology-card">
+  <div class="row-between wrap">
+    <div class="stack-xs">
+      <h2>Synology DSM</h2>
+      {% if syno_configured %}
+        <span class="muted small">{{ syno_url }}{% if syno_host and syno_host.last_seen_at %} · abgefragt {{ syno_host.last_seen_at | ago }}{% endif %}{% if syno_feed and syno_feed.entries %} · Security-RSS {{ syno_feed.entries }} Einträge (Stand {{ syno_feed.updated_at | local_dt }}){% endif %}</span>
+        {% if syno_host and syno_host.poll_error %}<span class="text-crit small">{{ syno_host.poll_error }}</span>{% endif %}
+        {% if syno_feed and syno_feed.error %}<span class="text-med small">RSS: {{ syno_feed.error }}</span>{% endif %}
+        {% if polled and not poll_errors %}<span class="text-ok small" role="status">Abfrage erfolgreich</span>{% endif %}
+      {% else %}
+        <span class="muted small">Nicht konfiguriert. Eigenen DSM-Benutzer nur für Moni anlegen (Gruppe administrators, ohne 2-Faktor), <code>MONI_SYNOLOGY_URL</code> und <code>MONI_SYNOLOGY_USER</code> setzen und das Passwort als Secret <code>moni_synology_password</code> hinterlegen.</span>
+      {% endif %}
+    </div>
+    {% if syno_configured %}
+    <button type="button" class="btn" hx-post="/systeme/synology" hx-target="#synology-card" hx-swap="outerHTML" hx-disabled-elt="this">
+      {{ icon("refresh", 16) }} Jetzt abfragen
+    </button>
+    {% endif %}
+  </div>
+</section>

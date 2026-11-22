@@ -22,6 +22,7 @@ services:
       - moni_nvd_api_key
       - moni_dockhand_token
       - moni_ha_token
+      - moni_synology_password
     read_only: true
     tmpfs:
       - /tmp
@@ -60,6 +61,8 @@ secrets:
     file: ./secrets/moni_dockhand_token
   moni_ha_token:
     file: ./secrets/moni_ha_token
+  moni_synology_password:
+    file: ./secrets/moni_synology_password
 
 volumes:
   moni-data:

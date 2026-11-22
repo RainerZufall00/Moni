@@ -11,7 +11,7 @@ from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy import select
 
-from app import debian, dockhand, enrich, homeassistant, notify, proxmox, rules
+from app import debian, dockhand, enrich, homeassistant, notify, proxmox, rules, synology
 from app.config import Config
 from app.db import session_factory
 from app.models import FeedStatus, Host, utcnow
@@ -25,6 +25,7 @@ FEEDS_JOB = "feeds_refresh"
 PROXMOX_JOB = "proxmox_poll"
 DOCKHAND_JOB = "dockhand_poll"
 HA_JOB = "ha_poll"
+SYNOLOGY_JOB = "synology_poll"
 ENRICH_JOB = "enrich_new"
 EVALUATE_JOB = "evaluate"
 AFTER_CHANGE_JOB = "after_change"
@@ -89,6 +90,12 @@ def poll_ha(cfg: Config) -> None:
     trigger_after_change(cfg)
 
 
+def poll_synology(cfg: Config) -> None:
+    with session_factory()() as session:
+        synology.poll(session, cfg)
+    trigger_after_change(cfg)
+
+
 def poll_dockhand(cfg: Config) -> None:
     with session_factory()() as session:
         dockhand.poll(session, cfg)
@@ -113,6 +120,9 @@ def schedule_startup_jobs(scheduler: AsyncIOScheduler, cfg: Config) -> None:
     if cfg.proxmox_configured:
         scheduler.add_job(poll_proxmox, DateTrigger(run_date=soon + timedelta(seconds=45)),
                           id="proxmox_startup", args=[cfg], replace_existing=True)
+    if cfg.synology_configured:
+        scheduler.add_job(poll_synology, DateTrigger(run_date=soon + timedelta(seconds=75)),
+                          id="synology_startup", args=[cfg], replace_existing=True)
     if cfg.ha_configured:
         scheduler.add_job(poll_ha, DateTrigger(run_date=soon + timedelta(seconds=60)),
                           id="ha_startup", args=[cfg], replace_existing=True)
@@ -155,6 +165,14 @@ def apply_schedule(scheduler: AsyncIOScheduler, cfg: Config, settings: AppSettin
         )
     elif scheduler.get_job(PROXMOX_JOB):
         scheduler.remove_job(PROXMOX_JOB)
+
+    if cfg.synology_configured:
+        # RSS alle 6 h prüfen, damit neue Hinweise zeitnah gemeldet werden
+        scheduler.add_job(poll_synology, args=[cfg],
+                          trigger=IntervalTrigger(hours=min(6, settings.schedule.poll_interval_hours), timezone=cfg.timezone),
+                          id=SYNOLOGY_JOB, replace_existing=True, coalesce=True, misfire_grace_time=3600)
+    elif scheduler.get_job(SYNOLOGY_JOB):
+        scheduler.remove_job(SYNOLOGY_JOB)
 
     if cfg.ha_configured:
         scheduler.add_job(poll_ha, args=[cfg],

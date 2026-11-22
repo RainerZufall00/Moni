@@ -1,0 +1,521 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>Synology Product Security Advisory</title>
+<link>https://www.synology.com/en-uk/support/security</link>
+<description><![CDATA[Synology Product Security Advisory Feed.]]></description>
+<atom:link href="https://www.synology.com/api/rssfeed/security/en-uk" rel="self" type="application/rss+xml"></atom:link>
+<lastBuildDate>Fri, 20 Nov 2026 16:25:36 +0800</lastBuildDate>
+<pubDate>Thu, 19 Nov 2026 15:47:20 +0800</pubDate>
+<item>
+<title>Synology-SA-26:21 DSM, BeeStation OS</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_21</link>
+<description><![CDATA[Synology has released a security update to address a vulnerability:
+
+CVE-2026-120382 allows remote attackers to read or write arbitrary files and conduct denial-of-service attacks.
+
+]]></description>
+<pubDate>Thu, 19 Nov 2026 15:47:20 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_21</guid>
+</item>
+<item>
+<title>Synology-SA-26:20 NGINX2Root</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_20</link>
+<description><![CDATA[Synology has released a security update to address a vulnerability:
+
+CVE-2026-123007 allows remote attackers to read or write arbitrary files and conduct denial-of-service attacks.
+
+]]></description>
+<pubDate>Thu, 19 Nov 2026 15:47:17 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_20</guid>
+</item>
+<item>
+<title>Synology-SA-26:19 DSM</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_19</link>
+<description><![CDATA[Synology has released a security update for the DSM to address multiple vulnerabilities :
+
+CVE-2026-76954 allows remote attackers to read or write arbitrary files and conduct denial-of-service attacks.
+CVE-2026-85101 allows remote attackers to read specific files, write arbitrary files, and conduct limited denial-of-service attacks.
+
+]]></description>
+<pubDate>Tue, 10 Nov 2026 17:06:42 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_19</guid>
+</item>
+<item>
+<title>Synology-SA-26:18 DSM</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_18</link>
+<description><![CDATA[Synology has released a security update for the DSM to address multiple vulnerabilities :
+
+Vulnerabilities allow remote attackers to read or write arbitrary files or conduct denial-of-service attacks.
+Vulnerabilities allow remote authenticated users to read or write arbitrary files or conduct denial-of-service attacks.
+Vulnerabilities allow remote authenticated users with administrator privileges to read or write arbitrary files or conduct denial-of-service attacks.
+
+]]></description>
+<pubDate>Tue, 10 Nov 2026 17:06:33 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_18</guid>
+</item>
+<item>
+<title>Synology-SA-26:17 Plex Media Server (Plex2Shell)</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_17</link>
+<description><![CDATA[Synology has released a security update for the Plex Media Server package in DSM to address the Plex2Shell vulnerabilities.
+]]></description>
+<pubDate>Sun, 08 Nov 2026 10:15:47 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_17</guid>
+</item>
+<item>
+<title>Synology-SA-26:16 OpenSSH (sshole)</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_16</link>
+<description><![CDATA[None of Synology's products are affected by CVE-2026-123158.
+]]></description>
+<pubDate>Fri, 06 Nov 2026 10:39:42 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_16</guid>
+</item>
+<item>
+<title>Synology-SA-26:15 Node2Shell</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_15</link>
+<description><![CDATA[A vulnerability allows remote attackers to execute arbitrary code via susceptible versions of the following products:
+
+  DSM packages:
+    
+      Synology Application Service
+      Synology Calendar
+      Synology Chat Server
+      Synology Contacts
+      Synology Drive Server
+      Synology MailPlus
+      Synology Meet
+      Synology Office
+      Synology Photos
+      Node.js v22
+    
+  
+  SRM package:
+    
+      VPN Plus Server
+    
+  
+  Desktop utilities:
+    
+      Note Station Client
+      Synology Chat Client
+    
+  
+
+]]></description>
+<pubDate>Thu, 29 Oct 2026 21:12:54 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_15</guid>
+</item>
+<item>
+<title>Synology-SA-26:14 PHP2Shell</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_14</link>
+<description><![CDATA[Multiple vulnerabilities allow remote attackers to execute arbitrary code via susceptible versions of the following packages in DSM:
+
+Synology Calendar
+Hyper Backup
+Mail Station
+PHP 7.3, PHP 7.4, PHP 8.0, PHP 8.1, PHP 8.2, PHP 8.3, and PHP 8.4
+
+Please refer to the ‘Affected Products’ table for the corresponding updates.
+]]></description>
+<pubDate>Thu, 22 Oct 2026 19:45:00 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_14</guid>
+</item>
+<item>
+<title>Synology-SA-26:13 DSM</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_13</link>
+<description><![CDATA[Synology has released a security update for the DSM to address multiple vulnerabilities :
+
+CVE-2026-13684, CVE-2026-13639, and CVE-2026-13635 allow remote attackers to read or write arbitrary files, conduct denial-of-service attacks, or obtain non-sensitive information.
+CVE-2026-13673, CVE-2026-6205, and CVE-2026-13666 allow remote authenticated users to read or write arbitrary files, write limited files when a victim clicks a sharing URL, and conduct denial-of-service attacks.
+CVE-2026-13623 and CVE-2026-13683 allow remote authenticated users with administrator privileges to read or write limited files or obtain non-sensitive information.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Fri, 18 Sep 2026 16:17:35 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_13</guid>
+</item>
+<item>
+<title>Synology-SA-26:12 Synology Assistant</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_12</link>
+<description><![CDATA[Synology has released a security update for the Assistant on Windows to address a vulnerability :
+
+CVE-2026-4793 allows local users to read or write arbitrary files and conduct denial-of-service.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Mon, 03 Aug 2026 13:59:51 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_12</guid>
+</item>
+<item>
+<title>Synology-SA-26:11 Synology MailPlus Server</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_11</link>
+<description><![CDATA[Synology has released a security update for the Synology MailPlus Server package in DSM to address multiple vulnerabilities :
+
+CVE-2026-13136 allows remote attackers to read or write arbitrary files and conduct denial-of-service attacks.
+CVE-2025-15660 (ZDI-CAN-28554) allows adjacent attackers to read or write arbitrary files and conduct denial-of-service attacks.
+CVE-2026-13135 (ZDI-CAN-28485) allows remote attackers to access internal services.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Fri, 26 Jun 2026 11:51:25 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_11</guid>
+</item>
+<item>
+<title>Synology-SA-26:10 Synology Chat Server</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_10</link>
+<description><![CDATA[Synology has released a security update for the Synology Chat Server package in DSM to address multiple vulnerabilities :
+
+CVE-2026-40541 allows remote authenticated users to read or write arbitrary files and conduct denial-of-service attacks.
+CVE-2026-9491 allows remote authenticated users to obtain non-sensitive information.
+CVE-2026-9548 allows remote authenticated users to read or write restricted files and conduct limited denial-of-service attacks.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Tue, 26 May 2026 17:24:25 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_10</guid>
+</item>
+<item>
+<title>Synology-SA-26:09 Linux Kernel (Dirty Frag)</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_09</link>
+<description><![CDATA[None of Synology's products are affected by CVE-2026-43284 and CVE-2026-43500.
+]]></description>
+<pubDate>Mon, 11 May 2026 15:35:49 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_09</guid>
+</item>
+<item>
+<title>Synology-SA-26:08 Linux Kernel (Copy Fail)</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_08</link>
+<description><![CDATA[None of Synology's products are affected by CVE-2026-31431.
+]]></description>
+<pubDate>Mon, 04 May 2026 17:04:46 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_08</guid>
+</item>
+<item>
+<title>Synology-SA-26:07 DSM</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_07</link>
+<description><![CDATA[Synology has released a security update for the DSM to address a vulnerability :
+
+CVE-2026-40540 allows remote authenticated users to obtain non-sensitive information.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Wed, 15 Apr 2026 14:23:59 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_07</guid>
+</item>
+<item>
+<title>Synology-SA-26:06 DSM</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_06</link>
+<description><![CDATA[Synology has released a security update for the DSM to address multiple vulnerabilities :
+
+CVE-2026-40530, CVE-2026-4036, CVE-2026-40531, CVE-2026-40532, CVE-2026-40534, CVE-2026-40536, CVE-2026-40537 allow remote authenticated users to read or write arbitrary or limited files, conduct denial-of-service attacks, and obtain sensitive or non-sensitive information, including arbitrary sharing files.
+CVE-2026-40533, CVE-2026-40535, and CVE-2026-40538 allow remote attackers to obtain non-sensitive information, read or write limited files, and conduct limited denial-of-service attacks.
+CVE-2026-40539 allows man-in-the-middle attackers to read or write arbitrary files and conduct denial-of-service attacks.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Wed, 15 Apr 2026 14:23:26 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_06</guid>
+</item>
+<item>
+<title>Synology-SA-26:05 Synology SSL VPN Client</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_05</link>
+<description><![CDATA[Synology has released a security update for the Synology SSL VPN Client utility to address vulnerabilities:
+
+CVE-2021-47960 allows remote attackers to access sensitive files from the SSL VPN Client installation directory via a local HTTP service when a user interacts with a crafted web page.
+CVE-2021-47961 allows remote attackers to obtain or manipulate the PIN code in SSL VPN Client, potentially leading to unauthorized VPN configuration and traffic interception when a user interacts with a crafted web page.
+
+Please refer to the Affected Products table for the corresponding updates.
+]]></description>
+<pubDate>Fri, 10 Apr 2026 17:21:40 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_05</guid>
+</item>
+<item>
+<title>Synology-SA-26:04 Mail Station</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_04</link>
+<description><![CDATA[Synology has released a security update for the Mail Station package in DSM to address a vulnerability:
+
+CVE-2026-5129 allows remote authenticated users to read or write limited files.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Tue, 31 Mar 2026 13:37:19 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_04</guid>
+</item>
+<item>
+<title>Synology-SA-26:03 GNU Inetutils</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_03</link>
+<description><![CDATA[Synology has released a security update for DiskStation Manager (DSM) to address an issue in the telnetd of GNU Inetutils.
+
+CVE-2026-32746 may allow unauthenticated remote attackers to execute arbitrary commands.
+
+Please refer to the Affected Products table for the corresponding updates.
+]]></description>
+<pubDate>Thu, 19 Mar 2026 14:32:42 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_03</guid>
+</item>
+<item>
+<title>Synology-SA-26:02 Synology Presto Client</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_02</link>
+<description><![CDATA[Synology has released a security update for the Presto Client on Windows to address a vulnerability :
+
+CVE-2026-3091 allows local users to read or write arbitrary files.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Tue, 24 Feb 2026 10:30:28 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_02</guid>
+</item>
+<item>
+<title>Synology-SA-26:01 Storage Manager</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_26_01</link>
+<description><![CDATA[Synology has released a security update for the Storage Manager package in DSM to address a vulnerability :
+
+CVE-2026-2237 allows local attackers to obtain sensitive information.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Mon, 09 Feb 2026 16:03:19 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_26_01</guid>
+</item>
+<item>
+<title>Synology-SA-25:18 C2 Identity Edge Server (PWN2OWN 2025)</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_18</link>
+<description><![CDATA[Synology has released a security update for the C2 Identity Edge Server package in DSM to addressZDI-CAN-28325 :
+
+CVE-2025-14713 allows remote attackers to obtain user credentials from the edge server.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Tue, 16 Dec 2025 14:22:37 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_18</guid>
+</item>
+<item>
+<title>Synology-SA-25:17 Synology Assistant</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_17</link>
+<description><![CDATA[Synology has released a security update for the Assistant on Windows to address a vulnerability :
+
+CVE-2025-66593 allows local users to write arbitrary files with restricted content.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Mon, 08 Dec 2025 10:08:55 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_17</guid>
+</item>
+<item>
+<title>Synology-SA-25:16 Synology Active Backup for Business Agent</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_16</link>
+<description><![CDATA[Synology has released a security update for the Active Backup for Business Agent on Windows to address a vulnerability :
+
+CVE-2025-66592 allows local users to write arbitrary files with restricted content.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Mon, 08 Dec 2025 10:08:35 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_16</guid>
+</item>
+<item>
+<title>Synology-SA-25:15 ActiveProtect Agent</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_15</link>
+<description><![CDATA[Synology has released a security update for the ActiveProtect Agent on Windows to address a vulnerability :
+
+CVE-2025-13593 allows local users to write arbitrary files with restricted content.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Tue, 25 Nov 2025 09:47:04 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_15</guid>
+</item>
+<item>
+<title>Synology-SA-25:14 DSM (PWN2OWN 2025)</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_14</link>
+<description><![CDATA[Synology has released a security update for the DSM to address ZDI-CAN-28409 and ZDI-CAN-28454 :
+
+CVE-2025-13392 (ZDI-CAN-28409) allows remote attackers to bypass authentication with prior knowledge of the distinguished name (DN).
+CVE-2025-15716 (ZDI-CAN-28454) allows remote attackers to bypass authentication with prior knowledge of the distinguished name (DN).
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Wed, 19 Nov 2025 10:52:25 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_14</guid>
+</item>
+<item>
+<title>Synology-SA-25:13 Synology Contacts</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_13</link>
+<description><![CDATA[Synology has released a security update for the Synology Contacts package in DSM to address a vulnerability:
+
+CVE-2025-13167 allows remote authenticated users to read or write limited files.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Fri, 14 Nov 2025 16:59:36 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_13</guid>
+</item>
+<item>
+<title>Synology-SA-25:12 BeeStation (PWN2OWN 2025)</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_12</link>
+<description><![CDATA[Synology has released a security update for the BeeStation OS to address ZDI-CAN-28275 :
+
+CVE-2025-12686 allows remote attackers to execute arbitrary code.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Mon, 10 Nov 2025 15:20:37 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_12</guid>
+</item>
+<item>
+<title>Synology-SA-25:11 Safe Access</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_11</link>
+<description><![CDATA[Synology has released a security update for the Safe Access package in SRM to address a vulnerability:
+
+CVE-2025-10466 allows remote authenticated users with administrator privileges to read or write limited files.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Tue, 16 Sep 2025 13:56:00 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_11</guid>
+</item>
+<item>
+<title>Synology-SA-25:10 RADIUS Server</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_10</link>
+<description><![CDATA[Synology has released a security update for the RADIUS Server package in SRM to address a vulnerability:
+
+CVE-2024-13987 allows remote authenticated users with administrator privileges to read or write limited files.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Fri, 29 Aug 2025 15:19:24 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_10</guid>
+</item>
+<item>
+<title>Synology-SA-25:09 BeeDrive for desktop</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_09</link>
+<description><![CDATA[Synology has released a security update for the BeeDrive desktop tool on Windows to address a vulnerability:
+
+CVE-2025-8074 allows local users to write arbitrary files with non-sensitive information.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Tue, 12 Aug 2025 16:19:04 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_09</guid>
+</item>
+<item>
+<title>Synology-SA-25:08 BeeDrive for desktop</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_08</link>
+<description><![CDATA[Synology has released a security update for the BeeDrive desktop tool on Windows to address multiple vulnerabilities:
+
+CVE-2025-54158 allows local users to execute arbitrary code.
+CVE-2025-54159 allows remote attackers to delete arbitrary files.
+CVE-2025-54160 allows local users to execute arbitrary code.
+
+Please refer to the 'Affected Products' table for the corresponding updates.
+]]></description>
+<pubDate>Tue, 22 Jul 2025 13:34:11 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_08</guid>
+</item>
+<item>
+<title>Synology-SA-25:07 SMB Service</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_07</link>
+<description><![CDATA[A vulnerability allows remote authenticated users to write to limited files via Server Message Block (SMB) service.
+]]></description>
+<pubDate>Thu, 29 May 2025 16:40:13 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_07</guid>
+</item>
+<item>
+<title>Synology-SA-25:06 Active Backup for Microsoft 365</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_06</link>
+<description><![CDATA[The vulnerability documented by this CVE requires no customer action to resolve.
+]]></description>
+<pubDate>Fri, 16 May 2025 15:06:06 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_06</guid>
+</item>
+<item>
+<title>Synology-SA-25:05 Mail Server</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_05</link>
+<description><![CDATA[A vulnerability in Synology Mail Server allows remote authenticated attackers to read and write non-sensitive settings, and disable some non-critical functions.
+]]></description>
+<pubDate>Thu, 27 Mar 2025 15:08:33 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_05</guid>
+</item>
+<item>
+<title>Synology-SA-25:04 SRM</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_04</link>
+<description><![CDATA[Multiple vulnerabilities allow remote authenticated users to read or write non-sensitive files.
+]]></description>
+<pubDate>Fri, 14 Mar 2025 08:54:21 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_04</guid>
+</item>
+<item>
+<title>Synology-SA-25:03 DSM</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_03</link>
+<description><![CDATA[A vulnerability allows attackers to read any file via writable Network File System (NFS) service.
+]]></description>
+<pubDate>Wed, 26 Feb 2025 08:43:35 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_03</guid>
+</item>
+<item>
+<title>Synology-SA-25:02 Active Backup for Business</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_02</link>
+<description><![CDATA[Multiple vulnerabilities allow remote authenticated users with administrator privileges to read/write/delete specific files.
+]]></description>
+<pubDate>Wed, 12 Feb 2025 15:30:38 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_02</guid>
+</item>
+<item>
+<title>Synology-SA-25:01 DSM (PWN2OWN 2024)</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_25_01</link>
+<description><![CDATA[A vulnerability allows man-in-the-middle attackers to hijack the authentication of administrators.
+The vulnerability reported by PWN2OWN 2024 (ZDI-CAN-25487) has been addressed.
+]]></description>
+<pubDate>Tue, 04 Feb 2025 18:44:22 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_25_01</guid>
+</item>
+<item>
+<title>Synology-SA-24:28 Media Server</title>
+<link>https://www.synology.com/en-uk/support/security/Synology_SA_24_28</link>
+<description><![CDATA[A vulnerability allows remote attackers to read specific files.
+]]></description>
+<pubDate>Wed, 11 Dec 2024 17:11:36 +0800</pubDate>
+<author>security@synology.com (Synology Security Team)</author>
+<guid isPermaLink="true">https://www.synology.com/en-uk/support/security/Synology_SA_24_28</guid>
+</item>
+</channel>
+</rss>

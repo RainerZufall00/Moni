@@ -118,6 +118,8 @@ def instant_level(f: Finding, s: AppSettings) -> str | None:
         return "high"
     if f.kind == "image" and s.rules.image_fixes_critical.enabled and f.severity.upper() == "CRITICAL":
         return "image"
+    if f.kind == "dsm" and s.rules.dsm_advisory.enabled:
+        return "dsm"
     return None
 
 
@@ -195,7 +197,7 @@ def plan_pushes(session: Session, s: AppSettings) -> list[PendingPush]:
         if any(other.cve == f.cve for other, _ in pushes[key].items):
             continue  # dieselbe CVE in einem weiteren Paket
         pushes[key].items.append((f, reason))
-    order = {"kev": 0, "high": 1, "image": 2}
+    order = {"kev": 0, "high": 1, "image": 2, "dsm": 3}
     return sorted(pushes.values(), key=lambda p: (order.get(p.level, 9), p.stage, p.subject_name))
 
 
@@ -220,23 +222,35 @@ async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
     results = []
 
     for push in plan_pushes(session, s):
-        rule = {"kev": s.rules.kev, "high": s.rules.high_risk, "image": s.rules.image_fixes_critical}[push.level]
+        rule = {"kev": s.rules.kev, "high": s.rules.high_risk, "image": s.rules.image_fixes_critical,
+                "dsm": s.rules.dsm_advisory}[push.level]
         n = len(push.items)
         if push.level == "kev":
             title = f"KEV: {push.subject_name} – {n} ausgenutzte Lücke{'n' if n > 1 else ''} mit Fix"
             tags = ["rotating_light"]
+        elif push.level == "dsm":
+            title = f"{push.subject_name}: neuer Synology-Sicherheitshinweis" + (f" ({n})" if n > 1 else "")
+            tags = ["floppy_disk"]
         elif push.level == "image":
             title = f"{push.subject_name}: neues Image behebt {n} kritische Lücke{'n' if n > 1 else ''}"
             tags = ["whale"]
         else:
             title = f"{push.subject_name}: {n} kritische Lücke{'n' if n > 1 else ''} mit Fix (Stufe {push.stage})"
             tags = ["warning"]
-        lines = [f"- {_fmt(f)}" + ("" if reason == "neu" else f" (**{reason}**)") for f, reason in push.items[:10]]
+        if push.level == "dsm":
+            lines = [f"- {f.cve}: {f.fix}" + (f" – {', '.join(f.extra.get('cves', [])[:5])}" if f.extra.get("cves") else "")
+                     + (f"\n  {f.extra['link']}" if f.extra.get("link") else "") for f, _ in push.items[:10]]
+        else:
+            lines = [f"- {_fmt(f)}" + ("" if reason == "neu" else f" (**{reason}**)") for f, reason in push.items[:10]]
         if n > 10:
             lines.append(f"- … und {n - 10} weitere")
         lines.append("")
-        lines.append("Update in Dockhand einspielen – Details in Moni." if push.subject.startswith("ctr:")
-                     else "Update einspielen – Details in Moni.")
+        if push.level == "dsm":
+            lines.append("DSM bzw. Paket im Paket-Zentrum aktualisieren – Details in Moni.")
+        elif push.subject.startswith("ctr:"):
+            lines.append("Update in Dockhand einspielen – Details in Moni.")
+        else:
+            lines.append("Update einspielen – Details in Moni.")
         result = await notify.send(
             session, target, kind=push.level, title=title, message="\n".join(lines),
             priority=rule.priority, tags=tags, click=f"{base}{push.url}" if base else None,

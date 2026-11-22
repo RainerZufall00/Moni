@@ -72,6 +72,12 @@ class Config(BaseSettings):
     ha_token: SecretStr = SecretStr("")
     ha_verify_tls: bool = True
 
+    # Synology DSM (eigener Admin-Account nur für Moni, ohne 2FA)
+    synology_url: str = Field(default="", description="z. B. https://192.168.33.20:5001")
+    synology_user: str = ""
+    synology_password: SecretStr = SecretStr("")
+    synology_verify_tls: bool = True
+
     # NVD-API-Key (optional): 50 statt 5 Anfragen je 30 s für CVSS
     nvd_api_key: SecretStr = SecretStr("")
 
@@ -79,7 +85,7 @@ class Config(BaseSettings):
     auth_disabled: bool = False
 
     @field_validator("session_secret", "oidc_client_secret", "ntfy_token", "proxmox_token", "proxmox_ca",
-                     "nvd_api_key", "dockhand_token", "ha_token",
+                     "nvd_api_key", "dockhand_token", "ha_token", "synology_password",
                      mode="before")
     @classmethod
     def _strip_secret(cls, v):
@@ -93,6 +99,10 @@ class Config(BaseSettings):
     @property
     def proxmox_configured(self) -> bool:
         return bool(self.proxmox_url and self.proxmox_token.get_secret_value())
+
+    @property
+    def synology_configured(self) -> bool:
+        return bool(self.synology_url and self.synology_user and self.synology_password.get_secret_value())
 
     @property
     def ha_configured(self) -> bool:

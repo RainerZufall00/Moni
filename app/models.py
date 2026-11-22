@@ -96,6 +96,7 @@ class Host(Base):
     reboot_pkgs: Mapped[list] = mapped_column(JSON, default=list)
     agent_version: Mapped[str] = mapped_column(String(16), default="")
     stale_notified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    installed_names: Mapped[list | None] = mapped_column(JSON, nullable=True)  # Synology: installierte Pakete
 
     packages: Mapped[list["HostPackage"]] = relationship(
         back_populates="host", cascade="all, delete-orphan", order_by="HostPackage.name"
@@ -127,7 +128,7 @@ class HostPackage(Base):
     @property
     def tracked(self) -> bool:
         """Nur Debian-Pakete lassen sich mit dem Security Tracker abgleichen."""
-        return self.origin.lower() not in ("proxmox", "unknown", "add-on")
+        return self.origin.lower() not in ("proxmox", "unknown", "add-on", "dsm", "synology-paket")
 
     @property
     def origin_label(self) -> str:
@@ -353,3 +354,18 @@ class HaAdvisory(Base):
     ranges: Mapped[list] = mapped_column(JSON, default=list)  # [[introduced, fixed], …]
     cvss: Mapped[float | None] = mapped_column(nullable=True)
     url: Mapped[str] = mapped_column(String(255), default="")
+
+
+class SynologyAdvisory(Base):
+    """Eintrag aus dem Synology-Security-RSS."""
+
+    __tablename__ = "synology_advisories"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)  # z. B. Synology-SA-26:21
+    title: Mapped[str] = mapped_column(String(255))
+    products: Mapped[list] = mapped_column(JSON, default=list)
+    link: Mapped[str] = mapped_column(String(255), default="")
+    published: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    cves: Mapped[list] = mapped_column(JSON, default=list)
+    not_affected: Mapped[bool] = mapped_column(Boolean, default=False)

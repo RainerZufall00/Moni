@@ -48,9 +48,10 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
         log.warning("MONI_AUTH_DISABLED ist gesetzt – Login abgeschaltet. Nur für die Entwicklung!")
 
     init_engine(cfg.database_url)
-    from app import containers
+    from app import containers, synology
 
     containers.register()
+    synology.register()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

@@ -24,7 +24,7 @@
       <tbody>
         {% for v in views %}
         <tr{% if v.stale %} class="row-warn"{% endif %}>
-          <td data-label="Host"><a class="strong" href="/systeme/{{ v.host.id }}">{{ v.host.name }}</a>{% if v.host.kind == "proxmox" %} <span class="badge badge-info">API</span>{% elif v.host.kind == "homeassistant" %} <span class="badge badge-info">HA</span>{% endif %}{% if v.host.poll_error %} <span class="badge badge-crit" title="{{ v.host.poll_error }}">Fehler</span>{% endif %}</td>
+          <td data-label="Host"><a class="strong" href="/systeme/{{ v.host.id }}">{{ v.host.name }}</a>{% if v.host.kind == "proxmox" %} <span class="badge badge-info">API</span>{% elif v.host.kind == "homeassistant" %} <span class="badge badge-info">HA</span>{% elif v.host.kind == "synology" %} <span class="badge badge-info">DSM</span>{% endif %}{% if v.host.poll_error %} <span class="badge badge-crit" title="{{ v.host.poll_error }}">Fehler</span>{% endif %}</td>
           <td data-label="System" class="muted">{{ v.host.os_pretty or "–" }}</td>
           <td data-label="Pangolin"><span class="badge badge-{{ stage_badge[v.host.stage] }}">{{ stage_short[v.host.stage] }}</span></td>
           <td data-label="Updates">{{ v.updates if v.host.last_seen_at else "–" }}</td>
@@ -51,5 +51,6 @@
 
 {% include "_proxmox_card.html" %}
 {% include "_ha_card.html" %}
+{% include "_synology_card.html" %}
 {% include "_tracker_card.html" %}
 {% endblock %}

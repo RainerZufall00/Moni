@@ -51,6 +51,12 @@ Schritt 5:
   oder eine behobene CVE in KEV steht bzw. über den CVSS/EPSS-Schwellen liegt
 - Ohne neues Image: offene CVEs nur in der Anzeige („Ohne Fix“), kein Push
 
+Schritt 6:
+
+- Synology DSM per Web-API: DSM-Update und Paket-Updates (installiert vs. Katalog)
+- Security-RSS von Synology: neue Hinweise (letzte 30 Tage), die DSM oder ein installiertes Paket
+  nennen, werden einmal gemeldet; ohne Versionslogik
+
 Schritt 3b:
 
 - Home Assistant (HAOS) per REST-API: Updates für Core, Supervisor, OS, Add-ons und HACS
@@ -116,6 +122,17 @@ Alle Knoten eines Clusters erscheinen als eigene Systeme (Pangolin-Stufe 4 vorei
 Kein Zugriff auf die VM, kein SSH, keine Rechte in Proxmox nötig. Moni braucht ausgehend
 `api.osv.dev` und `api.github.com` für die Sicherheitshinweise.
 
+## Synology anbinden
+
+1. In DSM einen Benutzer nur für Moni anlegen, Gruppe *administrators* (die Update- und
+   Paket-APIs verlangen Admin-Rechte), 2-Faktor-Anmeldung für diesen Benutzer aus.
+   Am besten Anmeldung nur aus dem LAN erlauben (Systemsteuerung → Sicherheit → Konto).
+2. `MONI_SYNOLOGY_URL=https://<nas-ip>:5001` und `MONI_SYNOLOGY_USER` in `.env`, Passwort als
+   `secrets/moni_synology_password`.
+3. Unter **Systeme → Synology DSM → Jetzt abfragen** prüfen.
+
+Moni braucht ausgehend `www.synology.com` (Security-RSS).
+
 ## Dockhand anbinden
 
 1. In Dockhand einen eigenen Benutzer nur für Moni anlegen und für ihn einen API-Token erzeugen.
@@ -144,7 +161,7 @@ und werden derzeit nicht gescannt. Damit Docker-Hub-Limits nicht greifen, scannt
    printf '%s' '<ntfy-Zugriffstoken>'         > secrets/moni_ntfy_token           # leer = ohne Token
    touch secrets/moni_proxmox_token secrets/moni_proxmox_ca                     # leer = ohne Proxmox
    printf '%s' '<NVD-API-Key>'               > secrets/moni_nvd_api_key          # optional, siehe unten
-   touch secrets/moni_dockhand_token secrets/moni_ha_token                     # leer = ohne Dockhand/HA
+   touch secrets/moni_dockhand_token secrets/moni_ha_token secrets/moni_synology_password  # leer = ohne
    chmod 600 secrets/*
    ```
 4. `docker compose up -d --build`

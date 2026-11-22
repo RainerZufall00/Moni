@@ -104,7 +104,9 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
         if untracked:
             kernel = any("kernel" in n for n in untracked)
             names = ", ".join(sorted(untracked)[:4]) + (" …" if len(untracked) > 4 else "")
-            other.lines.append(f"{host.name}: {len(untracked)} Proxmox-Pakete ohne Security-Feed"
+            label = {"proxmox": "Proxmox-Pakete", "homeassistant": "Updates (Add-ons/HACS)",
+                     "synology": "Updates"}.get(host.kind, "Pakete")
+            other.lines.append(f"{host.name}: {len(untracked)} {label} ohne Security-Feed"
                                f"{' (inkl. Kernel)' if kernel else ''}: {names}")
         if host.reboot_required:
             reboot.lines.append(host.name)

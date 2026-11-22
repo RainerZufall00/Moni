@@ -13,7 +13,7 @@ from app.auth import current_user
 from app.config import Config, get_config
 from app.db import get_session, session_factory
 from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source, recompute_all, refresh_tracker
-from app import homeassistant, proxmox, rules
+from app import homeassistant, proxmox, rules, synology
 from app.hosts import default_interval, effective_interval, is_stale, release_known, set_token, valid_name
 from app.ingest import base_url
 from app.models import FeedStatus, Host
@@ -127,6 +127,26 @@ def ha_ctx(db: Session, cfg: Config) -> dict:
             "ha_feed": db.get(FeedStatus, homeassistant.FEED_NAME)}
 
 
+def syno_ctx(db: Session, cfg: Config) -> dict:
+    return {"syno_configured": cfg.synology_configured, "syno_url": cfg.synology_url,
+            "syno_host": db.scalar(select(Host).where(Host.kind == "synology")),
+            "syno_feed": db.get(FeedStatus, synology.FEED_NAME)}
+
+
+@router.post("/systeme/synology", response_class=HTMLResponse)
+async def syno_poll_now(request: Request, user: dict = Depends(current_user),
+                        db: Session = Depends(get_session), cfg: Config = Depends(get_config)):
+    def run():
+        with session_factory()() as session:
+            synology.refresh_rss(session)
+            return synology.poll(session, cfg)
+
+    errors = await run_in_threadpool(run)
+    trigger_after_change(cfg, delay=1)
+    db.expire_all()
+    return _render(request, "_synology_card.html", {**syno_ctx(db, cfg), "poll_errors": errors, "polled": True})
+
+
 @router.post("/systeme/homeassistant", response_class=HTMLResponse)
 async def ha_poll_now(request: Request, user: dict = Depends(current_user),
                       db: Session = Depends(get_session), cfg: Config = Depends(get_config)):
@@ -163,7 +183,8 @@ def systems(request: Request, user: dict = Depends(current_user), db: Session = 
     views = [host_view(h, settings) for h in hosts]
     views.sort(key=lambda v: (-v.open_cves, v.host.stage, v.host.name))
     return _render(request, "systems.html", _ctx(request, user, page_title="Systeme", views=views,
-                                                  **tracker_ctx(db, cfg), **proxmox_ctx(db, cfg), **ha_ctx(db, cfg)))
+                                                  **tracker_ctx(db, cfg), **proxmox_ctx(db, cfg), **ha_ctx(db, cfg),
+                                                  **syno_ctx(db, cfg)))
 
 
 def _refresh_and_recompute(cfg: Config) -> None:
@@ -234,7 +255,8 @@ def _detail_response(request: Request, user: dict, db: Session, host: Host, **ex
     ctx = _ctx(request, user, page_title=host.name, v=view, host=host, by_source=cves_by_source(host),
                release_known=release_known(db, host.os_codename), tracker=db.get(FeedStatus, FEED_NAME),
                default_interval=default_interval(host, settings), pve_url=cfg.proxmox_url,
-               scores={f.cve: f for f in rules.all_findings(db) if f.subject == f"host:{host.id}"}, **extra)
+               scores={f.cve: f for f in rules.all_findings(db) if f.subject == f"host:{host.id}"},
+               advisories=synology.relevant(db, host, days=365) if host.kind == "synology" else [], **extra)
     if extra.get("token"):
         ctx["install_cmd"] = install_command(host.moni_url, extra["token"], view.interval)
     resp = _render(request, "host_detail.html", ctx)
