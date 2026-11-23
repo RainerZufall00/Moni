@@ -95,6 +95,8 @@ class Host(Base):
     reboot_required: Mapped[bool] = mapped_column(Boolean, default=False)
     reboot_pkgs: Mapped[list] = mapped_column(JSON, default=list)
     agent_version: Mapped[str] = mapped_column(String(16), default="")
+    # unattended-upgrades laut Agent (ab v2): {"installed": "1", "enabled": "1", "timer": "enabled", "last": "…"}
+    unattended: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     stale_notified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     installed_names: Mapped[list | None] = mapped_column(JSON, nullable=True)  # Synology: installierte Pakete
     installed_versions: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # Synology: {"dsm": …, Paket: Version}

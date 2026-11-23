@@ -4,7 +4,8 @@
   <span class="result-icon">{{ icon("check", 20) }}</span>
   <div class="result-body">
     <p class="strong">{{ host.name }} hat sich gemeldet</p>
-    <p class="small">{{ host.os_pretty or "Debian" }} · {{ host.packages | length }} ausstehende Update{{ "s" if host.packages | length != 1 else "" }}</p>
+    <p class="small">{{ host.os_pretty or "Debian" }} · {{ host.packages | length }} ausstehende Update{{ "s" if host.packages | length != 1 else "" }}
+      {%- if host.unattended %} · automatische Sicherheitsupdates {{ "aktiv" if host.unattended.get("enabled") == "1" else "aus – Anleitung auf der Host-Seite" }}{% endif %}</p>
     <div class="btn-row">
       <a class="btn btn-primary" href="/systeme/{{ host.id }}">Zum Host</a>
       <a class="btn" href="/systeme/neu">Weiteren Host hinzufügen</a>

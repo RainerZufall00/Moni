@@ -14,7 +14,7 @@ from app.config import Config, get_config
 from app.db import get_session, session_factory
 from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source, recompute_all, refresh_tracker
 from app import homeassistant, proxmox, rules, synology
-from app.hosts import default_interval, effective_interval, is_stale, release_known, set_token, valid_name
+from app.hosts import AGENT_VERSION, AutoUpdates, auto_updates, default_interval, effective_interval, is_stale, release_known, set_token, valid_name
 from app.ingest import base_url
 from app.models import FeedStatus, Host
 from app.scheduler import trigger_after_change
@@ -52,6 +52,7 @@ class HostView:
     top_urgency: str
     stale: bool
     interval: int
+    auto: AutoUpdates | None = None
 
     @property
     def status(self) -> str:
@@ -68,7 +69,7 @@ def host_view(host: Host, settings: AppSettings) -> HostView:
     top = min(urgencies, key=lambda u: URGENCY_RANK.get(u, 9)) if urgencies else ""
     interval = effective_interval(host, default_interval(host, settings))
     stale = is_stale(host, default_interval(host, settings), settings.rules.host_stale.factor)
-    return HostView(host, len(host.packages), security, open_cves, top, stale, interval)
+    return HostView(host, len(host.packages), security, open_cves, top, stale, interval, auto_updates(host))
 
 
 def install_command(moni_url: str, token: str, interval: int) -> str:
@@ -79,7 +80,7 @@ def install_command(moni_url: str, token: str, interval: int) -> str:
 def _ctx(request: Request, user: dict, **extra) -> dict:
     return {
         "user": user, "active": "systems", "stage_short": STAGE_SHORT, "stage_long": STAGE_LONG,
-        "host_exposure": HOST_EXPOSURE,
+        "host_exposure": HOST_EXPOSURE, "agent_version": AGENT_VERSION,
         "stage_badge": STAGE_BADGE, "urgency_label": URGENCY_LABEL, "urgency_badge": URGENCY_BADGE,
         **extra,
     }

@@ -76,12 +76,13 @@ def ingest(
     reboot_pkgs: str = Form(""),
     upgradable: str = Form(""),
     dpkg: str = Form(""),
+    unattended: str = Form(""),
 ):
     """Push des Agent-Scripts (multipart/form-data, Rohdaten der Befehle)."""
     report = build_report(
         hostname=hostname, kernel=kernel, agent_version=agent_version, os_release=os_release,
         debian_version=debian_version, reboot_required=reboot_required, reboot_pkgs=reboot_pkgs,
-        upgradable=upgradable, dpkg=dpkg,
+        upgradable=upgradable, dpkg=dpkg, unattended=unattended,
     )
     open_cves = apply_report(db, host, report)
     from app.scheduler import trigger_after_change

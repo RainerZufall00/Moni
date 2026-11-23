@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_setup_macros.html" import code %}
 {% from "_macros.html" import icon, page_head, empty_state, cvss_badge, kev_badge %}
 {% macro cve_item(c) -%}
 {%- set f = scores.get(c.cve) -%}
@@ -144,6 +145,8 @@
       <p class="muted small">Ausstehende Updates liefert Proxmox aus seiner eigenen Paketliste, die <code>pveupdate</code> täglich aktualisiert. Proxmox-eigene Pakete (Kernel, QEMU, pve-*) haben keinen Security-Feed.</p>
     </section>
     {% else %}
+    {% if v.auto %}{% include "_auto_updates.html" %}{% endif %}
+
     <section class="card card-pad">
       <h2>Push-Script</h2>
       <p class="small">Token <code>{{ host.token_hint }}…</code> ist hinterlegt{% if host.agent_version %} · Agent v{{ host.agent_version }}{% endif %}.</p>
@@ -152,6 +155,10 @@
         <button type="button" class="btn" hx-post="/systeme/{{ host.id }}/token" hx-target="#main" hx-select="#main" hx-swap="outerHTML"
                 hx-confirm="Neuen Token erzeugen? Der Host meldet sich erst wieder, wenn der neue Install-Befehl ausgeführt wurde.">{{ icon("refresh", 16) }} Neuen Token erzeugen</button>
       </div>
+      {% if host.agent_version and host.agent_version < agent_version %}
+      <p class="small text-med">Neue Agent-Version {{ agent_version }} verfügbar. Auf dem Host ausführen (Token bleibt):</p>
+      {{ code("agent-update", "sudo moni-agent update" if host.agent_version >= "2" else "curl -fsSL " ~ host.moni_url ~ "/agent/moni-agent.sh | sudo tee /usr/local/sbin/moni-agent >/dev/null && sudo moni-agent") }}
+      {% endif %}
       <p class="muted small">Entfernen auf dem Host: <code>sudo moni-agent uninstall</code></p>
     </section>
     {% endif %}

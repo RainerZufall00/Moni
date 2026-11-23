@@ -4,10 +4,11 @@
 # Konfiguration: /etc/moni-agent.conf (MONI_URL, MONI_TOKEN, MONI_APT_UPDATE)
 #
 #   moni-agent            einmal melden (läuft sonst über moni-agent.timer)
+#   moni-agent update     neueste Version von Moni holen (Konfiguration bleibt)
 #   moni-agent uninstall  Agent, Timer und Konfiguration entfernen
 set -eu
 
-AGENT_VERSION=1
+AGENT_VERSION=2
 CONF=/etc/moni-agent.conf
 
 if [ "${1:-}" = "uninstall" ]; then
@@ -28,6 +29,16 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 umask 077
+
+if [ "${1:-}" = "update" ]; then
+    # Nur von Hand aufgerufen: Moni kann den Agent nie von sich aus austauschen
+    curl -fsS --max-time 60 "${MONI_URL%/}/agent/moni-agent.sh" >"$tmp/new"
+    head -n 2 "$tmp/new" | grep -q "moni-agent" || { echo "moni-agent: unerwartete Antwort von $MONI_URL" >&2; exit 1; }
+    sh -n "$tmp/new" || { echo "moni-agent: heruntergeladenes Script fehlerhaft" >&2; exit 1; }
+    install -m 0755 "$tmp/new" /usr/local/sbin/moni-agent
+    echo "moni-agent aktualisiert: $(sed -n 's/^AGENT_VERSION=//p' /usr/local/sbin/moni-agent | head -n1)"
+    exec /usr/local/sbin/moni-agent
+fi
 
 # Paketlisten aktualisieren (Standard). Mit MONI_APT_UPDATE=0 abschaltbar,
 # z. B. wenn apt-daily.timer das ohnehin erledigt.
@@ -56,6 +67,20 @@ fi
 [ -r /etc/debian_version ] && cp /etc/debian_version "$tmp/debian_version"
 cp /etc/os-release "$tmp/os-release"
 
+# Automatische Sicherheitsupdates (unattended-upgrades): installiert, eingeschaltet, letzter Lauf
+if dpkg-query -W -f='${Status}' unattended-upgrades 2>/dev/null | grep -q "install ok installed"; then
+    uu_enabled=$(apt-config dump APT::Periodic::Unattended-Upgrade 2>/dev/null \
+        | sed -n 's/^APT::Periodic::Unattended-Upgrade "\(.*\)";$/\1/p' | tail -n 1)
+    uu_timer=$(systemctl is-enabled apt-daily-upgrade.timer 2>/dev/null || true)
+    uu_last=""
+    for f in /var/lib/apt/periodic/unattended-upgrades-stamp /var/log/unattended-upgrades/unattended-upgrades.log; do
+        if [ -e "$f" ]; then uu_last=$(stat -c %Y "$f"); break; fi
+    done
+    unattended="installed=1 enabled=${uu_enabled:-0} timer=${uu_timer:-unknown} last=${uu_last}"
+else
+    unattended="installed=0"
+fi
+
 # Token über eine Header-Datei übergeben, damit er nicht in der Prozessliste steht
 printf 'Authorization: Bearer %s\n' "$MONI_TOKEN" >"$tmp/headers"
 
@@ -70,5 +95,6 @@ curl -fsS --max-time 60 --retry 3 --retry-delay 10 \
     -F "reboot_pkgs=<$tmp/reboot-pkgs" \
     -F "upgradable=<$tmp/upgradable" \
     -F "dpkg=<$tmp/dpkg" \
+    -F "unattended=$unattended" \
     "${MONI_URL%/}/api/v1/ingest" >"$tmp/response"
 echo "moni-agent: gemeldet – $(cat "$tmp/response")"

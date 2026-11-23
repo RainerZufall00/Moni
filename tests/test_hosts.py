@@ -194,7 +194,7 @@ def test_install_script_rendering_and_syntax(client, tmp_path):
     assert "__" not in script.replace("__name__", "")  # alle Platzhalter ersetzt
     assert 'MONI_URL="${MONI_URL:-http://testserver}"' in script
     assert 'MONI_INTERVAL="${MONI_INTERVAL:-12}"' in script
-    assert "AGENT_VERSION=1" in script
+    assert "AGENT_VERSION=2" in script
     path = tmp_path / "install.sh"
     path.write_text(script)
     for shell in ("sh", "bash", "dash"):
@@ -213,3 +213,30 @@ def test_setup_wizard_waits_for_first_report(client):
     ingest(client, token)
     done = client.get(f"/systeme/{host_id}/erstmeldung").text
     assert "vps-1 hat sich gemeldet" in done and "hx-trigger" not in done
+
+
+def test_unattended_upgrades_reported_and_shown(client):
+    from datetime import timedelta
+
+    from app.hosts import auto_updates
+    from app.models import utcnow
+
+    host_id, token, _ = create_host(client)
+    assert ingest(client, token, agent_version="1").status_code == 200  # alter Agent ohne Feld
+    page = client.get(f"/systeme/{host_id}").text
+    assert "Agent auf diesem Host ist zu alt" in page and "/agent/moni-agent.sh | sudo tee" in page
+
+    ingest(client, token, agent_version="2", unattended="installed=0")
+    page = client.get(f"/systeme/{host_id}").text
+    assert "nicht installiert" in page and "dpkg-reconfigure -f noninteractive unattended-upgrades" in page
+    assert ">aus</a>" in client.get("/systeme").text
+
+    now = utcnow()
+    ingest(client, token, agent_version="2", unattended=f"installed=1 enabled=1 timer=enabled last={int(now.timestamp())}")
+    assert "● aktiv" in client.get("/systeme").text
+    with session_factory()() as s:
+        host = s.get(Host, host_id)
+        assert auto_updates(host).state == "ok"
+        assert auto_updates(host, now + timedelta(days=4)).state == "stale"
+        host.unattended = {"installed": "1", "enabled": "0", "timer": "enabled", "last": ""}
+        assert auto_updates(host).state == "off"

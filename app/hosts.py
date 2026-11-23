@@ -10,7 +10,7 @@ import re
 import secrets
 import shlex
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -121,6 +121,7 @@ class Report:
     reboot_required: bool = False
     reboot_pkgs: list[str] = field(default_factory=list)
     packages: list[Upgradable] = field(default_factory=list)
+    unattended: dict[str, str] | None = None
 
     @property
     def codename(self) -> str:
@@ -130,8 +131,18 @@ class Report:
         return code
 
 
+def parse_unattended(raw: str) -> dict[str, str] | None:
+    """'installed=1 enabled=1 timer=enabled last=1700000000' → dict (leer = alter Agent)."""
+    out = {}
+    for part in raw.split():
+        key, _, value = part.partition("=")
+        if key in ("installed", "enabled", "timer", "last"):
+            out[key] = value[:32]
+    return out or None
+
+
 def build_report(*, hostname: str, kernel: str, agent_version: str, os_release: str, debian_version: str,
-                 reboot_required: str, reboot_pkgs: str, upgradable: str, dpkg: str) -> Report:
+                 reboot_required: str, reboot_pkgs: str, upgradable: str, dpkg: str, unattended: str = "") -> Report:
     sources = parse_dpkg_sources(dpkg)
     packages = parse_apt_upgradable(upgradable)
     for pkg in packages:
@@ -145,6 +156,7 @@ def build_report(*, hostname: str, kernel: str, agent_version: str, os_release: 
         reboot_required=reboot_required.strip().lower() in ("1", "true", "yes", "ja"),
         reboot_pkgs=sorted({p.strip() for p in reboot_pkgs.splitlines() if p.strip()})[:200],
         packages=packages,
+        unattended=parse_unattended(unattended),
     )
 
 
@@ -177,6 +189,7 @@ def apply_report(session: Session, host: Host, report: Report, now: datetime | N
     host.debian_version = report.debian_version
     host.reboot_required = report.reboot_required
     host.reboot_pkgs = report.reboot_pkgs
+    host.unattended = report.unattended
     replace_packages(host, report.packages, now)
     session.flush()
     open_cves = update_host_cves(session, host, now)
@@ -187,6 +200,36 @@ def apply_report(session: Session, host: Host, report: Report, now: datetime | N
 # ---------------------------------------------------------------------------
 # Status
 # ---------------------------------------------------------------------------
+
+AGENT_VERSION = "2"
+UNATTENDED_MAX_AGE = timedelta(days=3)
+
+
+@dataclass
+class AutoUpdates:
+    state: str  # ok | off | missing | stale | unknown
+    text: str
+    last: datetime | None = None
+
+
+def auto_updates(host: Host, now: datetime | None = None) -> AutoUpdates | None:
+    """Zustand von unattended-upgrades auf einem Push-Host (None für andere Systeme)."""
+    if host.kind != "agent" or host.last_seen_at is None:
+        return None
+    u = host.unattended
+    if not u:
+        return AutoUpdates("unknown", "unbekannt – Agent zu alt, mit „moni-agent update“ aktualisieren")
+    if u.get("installed") != "1":
+        return AutoUpdates("missing", "nicht installiert")
+    if u.get("enabled") != "1" or u.get("timer") in ("disabled", "masked"):
+        return AutoUpdates("off", "installiert, aber ausgeschaltet")
+    last = None
+    if (u.get("last") or "").isdigit():
+        last = datetime.fromtimestamp(int(u["last"]), UTC)
+    now = now or utcnow()
+    if last is None or now - last > UNATTENDED_MAX_AGE:
+        return AutoUpdates("stale", "eingeschaltet, läuft aber nicht" + ("" if last else " (noch nie gelaufen)"), last)
+    return AutoUpdates("ok", "aktiv", last)
 
 
 def effective_interval(host: Host, default_hours: int) -> int:

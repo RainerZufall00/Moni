@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.config import Config
 from app.debian import URGENCY_RANK, cves_by_source
-from app.hosts import default_interval, is_stale
+from app.hosts import auto_updates, default_interval, is_stale
 from app.models import Host, utcnow
 from app.rules import classify, summary
 from app.settings import load_settings
@@ -66,6 +66,7 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
     other = ReportSection("Sonstige Updates")
     reboot = ReportSection("Reboot nötig")
     stale = ReportSection("Melden sich nicht")
+    no_auto = ReportSection("Ohne automatische Sicherheitsupdates")
 
     data = summary(session, settings)
     crit = [f for f in data["findings"] if classify(f, settings) != "report"]
@@ -82,6 +83,9 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
     for host in hosts:
         if host.last_seen_at is None:
             continue
+        auto = auto_updates(host, now)
+        if auto and auto.state in ("missing", "off", "stale"):
+            no_auto.lines.append(f"{host.name}: {auto.text}")
         if is_stale(host, default_interval(host, settings), settings.rules.host_stale.factor, now):
             stale.lines.append(f"{host.name}: letzte Meldung vor {_days(host.last_seen_at, now)}")
         by_source = cves_by_source(host)
@@ -113,7 +117,7 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
 
     if reboot.lines:
         reboot.lines = [", ".join(reboot.lines)]
-    sections = [critical, security, stale, reboot, other]
+    sections = [critical, security, stale, reboot, no_auto, other]
     sections.extend(extra for provider in REPORT_PROVIDERS for extra in provider(session, settings))
     return Report(title=f"Sammelbericht {today}", sections=sections)
 

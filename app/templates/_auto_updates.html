@@ -1,0 +1,25 @@
+{% from "_setup_macros.html" import code %}
+{% set a = v.auto %}
+<section class="card card-pad" aria-labelledby="auto-title">
+  <div class="row-between">
+    <h2 id="auto-title">Automatische Sicherheitsupdates</h2>
+    {% if a.state == "ok" %}<span class="pill pill-ok">aktiv</span>
+    {% elif a.state == "unknown" %}<span class="pill">unbekannt</span>
+    {% else %}<span class="pill pill-warn">{{ "läuft nicht" if a.state == "stale" else "aus" }}</span>{% endif %}
+  </div>
+  {% if a.state == "ok" %}
+  <p class="small">unattended-upgrades spielt Sicherheitsupdates täglich selbst ein{% if a.last %}, zuletzt {{ a.last | ago }}{% endif %}.</p>
+  <p class="muted small">Moni zeigt trotzdem an, was noch offen ist – etwa Pakete außerhalb des Security-Repos oder ein fälliger Neustart.</p>
+  {% elif a.state in ("missing", "off") %}
+  <p class="small">{{ "unattended-upgrades ist nicht installiert." if a.state == "missing" else "unattended-upgrades ist installiert, aber ausgeschaltet." }} Damit spielt Debian Sicherheitsupdates jeden Tag selbst ein. Auf dem Host ausführen:</p>
+  {{ code("uu-" ~ host.id, "sudo apt-get install -y unattended-upgrades\necho 'unattended-upgrades unattended-upgrades/enable_auto_updates boolean true' | sudo debconf-set-selections\nsudo dpkg-reconfigure -f noninteractive unattended-upgrades") }}
+  <p class="muted small">Standardmäßig nur Pakete aus dem Security-Repo, ohne automatischen Neustart. Moni sieht die Änderung bei der nächsten Meldung – sofort mit <code>sudo moni-agent</code>.</p>
+  {% elif a.state == "stale" %}
+  <p class="small">Eingeschaltet, aber {% if a.last %}zuletzt {{ a.last | ago }} gelaufen{% else %}noch nie gelaufen{% endif %}. Prüfen:</p>
+  {{ code("uu-" ~ host.id, "systemctl status apt-daily-upgrade.timer\nsudo unattended-upgrade -v") }}
+  <p class="muted small">Protokoll: <code>/var/log/unattended-upgrades/unattended-upgrades.log</code></p>
+  {% else %}
+  <p class="small">Der Agent auf diesem Host ist zu alt, um das zu melden (v{{ host.agent_version or "1" }}). Einmal aktualisieren – der Token bleibt:</p>
+  {{ code("uu-" ~ host.id, "curl -fsSL " ~ host.moni_url ~ "/agent/moni-agent.sh | sudo tee /usr/local/sbin/moni-agent >/dev/null && sudo moni-agent") }}
+  {% endif %}
+</section>
