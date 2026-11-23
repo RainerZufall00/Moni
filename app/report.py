@@ -19,7 +19,7 @@ from app.models import Host, utcnow
 from app.rules import classify, summary
 from app.settings import load_settings
 
-URGENCY_DE = {"high": "hoch", "medium": "mittel", "low": "niedrig"}
+URGENCY_DE = {"critical": "kritisch", "high": "hoch", "medium": "mittel", "low": "niedrig"}
 
 
 @dataclass

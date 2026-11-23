@@ -48,9 +48,11 @@
   <div class="tile"><span class="tile-label">Ausstehende Updates</span><span class="tile-value">{{ v.updates }}</span></div>
   <div class="tile tile-high"><span class="tile-label">davon Security</span><span class="tile-value">{{ v.security_pkgs }}</span></div>
   <div class="tile{% if v.open_cves %} tile-crit{% endif %}"><span class="tile-label">CVEs, die das Update behebt</span><span class="tile-value">{{ v.open_cves }}</span></div>
-  <div class="tile tile-info"><span class="tile-label">Debian-Release</span><span class="tile-value tile-value-sm">{{ host.os_codename or "?" }}</span></div>
+  <div class="tile tile-info"><span class="tile-label">{{ "Ubuntu-Release" if ubuntu else "Debian-Release" }}</span><span class="tile-value tile-value-sm">{{ host.os_codename or "?" }}</span></div>
 </section>
-{% if not tracker or not tracker.entries %}
+{% if ubuntu %}
+<p class="muted small">Ubuntu: welche CVEs ein Update behebt, kommt aus den Sicherheitsdaten von Canonical (über OSV.dev, {{ ubuntu }}). Neue Ubuntu-Hinweise erscheinen dort meist innerhalb eines Tages; Moni rechnet bei jeder Meldung und täglich neu.</p>
+{% elif not tracker or not tracker.entries %}
 <p class="alert alert-high">Die Daten des Debian Security Trackers sind noch nicht geladen – CVEs werden berechnet, sobald sie da sind (unter Systeme → „Jetzt aktualisieren“).</p>
 {% elif not release_known %}
 <p class="alert alert-high">Das Release „{{ host.os_codename or "unbekannt" }}“ steht nicht im Debian Security Tracker – für diesen Host können keine CVEs berechnet werden.</p>

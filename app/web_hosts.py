@@ -13,7 +13,7 @@ from app.auth import current_user
 from app.config import Config, get_config
 from app.db import get_session, session_factory
 from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source, recompute_all, refresh_tracker
-from app import guests, homeassistant, proxmox, rules, synology
+from app import guests, homeassistant, proxmox, rules, synology, ubuntu
 from app.hosts import AGENT_VERSION, AutoUpdates, auto_updates, default_interval, effective_interval, is_stale, release_known, set_token, valid_name
 from app.ingest import agent_update_command, base_url, install_command
 from app.models import FeedStatus, Host
@@ -39,9 +39,10 @@ HOST_EXPOSURE = {
     4: ("Nur im Heimnetz", "keine Portfreigabe – erreichbar höchstens über Pangolin-Ressourcen"),
 }
 STAGE_BADGE = {1: "crit", 2: "med", 3: "info", 4: "neutral"}
-URGENCY_LABEL = {"high": "hoch", "medium": "mittel", "low": "niedrig", "unimportant": "unwichtig",
+URGENCY_LABEL = {"critical": "kritisch", "high": "hoch", "medium": "mittel", "low": "niedrig",
+                 "unimportant": "unwichtig", "negligible": "unwichtig",
                  "not yet assigned": "nicht bewertet", "end-of-life": "EOL"}
-URGENCY_BADGE = {"high": "crit", "medium": "high", "low": "med"}
+URGENCY_BADGE = {"critical": "crit", "high": "crit", "medium": "high", "low": "med"}
 _URL_RE = re.compile(r"^https?://[A-Za-z0-9.:/_-]+$")
 
 
@@ -267,6 +268,7 @@ def _detail_response(request: Request, user: dict, db: Session, host: Host, **ex
         extra.setdefault("guest_systems", db.scalars(select(Host).where(Host.kind != "proxmox").order_by(Host.name)).all())
     ctx = _ctx(request, user, page_title=host.name, v=view, host=host, by_source=cves_by_source(host),
                release_known=release_known(db, host.os_codename), tracker=db.get(FeedStatus, FEED_NAME),
+               ubuntu=ubuntu.ecosystem(host),
                default_interval=default_interval(host, settings), pve_url=cfg.proxmox_url,
                scores={f.cve: f for f in rules.all_findings(db) if f.subject == f"host:{host.id}"},
                advisories=synology.relevant(db, host, days=365) if host.kind == "synology" else [], **extra)

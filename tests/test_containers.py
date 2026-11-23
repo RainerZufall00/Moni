@@ -266,6 +266,43 @@ def test_digest_learned_by_tag_scan_when_dockhand_has_no_image_id(dh, cfg):
         PENDING["1"], IMAGES["1"] = saved_pending, saved_images
 
 
+def test_local_only_image_is_not_retried_until_image_changes(dh, cfg):
+    """Nur lokal gebautes Image: verständliche Meldung, kein vergeblicher Scan bei jeder Abfrage,
+    aber sofort ein neuer Versuch, wenn der Container auf ein Registry-Image umgestellt wird."""
+    fake, scans = dh
+    keys = {"status": "Up", "state": "running"}
+    CONTAINERS["1"] = [{**keys, "id": "v1", "name": "voya", "image": "voya"}]
+    saved_pending, saved_images = PENDING["1"], IMAGES["1"]
+    PENDING["1"], IMAGES["1"] = [], []
+    unauthorized = ("remote error: GET https://index.docker.io/v2/library/voya/manifests/latest: UNAUTHORIZED: "
+                    "authentication required")
+
+    def runner(_cfg, ref):
+        scans.append(ref)
+        if ref.startswith("voya"):
+            raise trivy.TrivyError(trivy.explain_error(_cfg, ref, unauthorized))
+        return OLD
+
+    trivy.runner = runner
+    try:
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            c = s.query(Container).filter_by(name="voya").one()
+            assert c.scan_error.startswith(trivy.LOCAL_ONLY) and "privat" not in c.scan_error
+            dockhand.poll(s, cfg)
+        assert scans == ["voya"]  # kein zweiter, vergeblicher Versuch
+
+        CONTAINERS["1"] = [{**keys, "id": "v1", "name": "voya", "image": "ghcr.io/me/voya:latest"}]
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            c = s.query(Container).filter_by(name="voya").one()
+            assert not c.scan_error
+        assert scans[-1] == "ghcr.io/me/voya:latest"
+    finally:
+        CONTAINERS["1"] = CONTAINERS_DEFAULT
+        PENDING["1"], IMAGES["1"] = saved_pending, saved_images
+
+
 def test_stage_from_labels():
     assert dockhand.stage_from_labels({"pangolin.public-resources.a.full-domain": "a.example.org"}) == 1
     assert dockhand.stage_from_labels(["pangolin.public-resources.a.auth.pincode=1234"]) == 2
@@ -339,6 +376,14 @@ def test_trivy_errors_are_not_misread_as_private(cfg):
     msg = trivy.explain_error(cfg, ref, 'Get "https://pkg-containers.githubusercontent.com/ghcr1/blobs/sha256:1?hmac=REDACTED&se=REDACTED": Forbidden')
     assert "pkg-containers.githubusercontent.com" in msg and "REDACTED" not in msg
     assert "lokal gebaut" in trivy.explain_error(cfg, ref, "MANIFEST_UNKNOWN: manifest unknown")
+    # Docker Hub antwortet bei unbekannten Images mit UNAUTHORIZED – library/… ist aber nie privat
+    local = ("remote error: GET https://index.docker.io/v2/library/voya/manifests/sha256:ad1e: UNAUTHORIZED: "
+             "authentication required; [map[Action:pull Class: Name:library/voya Type:repository]]")
+    for r in ("voya@sha256:" + "a" * 64, "docker.io/library/voya:latest", "voya"):
+        msg = trivy.explain_error(cfg, r, local)
+        assert msg.startswith(trivy.LOCAL_ONLY) and "„voya“" in msg and "ghcr.io/<benutzer>/voya" in msg, msg
+    msg = trivy.explain_error(cfg, "someone/private@sha256:" + "a" * 64, local)
+    assert "privates Image?" in msg and "gar nicht gibt" in msg  # Benutzer-Repo: kann wirklich privat sein
     cfg.trivy_server = "http://trivy:4954"  # alte Compose mit Trivy-Server
     msg = trivy.explain_error(cfg, ref, 'Post "http://trivy:4954/twirp/trivy.cache.v1.Cache/MissingBlobs": dial tcp: '
                                         "lookup trivy on 127.0.0.11:53: no such host")

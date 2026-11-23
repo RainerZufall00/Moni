@@ -177,6 +177,20 @@ def run_trivy_files(cfg: Config, files: dict[str, str]) -> dict:
         raise TrivyError(f"Trivy-Fehler bei der Prüfung der Abhängigkeiten: {exc.line[-300:]}") from exc
 
 
+# Anfang der Meldung für Images, die es in keiner Registry gibt (nur lokal gebaut)
+LOCAL_ONLY = "Nur lokal gebaut"
+
+
+def _docker_library_name(ref: str) -> str:
+    """'voya@sha256:…' bzw. 'docker.io/library/voya:1' → 'voya'; sonst ''."""
+    name = re.split(r"[@:]", ref.split("@", 1)[0].rsplit("/", 1)[-1], maxsplit=1)[0]
+    path = ref.split("@", 1)[0]
+    for prefix in ("docker.io/", "index.docker.io/", "registry-1.docker.io/"):
+        path = path.removeprefix(prefix)
+    path = path.removeprefix("library/")
+    return name if "/" not in path else ""
+
+
 def explain_error(cfg: Config, ref: str, last: str) -> str:
     """Trivy-Fehler verständlich machen – die Originalmeldung (gekürzt) bleibt immer dabei."""
     raw = re.sub(r"^\S+\s+FATAL\s+(Fatal error\s+)?", "", last.strip())
@@ -185,11 +199,20 @@ def explain_error(cfg: Config, ref: str, last: str) -> str:
     host = registry_host(ref)
     # Registry-Fehlercodes stehen groß mit Doppelpunkt („DENIED: …“) – nicht „permission denied“
     if re.search(r"\b(DENIED|UNAUTHORIZED):", last) or "authentication required" in last.lower():
+        name = _docker_library_name(ref) if host == "docker.io" else ""
+        if name:
+            # Offizielle Docker-Hub-Images (library/…) sind immer öffentlich. „Anmeldung nötig“
+            # heißt hier: Docker Hub kennt das Image nicht – es wurde nur lokal gebaut.
+            return (f"{LOCAL_ONLY}: „{name}“ gibt es in keiner Registry (Docker Hub kennt es nicht), daher "
+                    f"kann Moni es nicht laden. Abhilfe: das Image in eine Registry pushen, z. B. per GitHub "
+                    f"Actions nach ghcr.io/<benutzer>/{name}, den Container mit diesem Namen starten und unter "
+                    f"Einrichtung → Private Registries einen Lese-Zugang eintragen.{detail}")
         if host in cfg.registry_credentials():
             return (f"Die Registry {host} lehnt den hinterlegten Zugang ab – Token und Rechte unter "
                     f"Einrichtung → Private Registries prüfen.{detail}")
         return (f"Die Registry {host} verweigert den Zugriff – privates Image? Dann unter Einrichtung → "
-                f"Private Registries einen Lese-Zugang eintragen.{detail}")
+                f"Private Registries einen Lese-Zugang eintragen. (Bei Docker Hub kommt dieselbe Meldung "
+                f"auch, wenn es das Image dort gar nicht gibt.){detail}")
     if re.search(r"\b(MANIFEST_UNKNOWN|NAME_UNKNOWN)\b", last):
         return f"Image nicht in der Registry gefunden – nur lokal gebaut?{detail}"
     if "TOOMANYREQUESTS" in last or "rate limit" in last.lower():
