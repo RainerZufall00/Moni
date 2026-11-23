@@ -4,6 +4,7 @@
 services:
   moni:
     build: .
+    image: moni:local
     container_name: moni
     restart: unless-stopped
     ports:
@@ -12,7 +13,7 @@ services:
     volumes:
       - moni-data:/data
     depends_on:
-      - trivy
+      - scanner
     secrets:
       - moni_session_secret
       - moni_oidc_client_secret
@@ -36,19 +37,29 @@ services:
       - SETGID
 
   # Trivy im Server-Modus: hält die Schwachstellen-Datenbank, nur intern erreichbar
-  trivy:
-    image: aquasec/trivy:0.76.2
-    container_name: moni-trivy
+  scanner:
+    # Trivy läuft hier, getrennt von Moni: keine Zugangsdaten, kein Datenverzeichnis, kein Port
+    # nach außen. Gleiches Image wie Moni, anderer Startbefehl.
+    build: .
+    image: moni:local
+    container_name: moni-scanner
     restart: unless-stopped
-    command: ["server", "--listen", "0.0.0.0:4954", "--cache-dir", "/cache"]
+    command: ["python", "-m", "app.scanner"]
+    environment:
+      MONI_DATA_DIR: /cache
     volumes:
       - trivy-cache:/cache
+    read_only: true
+    tmpfs:
+      - /tmp
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:          # Cache-Ordner beschreiben, auch wenn er nicht root gehört (z. B. Bind-Mount)
-      - DAC_OVERRIDE
+    cap_add:          # nur für den Start: /cache übernehmen, dann zu UID 10001 wechseln
+      - CHOWN
+      - SETUID
+      - SETGID
 
 secrets:
   moni_session_secret:

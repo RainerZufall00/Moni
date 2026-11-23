@@ -62,7 +62,9 @@ class Config(BaseSettings):
     dockhand_auth_header: str = "Authorization"
     dockhand_auth_prefix: str = "Bearer "
     dockhand_verify_tls: bool = True
-    trivy_server: str = "http://trivy:4954"
+    # Eigener Scanner-Container (python -m app.scanner); leer = Trivy-Client in Moni
+    scanner_url: str = "http://scanner:8000"
+    trivy_server: str = "http://trivy:4954"  # nur für den Weg ohne Scanner-Container
     trivy_bin: str = "trivy"
     trivy_cache_dir: str = "/tmp/trivy-cache"
     scans_per_run: int = Field(default=20, description="Höchstzahl Trivy-Scans je Abfrage (Registry-Limits)")

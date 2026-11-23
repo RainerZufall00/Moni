@@ -38,7 +38,8 @@ def counts(c: Container) -> dict:
 
 def dockhand_ctx(db: Session, cfg: Config) -> dict:
     return {"dh_configured": cfg.dockhand_configured, "dh_url": cfg.dockhand_url,
-            "dh_status": db.get(FeedStatus, dockhand.FEED_NAME), "trivy_server": cfg.trivy_server}
+            "dh_status": db.get(FeedStatus, dockhand.FEED_NAME), "trivy_server": cfg.trivy_server,
+            "scanner_url": cfg.scanner_url}
 
 
 @router.get("/container", response_class=HTMLResponse)

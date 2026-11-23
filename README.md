@@ -65,7 +65,13 @@ Registry `ghcr.io` mit GitHub-Benutzer und einem Token (`read:packages`) hinterl
 4. `docker compose up -d --build`, anmelden, unter *Einstellungen* einen Test-Push senden.
 
 Der Container läuft read-only, ohne Capabilities und als unprivilegierter Benutzer; Daten
-(SQLite) liegen im Volume `moni-data`. Trivy läuft als zweiter Container nur im internen Netz.
+(SQLite) liegen im Volume `moni-data`.
+
+**Scanner-Container:** Trivy läuft im eigenen Container `moni-scanner` (gleiches Image,
+`python -m app.scanner`) – ohne Zugangsdaten, ohne Datenverzeichnis, ohne Port nach außen. Moni
+schickt ihm Scan-Aufträge im Compose-Netz; Registry-Zugänge nur für den jeweiligen Aufruf. So
+wertet Trivy fremde Image-Schichten nie dort aus, wo die Tokens liegen. Die Trivy-Datenbank liegt
+im Volume `trivy-cache`. (Ältere Compose mit Trivy-Server funktioniert weiter.)
 
 **HTTPS** ist für die PWA (Service Worker) und sichere Cookies nötig, z. B. als Pangolin-Ressource.
 `FORWARDED_ALLOW_IPS` auf die Adresse des Proxys setzen.

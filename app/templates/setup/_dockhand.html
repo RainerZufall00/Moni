@@ -38,7 +38,7 @@
         {{ text("dockhand", "auth_prefix", "Präfix", d.auth_prefix, env.dockhand_auth_prefix) }}
       </div>
       <div class="field-row">
-        {{ text("general", "trivy_server", "Trivy-Server", conn.trivy_server, env.trivy_server) }}
+        {{ text("general", "trivy_server", "Trivy-Server (nur ohne Scanner-Container)", conn.trivy_server, env.trivy_server) }}
         {{ text("general", "scans_per_run", "Image-Scans je Abfrage", conn.scans_per_run or "", env.scans_per_run, type="number",
                 hint="Begrenzt die Abrufe bei Docker Hub") }}
       </div>

@@ -1,9 +1,13 @@
-"""Image-Scans mit Trivy im Client/Server-Modus.
+"""Scans mit Trivy – im eigenen Scanner-Container (``app/scanner.py``).
 
-Der Trivy-Server (eigener Container) hält die Schwachstellen-Datenbank; der Client in
-Moni lädt die Image-Schichten direkt aus der Registry (``--image-src remote``) – Moni
-braucht also keinen Docker-Socket. Gescannt wird nur, was einen Fix hat
-(``--ignore-unfixed``), und nur CRITICAL/HIGH.
+Der Scanner läuft getrennt von Moni: ohne Zugangsdaten, ohne Datenverzeichnis, ohne Ports
+nach außen. Moni schickt ihm per HTTP „scanne dieses Image“ (Registry-Zugang nur für diesen
+Aufruf) bzw. „prüfe diese Lockfiles“ und bekommt Trivys JSON zurück. So wertet Trivy fremde
+Image-Schichten nie in dem Container aus, der die Tokens hält.
+
+Fehlt der Scanner (ältere Compose), fällt Moni auf den alten Weg zurück: Trivy-Client in
+Moni gegen den Trivy-Server. Gescannt wird nur, was einen Fix hat (``--ignore-unfixed``),
+und nur CRITICAL/HIGH.
 """
 
 import base64
@@ -17,6 +21,7 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import timedelta
 
+import httpx
 from sqlalchemy.orm import Session
 
 from app.config import Config
@@ -41,10 +46,9 @@ def registry_host(ref: str) -> str:
 
 
 @contextmanager
-def _docker_config(cfg: Config):
+def _docker_config(creds: dict[str, str]):
     """Zugangsdaten für private Registries als eigene Docker-Konfiguration nur für diesen Aufruf
     (DOCKER_CONFIG); das Verzeichnis wird danach gelöscht."""
-    creds = cfg.registry_credentials()
     if not creds:
         yield _base_env()
         return
@@ -74,38 +78,102 @@ def _base_env() -> dict[str, str]:
 REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]{0,511}$")
 
 
-def run_trivy(cfg: Config, ref: str) -> dict:
-    """Trivy-Client aufrufen und das JSON-Ergebnis zurückgeben."""
-    if not REF_RE.match(ref):  # Werte aus Dockhand nie als Option interpretieren lassen
-        raise TrivyError(f"Ungültige Image-Referenz: {ref[:80]!r}")
-    cmd = [
-        cfg.trivy_bin, "image",
-        "--server", cfg.trivy_server,
-        "--image-src", "remote",
-        "--ignore-unfixed",
-        "--severity", "CRITICAL,HIGH",
-        "--scanners", "vuln",
-        "--format", "json",
-        "--quiet",
-        "--timeout", "15m",
-        "--cache-dir", cfg.trivy_cache_dir,
-        "--",
-        ref,
-    ]
+SCAN_ARGS = ["--ignore-unfixed", "--severity", "CRITICAL,HIGH", "--scanners", "vuln", "--format", "json",
+             "--quiet", "--timeout", "15m"]
+SCAN_TIMEOUT = 1200
+
+
+class ScanFailed(Exception):
+    """Trivy ist mit Fehler beendet; ``line`` ist die letzte Zeile der Ausgabe."""
+
+    def __init__(self, line: str):
+        super().__init__(line)
+        self.line = line
+
+
+def execute(trivy_bin: str, kind: str, target: str, cache_dir: str, server: str = "",
+            creds: dict[str, str] | None = None) -> dict:
+    """Trivy aufrufen (``kind`` = image | fs) und das JSON-Ergebnis zurückgeben."""
+    cmd = [trivy_bin, kind, *(["--server", server] if server else []),
+           *(["--image-src", "remote"] if kind == "image" else []), *SCAN_ARGS, "--cache-dir", cache_dir, "--", target]
     try:
-        with _docker_config(cfg) as env:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1200, check=False, env=env)
+        with _docker_config(creds or {}) as env:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=SCAN_TIMEOUT, check=False, env=env)
     except FileNotFoundError as exc:
-        raise TrivyError(f"Trivy nicht gefunden ({cfg.trivy_bin})") from exc
+        raise ScanFailed(f"Trivy nicht gefunden ({trivy_bin})") from exc
     except subprocess.TimeoutExpired as exc:
-        raise TrivyError(f"Trivy-Scan von {ref} dauerte zu lange") from exc
+        raise ScanFailed("Scan dauerte zu lange (über 20 Minuten)") from exc
     if proc.returncode != 0:
         msg = (proc.stderr or proc.stdout).strip().splitlines()
-        raise TrivyError(explain_error(cfg, ref, msg[-1] if msg else f"Exit-Code {proc.returncode}"))
+        raise ScanFailed(msg[-1] if msg else f"Exit-Code {proc.returncode}")
     try:
         return json.loads(proc.stdout)
     except ValueError as exc:
-        raise TrivyError(f"Trivy lieferte kein JSON für {ref}") from exc
+        raise ScanFailed("Trivy lieferte kein JSON") from exc
+
+
+def _scanner(cfg: Config, path: str, payload: dict) -> dict | None:
+    """Anfrage an den Scanner-Container; None, wenn es keinen gibt (dann lokaler Weg)."""
+    if not cfg.scanner_url:
+        return None
+    try:
+        with httpx.Client(transport=scanner_transport, timeout=SCAN_TIMEOUT + 60) as c:
+            resp = c.post(f"{cfg.scanner_url.rstrip('/')}{path}", json=payload)
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+        if cfg.trivy_server:
+            log.info("Scanner %s nicht erreichbar (%s) – Trivy-Client in Moni", cfg.scanner_url, exc)
+            return None
+        raise ScanFailed(f"Scanner {cfg.scanner_url} nicht erreichbar – läuft der Container moni-scanner?") from exc
+    except httpx.HTTPError as exc:
+        raise ScanFailed(f"Scanner: {exc}") from exc
+    data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+    if resp.status_code != 200 or "error" in data:
+        raise ScanFailed(str(data.get("error") or f"Scanner: HTTP {resp.status_code}"))
+    return data["report"]
+
+
+def run_trivy(cfg: Config, ref: str) -> dict:
+    """Image scannen – im Scanner-Container, sonst mit dem Trivy-Client in Moni."""
+    if not REF_RE.match(ref):  # Werte aus Dockhand nie als Option interpretieren lassen
+        raise TrivyError(f"Ungültige Image-Referenz: {ref[:80]!r}")
+    try:
+        report = _scanner(cfg, "/scan/image", {"ref": ref, "registries": cfg.registry_credentials()})
+        if report is None:
+            report = execute(cfg.trivy_bin, "image", ref, cfg.trivy_cache_dir, cfg.trivy_server,
+                             cfg.registry_credentials())
+        return report
+    except ScanFailed as exc:
+        raise TrivyError(explain_error(cfg, ref, exc.line)) from exc
+
+
+MAX_FILES, MAX_FILE_BYTES = 60, 2_000_000
+PATH_RE = re.compile(r"^(?!/)(?!.*(?:^|/)\.\.(?:/|$))[A-Za-z0-9._@+ /-]{1,300}$")
+
+
+def write_files(root: str, files: dict[str, str]) -> None:
+    """Lockfiles in ein Verzeichnis schreiben (nur relative, harmlose Pfade)."""
+    if len(files) > MAX_FILES:
+        raise ScanFailed(f"zu viele Dateien ({len(files)})")
+    for rel, content in files.items():
+        if not PATH_RE.match(rel) or len(content.encode()) > MAX_FILE_BYTES:
+            raise ScanFailed(f"Datei abgelehnt: {rel[:80]}")
+        path = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(content)
+
+
+def run_trivy_files(cfg: Config, files: dict[str, str]) -> dict:
+    """Lockfiles (z. B. aus einem Repository) auf bekannte Lücken prüfen."""
+    try:
+        report = _scanner(cfg, "/scan/files", {"files": files})
+        if report is None:
+            with tempfile.TemporaryDirectory(prefix="moni-fs-") as tmp:
+                write_files(tmp, files)
+                report = execute(cfg.trivy_bin, "fs", tmp, cfg.trivy_cache_dir, cfg.trivy_server)
+        return report
+    except ScanFailed as exc:
+        raise TrivyError(f"Trivy-Fehler bei der Prüfung der Abhängigkeiten: {exc.line[-300:]}") from exc
 
 
 def explain_error(cfg: Config, ref: str, last: str) -> str:
@@ -138,6 +206,7 @@ def explain_error(cfg: Config, ref: str, last: str) -> str:
 
 
 # In Tests ersetzbar
+scanner_transport: httpx.BaseTransport | None = None
 runner: Callable[[Config, str], dict] = run_trivy
 
 

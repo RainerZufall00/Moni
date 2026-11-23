@@ -1,9 +1,10 @@
 #!/bin/sh
-# Startet Moni als UID 10001. Gehört das Datenverzeichnis noch root (z. B. ein vorhandenes
-# Volume oder ein Bind-Mount), wird es zuerst übernommen. Braucht dafür CHOWN/SETUID/SETGID
-# (siehe compose: cap_add); danach laufen keine Rechte mehr.
+# Startet Moni (bzw. den Scanner) als UID 10001. Gehört das Datenverzeichnis noch root (z. B.
+# ein vorhandenes Volume oder ein Bind-Mount), wird es zuerst übernommen. Braucht dafür
+# CHOWN/SETUID/SETGID (siehe compose: cap_add); danach laufen keine Rechte mehr.
+# MONI_DATA_DIR: beim Scanner /cache (Trivy-Datenbank).
 set -eu
-DATA=/data
+DATA="${MONI_DATA_DIR:-/data}"
 APP_UID=10001
 
 if [ "$(id -u)" = "0" ]; then

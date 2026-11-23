@@ -16,6 +16,7 @@ def cfg(tmp_path) -> Config:
         auth_disabled=True,
         ntfy_url="https://ntfy.example.org",
         ntfy_topic="homelab",
+        scanner_url="",
     )
 
 
