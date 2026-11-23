@@ -1,0 +1,43 @@
+<section class="card" id="guests" aria-labelledby="guests-title">
+  <div class="card-head">
+    <h2 id="guests-title">Gäste auf {{ host.node }} ({{ guest_rows | length }})</h2>
+    <span class="muted">Proxmox sieht nur die Gäste, nicht deren Pakete – dafür braucht jeder Gast eine eigene Quelle</span>
+  </div>
+  {% if guest_rows %}
+  <div class="table-wrap">
+    <table class="data data-cards">
+      <thead><tr><th scope="col">Gast</th><th scope="col">Typ</th><th scope="col">Status</th><th scope="col">Überwacht durch</th><th scope="col">Zuordnen</th></tr></thead>
+      <tbody>
+        {% for g in guest_rows %}
+        <tr{% if g.state == "missing" %} class="row-warn"{% endif %}>
+          <td data-label="Gast"><span class="strong">{{ g.name }}</span> <span class="muted small">#{{ g.vmid }}</span></td>
+          <td data-label="Typ">{{ "VM" if g.kind == "vm" else "LXC" }}{% if g.os %} <span class="muted small">· {{ g.os }}</span>{% endif %}</td>
+          <td data-label="Status">{% if g.status == "running" %}<span class="text-ok">● läuft</span>{% else %}<span class="muted">{{ "gestoppt" if g.status == "stopped" else g.status or "–" }}</span>{% endif %}</td>
+          <td data-label="Überwacht durch">
+            {% if g.host %}<a href="/systeme/{{ g.host.id }}">{{ g.host.name }}</a>{% if g.state == "auto" %} <span class="muted small">(gleicher Name)</span>{% endif %}
+            {% elif g.state == "ignored" %}<span class="muted">bewusst nicht überwacht</span>
+            {% else %}<span class="text-med strong">nicht überwacht</span>
+              {% if g.looks_like_ha %}<a class="small" href="/einrichtung/homeassistant">Home Assistant einrichten</a>
+              {% elif g.agent_possible %}<a class="small" href="/systeme/neu?name={{ g.name | urlencode }}">Als Debian-Host einrichten</a>{% else %}<span class="muted small">Push-Script nur für Debian</span>{% endif %}
+            {% endif %}
+          </td>
+          <td data-label="Zuordnen">
+            <form class="stage-cell" hx-post="/systeme/{{ host.id }}/gast" hx-trigger="change" hx-target="#guests" hx-swap="outerHTML">
+              <input type="hidden" name="key" value="{{ g.key }}">
+              <select name="system" aria-label="Zuordnung für {{ g.name }}">
+                <option value=""{% if g.state in ("auto", "missing") %} selected{% endif %}>{{ "automatisch" if g.state == "auto" else "– wählen –" }}</option>
+                {% for s in guest_systems %}<option value="{{ s.id }}"{% if g.state == "linked" and g.host and g.host.id == s.id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                <option value="ignore"{% if g.state == "ignored" %} selected{% endif %}>nicht überwachen</option>
+              </select>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small card-foot">Debian-VMs und -LXCs bekommen das Push-Script wie jeder andere Host (in LXCs funktioniert es genauso). Die Docker-VM gehört dazu – Dockhand prüft nur die Container, nicht das Betriebssystem der VM.</p>
+  {% else %}
+  <p class="muted small card-pad">Keine Gäste gefunden – oder der Token darf sie nicht lesen (Rolle PVEAuditor enthält VM.Audit).</p>
+  {% endif %}
+</section>

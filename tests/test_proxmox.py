@@ -15,6 +15,11 @@ from tests.test_debian import tracker_bytes
 
 # Antworten wie von PVE 9 (Felder laut PVE/API2/APT.pm bzw. Nodes.pm)
 NODES = [{"node": "pve", "status": "online", "type": "node"}]
+QEMU = [{"vmid": 100, "name": "haos", "status": "running", "_os": "l26"},
+        {"vmid": 101, "name": "docker-vm", "status": "running", "_os": "l26"},
+        {"vmid": 900, "name": "debian-template", "status": "stopped", "template": 1, "_os": "l26"}]
+LXC = [{"vmid": 200, "name": "pihole", "status": "running", "_os": "debian"},
+       {"vmid": 201, "name": "jellyfin", "status": "running", "_os": "ubuntu"}]
 VERSION = {"version": "9.1.1", "release": "9.1", "repoid": "abcdef12"}
 STATUS = {"kversion": "Linux 6.14.8-2-pve #1 SMP PREEMPT_DYNAMIC PMX 6.14.8-2 (2025-07-22T10:04Z)",
           "current-kernel": {"release": "6.14.8-2-pve", "sysname": "Linux"},
@@ -66,6 +71,10 @@ class FakePve:
             "/nodes/pve/status": STATUS,
             "/nodes/pve/apt/update": UPDATES,
             "/nodes/pve/apt/versions": VERSIONS,
+            "/nodes/pve/qemu": QEMU,
+            "/nodes/pve/lxc": LXC,
+            **{f"/nodes/pve/{k}/{g['vmid']}/config": {"ostype": g["_os"]} for k, lst in (("qemu", QEMU), ("lxc", LXC))
+               for g in lst},
         }.get(path)
         return httpx.Response(200, json={"data": data}) if data is not None else httpx.Response(404)
 
@@ -193,3 +202,38 @@ def test_additive_migration(tmp_path):
     cols = {r[1] for r in con.execute("PRAGMA table_info(hosts)")}
     assert {"kind", "node", "poll_error", "reboot_pkgs"} <= cols
     assert con.execute("SELECT kind, node FROM hosts").fetchone() == ("agent", "")
+
+
+def test_guests_listed_and_matched(pve_cfg, client):
+    from app import debian, guests
+    from app.models import Host
+
+    proxmox.transport = httpx.MockTransport(FakePve())
+    debian.transport = httpx.MockTransport(mirror)
+    try:
+        with session_factory()() as s:
+            proxmox.poll(s, pve_cfg)
+            pve = s.query(Host).filter_by(kind="proxmox").one()
+            assert [g["vmid"] for g in pve.guests] == [100, 101, 200, 201]  # Vorlage ausgelassen
+            pve_id = pve.id
+            # Docker-VM ist als Debian-Host per Push-Script eingetragen, HA als HAOS-VM
+            s.add(Host(name="docker-vm", kind="agent", stage=4, moni_url="", token_hash="x", token_hint=""))
+            s.add(Host(name="homeassistant", kind="homeassistant", stage=3, moni_url="", token_hash="y", token_hint=""))
+            s.commit()
+            rows = {r.name: r for r in guests.coverage(s, pve)}
+            assert rows["docker-vm"].state == "auto" and rows["haos"].state == "auto"
+            assert rows["pihole"].state == "missing" and rows["pihole"].agent_possible
+            assert rows["jellyfin"].os == "Ubuntu" and not rows["jellyfin"].agent_possible
+    finally:
+        proxmox.transport = None
+        debian.transport = None
+
+    page = client.get("/systeme").text
+    assert "2 Proxmox-Gäste werden nicht überwacht" in page
+    detail = client.get(f"/systeme/{pve_id}").text
+    assert 'href="/systeme/neu?name=pihole"' in detail and "Push-Script nur für Debian" in detail
+    r = client.post(f"/systeme/{pve_id}/gast", data={"key": "pve/201", "system": "ignore"})
+    assert "bewusst nicht überwacht" in r.text
+    assert "1 Proxmox-Gäste werden nicht überwacht" in client.get("/systeme").text
+    assert 'value="pihole"' in client.get("/systeme/neu?name=pihole").text
+    assert client.post(f"/systeme/{pve_id}/gast", data={"key": "pve/999", "system": "ignore"}).status_code == 400

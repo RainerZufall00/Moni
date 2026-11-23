@@ -6,6 +6,14 @@
 <a class="btn btn-primary" href="/systeme/neu">{{ icon("plus", 16) }} Debian-Host</a>
 {% endcall %}
 
+{% if unmonitored %}
+<section class="card card-pad callout" aria-labelledby="unmon-title">
+  <h2 id="unmon-title">{{ unmonitored | length }} Proxmox-Gäste werden nicht überwacht</h2>
+  <p class="small">{% for pve, g in unmonitored[:8] %}<a href="/systeme/{{ pve.id }}#guests">{{ g.name }}</a> <span class="muted">({{ "VM" if g.kind == "vm" else "LXC" }})</span>{% if not loop.last %}, {% endif %}{% endfor %}{% if unmonitored | length > 8 %} …{% endif %}</p>
+  <p class="muted small">Proxmox meldet nur die Pakete des Knotens selbst. Debian-VMs und -LXCs bekommen das Push-Script; alles andere unter „Gäste“ zuordnen oder ausblenden.</p>
+</section>
+{% endif %}
+
 <section class="card">
   {% if views %}
   <div class="table-wrap">

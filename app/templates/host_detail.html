@@ -173,4 +173,5 @@
     </section>
   </div>
 </div>
+{% if host.kind == "proxmox" %}{% include "_guests_card.html" %}{% endif %}
 {% endblock %}

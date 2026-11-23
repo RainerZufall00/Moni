@@ -13,7 +13,7 @@ from app.auth import current_user
 from app.config import Config, get_config
 from app.db import get_session, session_factory
 from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source, recompute_all, refresh_tracker
-from app import homeassistant, proxmox, rules, synology
+from app import guests, homeassistant, proxmox, rules, synology
 from app.hosts import AGENT_VERSION, AutoUpdates, auto_updates, default_interval, effective_interval, is_stale, release_known, set_token, valid_name
 from app.ingest import base_url
 from app.models import FeedStatus, Host
@@ -191,6 +191,7 @@ def systems(request: Request, user: dict = Depends(current_user), db: Session = 
     views = [host_view(h, settings) for h in hosts]
     views.sort(key=lambda v: (-v.open_cves, v.host.stage, v.host.name))
     return _render(request, "systems.html", _ctx(request, user, page_title="Systeme", views=views,
+                                                  unmonitored=guests.unmonitored(db),
                                                   **tracker_ctx(db, cfg), **proxmox_ctx(db, cfg), **ha_ctx(db, cfg),
                                                   **syno_ctx(db, cfg)))
 
@@ -220,10 +221,10 @@ def _default_url(request: Request, cfg: Config) -> str:
 
 
 @router.get("/systeme/neu", response_class=HTMLResponse)
-def host_new(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session),
+def host_new(request: Request, name: str = "", user: dict = Depends(current_user), db: Session = Depends(get_session),
              cfg: Config = Depends(get_config)):
     settings = load_settings(db)
-    form = {"name": "", "stage": 4, "interval": settings.schedule.host_interval_hours,
+    form = {"name": name if valid_name(name) else "", "stage": 4, "interval": settings.schedule.host_interval_hours,
             "moni_url": _default_url(request, cfg)}
     return _render(request, "host_new.html", _ctx(request, user, page_title="Host hinzufügen",
                                                    form=form, errors={}, host=None))
@@ -262,6 +263,9 @@ def _detail_response(request: Request, user: dict, db: Session, host: Host, **ex
     from app.connections import effective_config
 
     cfg: Config = effective_config(db, request.app.state.cfg)
+    if host.kind == "proxmox":
+        extra.setdefault("guest_rows", guests.coverage(db, host))
+        extra.setdefault("guest_systems", db.scalars(select(Host).where(Host.kind != "proxmox").order_by(Host.name)).all())
     ctx = _ctx(request, user, page_title=host.name, v=view, host=host, by_source=cves_by_source(host),
                release_known=release_known(db, host.os_codename), tracker=db.get(FeedStatus, FEED_NAME),
                default_interval=default_interval(host, settings), pve_url=cfg.proxmox_url,
@@ -345,6 +349,30 @@ def host_rotate_token(host_id: int, request: Request, user: dict = Depends(curre
     token = set_token(host)
     db.commit()
     return _detail_response(request, user, db, host, token=token, rotated=True)
+
+
+def _guests_response(request: Request, db: Session, pve: Host) -> HTMLResponse:
+    systems = db.scalars(select(Host).where(Host.kind != "proxmox").order_by(Host.name)).all()
+    return _render(request, "_guests_card.html", {"host": pve, "guest_rows": guests.coverage(db, pve),
+                                                   "guest_systems": systems})
+
+
+@router.post("/systeme/{host_id}/gast", response_class=HTMLResponse)
+async def host_guest_link(host_id: int, request: Request, user: dict = Depends(current_user),
+                          db: Session = Depends(get_session)):
+    """Gast einem System zuordnen, ausblenden oder die Zuordnung aufheben."""
+    pve = _load_host(db, host_id)
+    form = await request.form()
+    key, choice = str(form.get("key", "")), str(form.get("system", ""))
+    if pve.kind != "proxmox" or key not in {f"{pve.node}/{g['vmid']}" for g in pve.guests or []}:
+        raise HTTPException(status_code=400)
+    if choice == "ignore":
+        guests.set_link(db, key, 0)
+    elif choice.isdigit() and db.get(Host, int(choice)) is not None:
+        guests.set_link(db, key, int(choice))
+    else:
+        guests.set_link(db, key, None)
+    return _guests_response(request, db, pve)
 
 
 @router.post("/systeme/{host_id}/loeschen")

@@ -127,6 +127,29 @@ def fetch_node(c: httpx.Client, node: str) -> NodeData:
                     updates=updates)
 
 
+def fetch_guests(c: httpx.Client, node: str) -> list[dict]:
+    """VMs und LXCs des Knotens (ohne Vorlagen). PVEAuditor enthält VM.Audit."""
+    guests = []
+    for kind in ("qemu", "lxc"):
+        try:
+            items = _get(c, f"/nodes/{node}/{kind}") or []
+        except ProxmoxError as exc:
+            log.info("Proxmox %s: %s-Liste nicht lesbar (%s)", node, kind, exc)
+            continue
+        for g in items:
+            if g.get("template") in (1, "1") or g.get("vmid") is None:
+                continue
+            ostype = ""
+            try:
+                ostype = str((_get(c, f"/nodes/{node}/{kind}/{g['vmid']}/config") or {}).get("ostype") or "")
+            except ProxmoxError:
+                pass
+            guests.append({"vmid": int(g["vmid"]), "type": "vm" if kind == "qemu" else "lxc",
+                           "name": str(g.get("name") or f"{kind}-{g['vmid']}")[:64],
+                           "status": str(g.get("status") or "")[:16], "ostype": ostype[:16]})
+    return sorted(guests, key=lambda g: g["vmid"])
+
+
 def _host_for_node(session: Session, node: str) -> Host:
     host = session.scalar(select(Host).where(Host.kind == "proxmox", Host.node == node))
     if host is not None:
@@ -201,6 +224,8 @@ def poll(session: Session, cfg: Config) -> list[str]:
                 try:
                     data = fetch_node(c, node)
                     count = apply_node(session, host, data)
+                    host.guests = fetch_guests(c, node)
+                    session.commit()
                     log.info("Proxmox %s: %d Updates, %d CVEs", node, len(data.updates), count)
                 except ProxmoxError as exc:
                     session.rollback()
