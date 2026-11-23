@@ -303,6 +303,76 @@ def test_local_only_image_is_not_retried_until_image_changes(dh, cfg):
         PENDING["1"], IMAGES["1"] = saved_pending, saved_images
 
 
+def test_new_running_image_is_rescanned_right_away(dh, cfg):
+    """Eigenes Image neu gebaut und ausgerollt: die Lücken des alten Images verschwinden mit der
+    nächsten Abfrage, nicht erst nach dem nächsten regulären Scan (bis zu 20 h bzw. 7 Tage)."""
+    fake, scans = dh
+    CONTAINERS["1"] = [{"id": "a1", "name": "app", "image": "ghcr.io/me/app:latest", "state": "running",
+                        "imageId": "sha256:imgA"}]
+    saved_pending, saved_images = PENDING["1"], IMAGES["1"]
+    PENDING["1"] = []
+    IMAGES["1"] = [{"Id": "sha256:imgA", "RepoDigests": [f"ghcr.io/me/app@{OLD_DIGEST}"]}]
+
+    def runner(_cfg, ref):
+        scans.append(ref)
+        return OLD if ref.endswith(OLD_DIGEST) else NEW
+
+    trivy.runner = runner
+    try:
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            app = s.query(Container).filter_by(name="app").one()
+            app.watch_all = True
+            s.commit()
+            old_cves = {v.cve for v in app.cves}
+            assert old_cves and scans == [f"ghcr.io/me/app@{OLD_DIGEST}"]
+            dockhand.poll(s, cfg)
+            assert len(scans) == 1  # gerade gescannt → kein neuer Scan
+            # Eine Abfrage später (Standard 6 h): eigenes Image wird erneut gescannt (neue Lücken)
+            from datetime import timedelta
+
+            from app.models import ImageScan, utcnow
+
+            app.scanned_at = utcnow() - timedelta(hours=6)
+            s.get(ImageScan, f"ghcr.io/me/app@{OLD_DIGEST}").scanned_at = utcnow() - timedelta(hours=6)
+            s.commit()
+            dockhand.poll(s, cfg)
+            assert len(scans) == 2
+
+        # Neu gebaut und ausgerollt: anderes Image, anderer Digest
+        CONTAINERS["1"][0]["imageId"] = "sha256:imgB"
+        IMAGES["1"] = [{"Id": "sha256:imgB", "RepoDigests": [f"ghcr.io/me/app@{NEW_DIGEST}"]}]
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            app = s.query(Container).filter_by(name="app").one()
+            assert scans[-1] == f"ghcr.io/me/app@{NEW_DIGEST}" and app.current_digest == NEW_DIGEST
+            assert {v.cve for v in app.cves} != old_cves
+    finally:
+        CONTAINERS["1"] = CONTAINERS_DEFAULT
+        PENDING["1"], IMAGES["1"] = saved_pending, saved_images
+
+
+def test_new_update_is_compared_right_away(dh, cfg):
+    fake, scans = dh
+    CONTAINERS["1"] = [{"id": "w1", "name": "web", "image": "alpine:3.20", "state": "running", "imageId": "sha256:imgW"}]
+    saved_pending, saved_images = PENDING["1"], IMAGES["1"]
+    PENDING["1"] = []
+    IMAGES["1"] = [{"Id": "sha256:imgW", "RepoDigests": [f"alpine@{OLD_DIGEST}"]}]
+    trivy.runner = lambda _cfg, ref: scans.append(ref) or (OLD if ref.endswith(OLD_DIGEST) else NEW)
+    try:
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            assert scans == [f"alpine@{OLD_DIGEST}"]
+        PENDING["1"] = [{"containerId": "w1", "hasImageUpdate": True, "newDigest": NEW_DIGEST}]
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)  # direkt danach: neues Update → sofort vergleichen
+            web = s.query(Container).filter_by(name="web").one()
+            assert f"alpine@{NEW_DIGEST}" in scans and web.has_update and {v.status for v in web.cves} >= {"fixed"}
+    finally:
+        CONTAINERS["1"] = CONTAINERS_DEFAULT
+        PENDING["1"], IMAGES["1"] = saved_pending, saved_images
+
+
 def test_stage_from_labels():
     assert dockhand.stage_from_labels({"pangolin.public-resources.a.full-domain": "a.example.org"}) == 1
     assert dockhand.stage_from_labels(["pangolin.public-resources.a.auth.pincode=1234"]) == 2

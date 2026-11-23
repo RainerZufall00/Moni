@@ -232,7 +232,7 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
             session.add(row)
         cid = str(pick(raw, "id", "Id", "containerId"))
         p = pend_by_id.get(cid) or pend_by_name.get(name)
-        prev_image, was_update = row.image, bool(row.has_update)
+        prev_image, was_update, prev_digest = row.image, bool(row.has_update), row.current_digest
         row.env_name = env_name
         row.image = str(pick(raw, "image", "Image", "imageName", "imageRef") or (pick(p, "image", "imageName") if p else ""))
         if prev_image and row.image != prev_image:
@@ -259,12 +259,17 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
             current = row.current_digest  # per Tag-Scan gelernt, Image unverändert
         else:  # unbekannt – oder das Update wurde eingespielt: beim nächsten Scan neu lernen
             row.current_digest, row.digest_source = "", ""
+        if (prev_digest and current and current != prev_digest) or (was_update and not p):
+            # Anderes Image läuft (Update eingespielt, eigenes Image neu gebaut): sofort neu scannen,
+            # statt die Lücken des alten Images bis zum nächsten regulären Scan stehen zu lassen
+            row.scanned_at = None
         if p:
             new = digest_from(pick(p, "newDigest", "latestDigest", "newImageDigest", "remoteDigest", "newerVersion",
                                    "registryDigest", default=""), repo)
             has_update = not (new and current and new == current)
             if has_update and (not row.has_update or (new and new != row.new_digest)):
                 row.update_seen_at = now  # neues Image entdeckt
+                row.scanned_at = None  # gleich vergleichen, nicht erst im nächsten Scan-Fenster
             row.has_update = has_update
             row.new_digest = new
         else:
@@ -298,8 +303,22 @@ def _store_cves(container: Container, fixed: list[dict], added: list[dict], rema
     container.cves = rows
 
 
-def scan_container(session: Session, cfg: Config, container: Container) -> bool:
+# Unveränderte fremde Images: neue Lücken zählen erst, wenn ein neues Image sie behebt – wöchentlich
+# reicht. Eigene Images (watch_all) bei jeder Abfrage, weil dort jede neue Lücke zählt; dank des
+# Trivy-Caches (Schichten bereits analysiert) kostet das kaum mehr als ein Abgleich.
+OTHER_RESCAN = timedelta(days=7)
+
+
+def own_rescan(session: Session) -> timedelta:
+    """Abstand für eigene Images: das Abfrage-Intervall (etwas kürzer, damit jede Abfrage scannt)."""
+    from app.settings import load_settings
+
+    return timedelta(hours=load_settings(session).schedule.poll_interval_hours) - timedelta(minutes=30)
+
+
+def scan_container(session: Session, cfg: Config, container: Container, own_age: timedelta | None = None) -> bool:
     """Image(s) des Containers scannen bzw. aus dem Cache bewerten. False = nichts zu scannen."""
+    own_age = own_age or own_rescan(session)
     repo = container.repo
     if container.has_update:
         new_ref = f"{repo}@{container.new_digest}" if container.new_digest else container.image
@@ -321,16 +340,16 @@ def scan_container(session: Session, cfg: Config, container: Container) -> bool:
                     _store_cves(container, *trivy.compare(old.vulns, new.vulns))
                     container.new_digest = container.new_digest or new.digest
     elif container.current_digest and container.digest_source == "api":
-        # Eigene Images täglich (neue CVEs in unveränderten Abhängigkeiten), sonst wöchentlich
+        # Eigene Images bei jeder Abfrage (neue CVEs in unveränderten Abhängigkeiten), sonst wöchentlich
         cur = trivy.scan(session, cfg, f"{repo}@{container.current_digest}",
-                         timedelta(hours=20) if container.watch_all else timedelta(days=7))
+                         own_age if container.watch_all else OTHER_RESCAN)
         container.scan_error = cur.error
         if not cur.error:
             _store_cves(container, [], [], cur.vulns)
     elif canonical_ref(container.image):
         # Kein Update gemeldet → der Tag zeigt auf das laufende Image. Digest dabei merken,
         # damit beim nächsten Update alt gegen neu verglichen werden kann.
-        cur = trivy.scan(session, cfg, container.image, timedelta(hours=20) if container.watch_all else timedelta(days=3))
+        cur = trivy.scan(session, cfg, container.image, own_age if container.watch_all else timedelta(days=3))
         container.scan_error = cur.error
         if not cur.error:
             if cur.digest:
@@ -385,18 +404,19 @@ def _poll(session: Session, cfg: Config) -> list[str]:
 
     # Scans: Container mit Update zuerst, dann eigene Images, dann die übrigen (öffentlichere Stufe zuerst)
     budget = cfg.scans_per_run
+    own_age = own_rescan(session)
     todo = session.scalars(select(Container).order_by(Container.has_update.desc(), Container.watch_all.desc(),
                                                       Container.stage, Container.name)).all()
     for container in todo:
         if budget <= 0:
             break
-        fresh = container.scanned_at and utcnow() - container.scanned_at < timedelta(
-            hours=20 if container.has_update or container.watch_all else 24 * 7)
+        window = own_age if container.watch_all else timedelta(hours=20) if container.has_update else OTHER_RESCAN
+        fresh = container.scanned_at and utcnow() - container.scanned_at < window
         # Fehler (z. B. fehlender Registry-Zugang) beim nächsten Lauf neu – außer bei nur lokal
         # gebauten Images: die bleiben unauffindbar, bis sich das Image ändert
         retry = container.scan_error and not container.scan_error.startswith(trivy.LOCAL_ONLY)
         if fresh and not retry:
             continue
-        if scan_container(session, cfg, container):
+        if scan_container(session, cfg, container, own_age):
             budget -= 2 if container.has_update else 1
     return errors
