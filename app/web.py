@@ -32,7 +32,7 @@ from app.web_setup import overview
 router = APIRouter(include_in_schema=False)
 
 KIND_LABELS = {"test": "Test", "report": "Sammelbericht", "kev": "KEV", "high_risk": "Hohes Risiko",
-               "image": "Neues Image", "dsm": "DSM-Advisory", "stale": "Host still"}
+               "image": "Neues Image", "own": "Eigenes Image", "dsm": "DSM-Advisory", "stale": "Host still"}
 
 
 def next_report_text(request: Request) -> str | None:

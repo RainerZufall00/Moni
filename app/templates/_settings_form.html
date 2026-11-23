@@ -88,6 +88,10 @@
             {% endfor %}
           </fieldset>
         </div>
+        {% elif key == "own_image" %}
+        <div class="rule-extra">
+          <label class="check"><input type="checkbox" name="rules.own_image.critical_only"{% if rule.critical_only %} checked{% endif %}> Nur kritische Lücken sofort melden (hohe kommen in den Sammelbericht)</label>
+        </div>
         {% elif key == "host_stale" %}
         <div class="rule-extra">
           <div class="field">

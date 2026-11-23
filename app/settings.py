@@ -94,6 +94,10 @@ class HighRiskRule(Rule):
         return sorted({s for s in v if s in STAGE_LABELS})
 
 
+class OwnImageRule(Rule):
+    critical_only: bool = False
+
+
 class StaleRule(Rule):
     priority: Priority = 2
     factor: float = Field(default=2.0, ge=1.0, le=10.0)
@@ -103,6 +107,7 @@ class Rules(BaseModel):
     kev: Rule = Rule(priority=5)
     high_risk: HighRiskRule = HighRiskRule()
     image_fixes_critical: Rule = Rule(priority=4)
+    own_image: OwnImageRule = OwnImageRule()
     dsm_advisory: Rule = Rule(priority=4)
     host_stale: StaleRule = StaleRule()
 
@@ -136,6 +141,7 @@ RULE_TEXTS: dict[str, tuple[str, str]] = {
     "kev": ("CVE in CISA KEV", "Fix verfügbar (Host, Proxmox oder neues Image) – unabhängig von der Stufe"),
     "high_risk": ("Hohes Risiko bei erreichbaren Diensten", "CVSS oder EPSS über der Schwelle in den gewählten Stufen"),
     "image_fixes_critical": ("Neues Image behebt kritische CVE", "Ergebnis des Trivy-Vergleichs alt/neu"),
+    "own_image": ("Lücke in eigenem Image", "als „eigenes Image“ markierte Container: Abhängigkeit mit Fix – Image neu bauen"),
     "dsm_advisory": ("Neues Synology-Advisory", "nennt DSM oder ein installiertes Paket"),
     "host_stale": ("Host meldet sich nicht", "einmal pro Ausfall"),
 }

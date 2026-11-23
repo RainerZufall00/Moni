@@ -6,11 +6,15 @@ braucht also keinen Docker-Socket. Gescannt wird nur, was einen Fix hat
 (``--ignore-unfixed``), und nur CRITICAL/HIGH.
 """
 
+import base64
 import json
 import logging
+import os
 import re
 import subprocess
+import tempfile
 from collections.abc import Callable
+from contextlib import contextmanager
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
@@ -26,6 +30,36 @@ CVSS_SOURCES = ("nvd", "ghsa", "redhat")
 
 class TrivyError(Exception):
     pass
+
+
+def registry_host(ref: str) -> str:
+    """Registry eines Image-Namens: nginx → docker.io, ghcr.io/a/b → ghcr.io."""
+    first, _, rest = ref.partition("/")
+    if rest and ("." in first or ":" in first or first == "localhost"):
+        return {"index.docker.io": "docker.io", "registry-1.docker.io": "docker.io"}.get(first.lower(), first.lower())
+    return "docker.io"
+
+
+@contextmanager
+def _docker_config(cfg: Config):
+    """Zugangsdaten für private Registries als eigene Docker-Konfiguration nur für diesen Aufruf
+    (DOCKER_CONFIG); das Verzeichnis wird danach gelöscht."""
+    creds = cfg.registry_credentials()
+    if not creds:
+        yield None
+        return
+    auths = {}
+    for host, auth in creds.items():
+        entry = {"auth": base64.b64encode(auth.encode()).decode()}
+        keys = ["https://index.docker.io/v1/", "index.docker.io", "docker.io"] if host == "docker.io" else [host]
+        for key in keys:
+            auths[key] = entry
+    with tempfile.TemporaryDirectory(prefix="moni-docker-") as tmp:
+        path = os.path.join(tmp, "config.json")
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            json.dump({"auths": auths}, fh)
+        yield {**os.environ, "DOCKER_CONFIG": tmp}
 
 
 REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]{0,511}$")
@@ -50,7 +84,8 @@ def run_trivy(cfg: Config, ref: str) -> dict:
         ref,
     ]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1200, check=False)
+        with _docker_config(cfg) as env:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1200, check=False, env=env)
     except FileNotFoundError as exc:
         raise TrivyError(f"Trivy nicht gefunden ({cfg.trivy_bin})") from exc
     except subprocess.TimeoutExpired as exc:
@@ -58,9 +93,17 @@ def run_trivy(cfg: Config, ref: str) -> dict:
     if proc.returncode != 0:
         msg = (proc.stderr or proc.stdout).strip().splitlines()
         last = msg[-1] if msg else str(proc.returncode)
-        if any(s in last.upper() for s in ("DENIED", "UNAUTHORIZED", "AUTHENTICATION REQUIRED")):
-            raise TrivyError(f"Privates Image – die Registry verweigert Trivy den Zugriff ({ref}). "
-                             "Private Registries werden derzeit nicht gescannt.")
+        upper = last.upper()
+        if any(s in upper for s in ("DENIED", "UNAUTHORIZED", "AUTHENTICATION REQUIRED")):
+            host = registry_host(ref)
+            if host in cfg.registry_credentials():
+                raise TrivyError(f"Die Registry {host} lehnt den hinterlegten Zugang ab ({ref}) – Token und "
+                                 "Rechte unter Einrichtung → Private Registries prüfen.")
+            raise TrivyError(f"Privates Image – für {host} ist kein Zugang hinterlegt ({ref}). "
+                             "Unter Einrichtung → Private Registries eintragen.")
+        if any(s in upper for s in ("MANIFEST_UNKNOWN", "NAME_UNKNOWN", "NOT FOUND")):
+            raise TrivyError(f"Image nicht in der Registry gefunden ({ref}) – nur lokal gebaut? Trivy braucht das "
+                             "Image in einer Registry, z. B. ghcr.io.")
         if "TOOMANYREQUESTS" in last.upper() or "RATE LIMIT" in last.upper():
             raise TrivyError(f"Docker-Hub-Limit erreicht – {ref} wird bei einer späteren Abfrage gescannt.")
         raise TrivyError(f"Trivy-Fehler bei {ref}: {last}"[:500])

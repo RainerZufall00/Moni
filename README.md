@@ -75,7 +75,8 @@ erlaubt die NVD nur 5 Abfragen je 30 Sekunden – die erste CVSS-Bewertung dauer
 
 **Ausgehende Verbindungen von Moni:** `security-tracker.debian.org`, `deb.debian.org`,
 `www.cisa.gov`, `api.first.org`, `services.nvd.nist.gov`, `api.osv.dev`, `api.github.com`,
-`www.synology.com`; Trivy zusätzlich `mirror.gcr.io` und die Registries der Images.
+`www.synology.com`; Trivy zusätzlich `mirror.gcr.io` und die Registries der Images (bei ghcr.io
+auch `pkg-containers.githubusercontent.com`).
 
 ### Auf dem iPhone/iPad
 
@@ -149,7 +150,16 @@ das Image über seinen Tag – solange Dockhand kein Update meldet, ist das gena
 und Moni merkt sich den Digest für den Vergleich alt gegen neu beim nächsten Update. Die
 **Diagnose** auf jeder Container-Seite zeigt die Felder aus Dockhand und woher der Digest stammt.
 
-Trivy lädt die Images direkt aus der Registry; private Registries werden derzeit nicht gescannt.
+**Eigene Images:** Selbst gebaute Images (oder solche, die nie eine neue Version bekommen) auf
+der Container-Seite als *Eigenes Image* markieren. Dann meldet Moni jede kritische oder hohe Lücke
+im laufenden Image, für die es in einer Abhängigkeit einen Fix gibt (Regel „Lücke in eigenem
+Image“, wahlweise nur kritische), scannt täglich und listet sie im Sammelbericht.
+
+**Private Registries:** Trivy lädt die Images direkt aus der Registry. Für private Images unter
+*Einrichtung → Private Registries* einen Lese-Zugang hinterlegen (ghcr.io: Token mit
+`read:packages`; Docker Hub: Read-only-Token). Moni gibt ihn Trivy nur für den jeweiligen Aufruf
+als eigene Docker-Konfiguration mit. Alternativ `MONI_REGISTRY_AUTH='{"ghcr.io":"benutzer:token"}'`.
+Nur lokal gebaute Images, die in keiner Registry liegen, kann Trivy nicht scannen.
 Wegen der Docker-Hub-Limits scannt Moni höchstens `MONI_SCANS_PER_RUN` Images je Abfrage und
 speichert Ergebnisse je Digest.
 

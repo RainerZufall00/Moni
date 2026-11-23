@@ -49,12 +49,12 @@ def test_form_keeps_or_clears_secrets(cfg):
 def test_setup_overview_lists_all_sources(client, cfg):
     page = client.get("/einrichtung").text
     for title in ("Benachrichtigungen", "Debian-Hosts", "Proxmox VE", "Home Assistant", "Synology DSM",
-                  "Dockhand", "NVD-API-Key"):
+                  "Dockhand", "NVD-API-Key", "Private Registries"):
         assert title in page
     assert "Willkommen bei Moni" in page  # noch keine Quelle
-    assert page.count('class="setup-row"') == 7
+    assert page.count('class="setup-row"') == 8
     settings = client.get("/einstellungen").text
-    assert settings.count('class="setup-row"') == 7 and 'href="/einrichtung/proxmox"' in settings
+    assert settings.count('class="setup-row"') == 8 and 'href="/einrichtung/proxmox"' in settings
     assert client.get("/einrichtung/debian", follow_redirects=False).headers["location"] == "/systeme/neu"
     assert client.get("/einrichtung/unbekannt").status_code == 404
 
@@ -172,3 +172,51 @@ def test_scheduler_poll_uses_ui_connection(client, cfg):
         debian.transport = None
     with session_factory()() as s:
         assert s.query(Host).filter_by(kind="proxmox").count() == 1
+
+
+def test_registries_saved_encrypted_and_passed_to_trivy(client, cfg, monkeypatch):
+    import json
+    import os
+
+    from app import trivy
+
+    monkeypatch.setattr(connections, "registry_login", lambda host, auth: (True, "angemeldet") if auth == "me:ghp_ok"
+                        else (False, "HTTP 403: Benutzer oder Token abgelehnt"))
+    page = client.get("/einrichtung/registries").text
+    assert "read:packages" in page and 'name="registries.token"' in page
+    r = client.post("/einrichtung/registries", data={"registries.host": "https://GHCR.io/", "registries.user": "me",
+                                                     "registries.token": "ghp_ok"})
+    assert "Zugang gespeichert" in r.text and "ghcr.io" in r.text and "ghp_ok" not in r.text
+    db_file = cfg.database_url.removeprefix("sqlite:///")
+    assert "ghp_ok" not in "\n".join(sqlite3.connect(db_file).iterdump())  # verschlüsselt
+    with session_factory()() as s:
+        eff = connections.effective_config(s, cfg)
+    assert eff.registry_credentials() == {"ghcr.io": "me:ghp_ok"}
+
+    # Trivy bekommt eine eigene Docker-Konfiguration nur für den Aufruf
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        path = os.path.join(kw["env"]["DOCKER_CONFIG"], "config.json")
+        seen["auths"] = json.load(open(path))["auths"]
+        seen["mode"] = oct(os.stat(path).st_mode & 0o777)
+        seen["dir"] = kw["env"]["DOCKER_CONFIG"]
+
+        class P:
+            returncode, stdout, stderr = 0, '{"Results": []}', ""
+        return P()
+
+    monkeypatch.setattr(trivy.subprocess, "run", fake_run)
+    trivy.run_trivy(eff, "ghcr.io/me/app:1")
+    import base64
+    assert base64.b64decode(seen["auths"]["ghcr.io"]["auth"]).decode() == "me:ghp_ok"
+    assert seen["mode"] == "0o600" and not os.path.exists(seen["dir"])  # danach gelöscht
+
+    # falscher Token → Fehler mit Hinweis, entfernen
+    r = client.post("/einrichtung/registries", data={"registries.host": "ghcr.io", "registries.user": "me",
+                                                     "registries.token": "ghp_falsch"})
+    assert "noch nicht geklappt" in r.text and "read:packages" in r.text
+    client.post("/einrichtung/registries", data={"registries.remove.ghcr.io": "on"})
+    with session_factory()() as s:
+        assert connections.load(s, cfg).registries == []
+    assert trivy.registry_host("nginx:1") == "docker.io" and trivy.registry_host("ghcr.io/a/b") == "ghcr.io"

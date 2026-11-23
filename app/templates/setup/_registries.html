@@ -1,0 +1,65 @@
+{% from "_macros.html" import icon %}
+{% from "_setup_macros.html" import step, check_step %}
+<div class="setup-needs">
+  <div>
+    <h2 class="needs-title">Das brauchst du</h2>
+    <ul class="needs">
+      <li>Ein Token, das Images <strong>nur lesen</strong> darf – z. B. dasselbe, mit dem Dockhand von ghcr.io zieht</li>
+    </ul>
+  </div>
+  <div>
+    <h2 class="needs-title">Wozu</h2>
+    <ul class="needs">
+      <li>Trivy lädt die Images selbst aus der Registry. Ohne Zugang kann es private Images nicht scannen</li>
+      <li>Nur lokal gebaute Images (in keiner Registry) kann Trivy nicht scannen – dafür das Image in eine Registry schieben</li>
+    </ul>
+  </div>
+</div>
+<ol class="steps">
+  {% call step(1, "Lese-Token erzeugen") %}
+  <p><strong>GitHub (ghcr.io):</strong></p>
+  <ol class="howto">
+    <li>github.com → Profilbild → <strong>Settings → Developer settings → Personal access tokens → Tokens (classic)</strong></li>
+    <li>„Generate new token (classic)“, nur das Recht <code>read:packages</code> ankreuzen</li>
+    <li>Token kopieren (beginnt mit <code>ghp_</code>). Benutzer ist dein GitHub-Benutzername</li>
+  </ol>
+  <p><strong>Docker Hub:</strong> Account Settings → Personal access tokens → „Generate new token“ mit Zugriff „Read-only“; Registry <code>docker.io</code>.</p>
+  <div class="btn-row">
+    <a class="btn" href="https://github.com/settings/tokens/new?scopes=read:packages&description=Moni%20Trivy" target="_blank" rel="noopener noreferrer">{{ icon("external-link", 16) }} GitHub-Token mit read:packages anlegen</a>
+  </div>
+  {% endcall %}
+
+  {% call step(2, "Registry eintragen") %}
+  {% if conn.registries %}
+  <ul class="card reg-list">
+    {% for r in conn.registries %}
+    <li class="reg-row">
+      <span class="setup-icon setup-icon-ok">{{ icon("lock", 18) }}</span>
+      <span class="setup-text"><span class="setup-name">{{ r.host }}</span><span class="setup-detail">Benutzer {{ r.user }} · Token gespeichert</span></span>
+      <label class="check inline"><input type="checkbox" name="registries.remove.{{ r.host }}"> entfernen</label>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted small">Neue Registry hinzufügen – oder denselben Host noch einmal eintragen, um den Zugang zu ersetzen:</p>
+  {% endif %}
+  <div class="field-row">
+    <div class="field">
+      <label for="f-reg-host">Registry</label>
+      <input id="f-reg-host" name="registries.host" type="text" placeholder="ghcr.io" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="f-reg-user">Benutzer</label>
+      <input id="f-reg-user" name="registries.user" type="text" placeholder="dein GitHub-Benutzer" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="f-reg-token">Token</label>
+      <input id="f-reg-token" name="registries.token" type="password" placeholder="ghp_…" autocomplete="new-password" spellcheck="false">
+    </div>
+  </div>
+  <span class="muted small">Leer gelassene Registry = ghcr.io. Das Token wird verschlüsselt gespeichert und nicht wieder angezeigt.</span>
+  {% endcall %}
+
+  {% call check_step(3, "Anmeldung prüfen") %}
+  <p class="muted small">Moni meldet sich bei jeder eingetragenen Registry einmal an (nur lesend). Danach werden fehlgeschlagene Image-Scans wiederholt.</p>
+  {% endcall %}
+</ol>

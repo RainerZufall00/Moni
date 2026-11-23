@@ -39,6 +39,8 @@ SETUP: dict[str, dict] = {
                  "desc": "Container-Updates mit Trivy-Vergleich", "minutes": 3},
     "nvd": {"title": "NVD-API-Key", "icon": "key", "group": "extras",
             "desc": "Schnellere CVSS-Bewertung", "minutes": 2},
+    "registries": {"title": "Private Registries", "icon": "lock", "group": "extras",
+                   "desc": "Damit Trivy private und selbst gebaute Images scannen kann", "minutes": 3},
 }
 GROUPS = [("notify", "Benachrichtigungen"), ("sources", "Quellen"), ("extras", "Optional")]
 API_SOURCES = ("proxmox", "homeassistant", "synology", "dockhand")
@@ -52,6 +54,7 @@ NEXT = {  # Weiter-Knopf nach erfolgreicher Prüfung
     "synology": ("/systeme", "Zu den Systemen"),
     "dockhand": ("/container", "Zu den Containern"),
     "nvd": ("/einrichtung", "Zur Einrichtung"),
+    "registries": ("/container", "Zu den Containern"),
 }
 PVE_TOKEN_ID = "moni@pve!moni"
 
@@ -160,6 +163,11 @@ def source_status(db: Session, key: str, base: Config, eff: Config, conn: connec
             return Status("pending", "Wartet", f"{n} · noch keine Meldung")
         extra = f" · {len(waiting)} wartet" if waiting else ""
         return Status("ok", "Aktiv", n + extra, last)
+    if key == "registries":
+        hosts = sorted(eff.registry_credentials())
+        if not hosts:
+            return Status("off", "Optional", "nur nötig für private Images, z. B. auf ghcr.io")
+        return Status("ok", "Hinterlegt", ", ".join(hosts), via_env=not conn.registries)
     if key == "nvd":
         if not eff.nvd_api_key.get_secret_value():
             return Status("off", "Optional", "ohne Key: 5 Abfragen je 30 Sekunden")
@@ -204,6 +212,8 @@ def hints(key: str, msg: str) -> list[str]:
             "homeassistant": "Den Token neu erzeugen und vollständig einfügen – er ist sehr lang und beginnt mit eyJ.",
             "dockhand": "Token prüfen. Erwartet Dockhand ihn in einem anderen Header, unter „Erweitert“ anpassen.",
             "ntfy": "Das Topic ist geschützt: einen Token mit Schreibrecht eintragen (Schritt 3).",
+            "registries": "Das Token braucht das Recht read:packages (GitHub) bzw. Read-only (Docker Hub); "
+                          "Benutzer ist dein Benutzername bei der Registry.",
             "nvd": "Den Key aus der Bestätigungs-Mail noch einmal kopieren – er wird erst nach dem Klick auf "
                    "den Link in der Mail aktiv.",
         }.get(key, "Zugangsdaten prüfen."))
@@ -298,6 +308,22 @@ async def _save_and_check(request: Request, db: Session, key: str) -> tuple[bool
             return True, "Test-Push gesendet – ist er auf deinem Gerät angekommen? Wenn nicht: Topic in der App prüfen."
         return False, result.error or "Senden fehlgeschlagen"
 
+    if key == "registries":
+        try:
+            updated = _apply_registries(current, form)
+        except ValidationError as exc:
+            return False, "; ".join(e["msg"].removeprefix("Value error, ") for e in exc.errors())
+        except ValueError as exc:
+            return False, str(exc)
+        connections.save(db, base, updated)
+        _rescan_failed(db)
+        eff = connections.effective_config(db, base)
+        ok, msg = await run_in_threadpool(connections.check, "registries", eff)
+        if ok:
+            trigger_poll("dockhand", base)
+            msg += " – fehlgeschlagene Image-Scans laufen jetzt erneut."
+        return ok, msg
+
     if key == "proxmox":
         form = _proxmox_token(form, current)
     try:
@@ -317,6 +343,30 @@ async def _save_and_check(request: Request, db: Session, key: str) -> tuple[bool
         trigger_poll(key, base)
         msg = msg.removeprefix("Verbunden – ") + " – die erste Abfrage läuft im Hintergrund."
     return ok, msg
+
+
+def _apply_registries(current: connections.Connections, form: dict) -> connections.Connections:
+    """Einträge entfernen (registries.remove.<host>) und einen neuen hinzufügen bzw. ersetzen."""
+    regs = [r for r in current.registries if f"registries.remove.{r.host}" not in form]
+    host = form.get("registries.host", "").strip()
+    user = form.get("registries.user", "").strip()
+    token = form.get("registries.token", "").strip()
+    if host or user or token:
+        new = connections.Registry(host=host or "ghcr.io", user=user, token=token)
+        old = next((r for r in regs if r.host == new.host), None)
+        if old and not token:
+            new.token = old.token  # nur Benutzer geändert
+        if not new.user or not new.token:
+            raise ValueError("Für eine Registry Benutzer und Token eintragen.")
+        regs = [r for r in regs if r.host != new.host] + [new]
+    return current.model_copy(update={"registries": regs})
+
+
+def _rescan_failed(db: Session) -> None:
+    """Container mit Scan-Fehler (z. B. fehlender Zugang) beim nächsten Lauf neu scannen."""
+    for c in db.scalars(select(Container).where(Container.scan_error.is_not(None))):
+        c.scanned_at = None
+    db.commit()
 
 
 @router.post("/einrichtung/{key}", response_class=HTMLResponse)
@@ -342,6 +392,8 @@ def setup_remove(key: str, request: Request, user: dict = Depends(current_user),
         conn.ntfy_token = ""
     elif key == "nvd":
         conn.nvd_api_key = ""
+    elif key == "registries":
+        conn.registries = []
     else:
         setattr(conn, key, type(getattr(conn, key))())  # Abschnitt auf leer zurücksetzen
     connections.save(db, base, conn)

@@ -319,14 +319,16 @@ def scan_container(session: Session, cfg: Config, container: Container) -> bool:
                     _store_cves(container, *trivy.compare(old.vulns, new.vulns))
                     container.new_digest = container.new_digest or new.digest
     elif container.current_digest and container.digest_source == "api":
-        cur = trivy.scan(session, cfg, f"{repo}@{container.current_digest}", timedelta(days=7))
+        # Eigene Images täglich (neue CVEs in unveränderten Abhängigkeiten), sonst wöchentlich
+        cur = trivy.scan(session, cfg, f"{repo}@{container.current_digest}",
+                         timedelta(hours=20) if container.watch_all else timedelta(days=7))
         container.scan_error = cur.error
         if not cur.error:
             _store_cves(container, [], [], cur.vulns)
     elif canonical_ref(container.image):
         # Kein Update gemeldet → der Tag zeigt auf das laufende Image. Digest dabei merken,
         # damit beim nächsten Update alt gegen neu verglichen werden kann.
-        cur = trivy.scan(session, cfg, container.image, timedelta(days=3))
+        cur = trivy.scan(session, cfg, container.image, timedelta(hours=20) if container.watch_all else timedelta(days=3))
         container.scan_error = cur.error
         if not cur.error:
             if cur.digest:
@@ -379,15 +381,16 @@ def _poll(session: Session, cfg: Config) -> list[str]:
         errors.append(str(exc))
         return errors
 
-    # Scans: Container mit Update zuerst (öffentlichere Stufe zuerst), dann die übrigen
+    # Scans: Container mit Update zuerst, dann eigene Images, dann die übrigen (öffentlichere Stufe zuerst)
     budget = cfg.scans_per_run
-    todo = session.scalars(select(Container).order_by(Container.has_update.desc(), Container.stage, Container.name)).all()
+    todo = session.scalars(select(Container).order_by(Container.has_update.desc(), Container.watch_all.desc(),
+                                                      Container.stage, Container.name)).all()
     for container in todo:
         if budget <= 0:
             break
         fresh = container.scanned_at and utcnow() - container.scanned_at < timedelta(
-            hours=20 if container.has_update else 24 * 7)
-        if fresh and not (container.has_update and container.scan_error):
+            hours=20 if container.has_update or container.watch_all else 24 * 7)
+        if fresh and not container.scan_error:  # Fehler (z. B. fehlender Registry-Zugang) beim nächsten Lauf neu
             continue
         if scan_container(session, cfg, container):
             budget -= 2 if container.has_update else 1

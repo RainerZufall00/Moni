@@ -297,6 +297,8 @@ class Container(Base):
     stage: Mapped[int] = mapped_column(Integer, default=3)
     # "user" = von Hand eingestuft, "labels" = aus Pangolin-Labels, "" = Vorgabe (noch nicht eingestuft)
     stage_source: Mapped[str] = mapped_column(String(16), default="")
+    # Eigenes Image: alle Lücken mit Fix im laufenden Image melden, nicht nur die, die ein Update behebt
+    watch_all: Mapped[bool] = mapped_column(Boolean, default=False)
     last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     scanned_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     scan_error: Mapped[str | None] = mapped_column(Text, nullable=True)

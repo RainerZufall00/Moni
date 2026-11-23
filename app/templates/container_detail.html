@@ -30,11 +30,12 @@
       {% if c.has_update %}<span class="badge badge-high">Dockhand: neues Image verfügbar</span>{% else %}<span class="badge badge-ok">aktuell</span>{% endif %}
       <span class="badge badge-neutral">Umgebung {{ c.env_name }}</span>
       <span class="badge badge-{{ stage_badge[c.stage] }}">Stufe {{ stage_short[c.stage] }}</span>
+      {% if c.watch_all %}<span class="badge badge-info">eigenes Image</span>{% endif %}
     </div>
   </div>
   <div class="page-head-meta">
     {% if c.scanned_at %}<span class="muted small">Trivy-Scan {{ c.scanned_at | ago }}</span>{% endif %}
-    <span class="muted small">Update selbst in Dockhand einspielen</span>
+    <span class="muted small">{{ "Lücken beheben: Abhängigkeiten aktualisieren, Image neu bauen" if c.watch_all else "Update selbst in Dockhand einspielen" }}</span>
   </div>
 </header>
 
@@ -75,11 +76,16 @@
     {% endif %}
     {% endif %}
     <section class="card">
+      {% if c.watch_all %}
+      <div class="card-head"><h2>Lücken im eigenen Image ({{ n.open }})</h2><span class="muted">Fix in der Abhängigkeit vorhanden – Image neu bauen · Push nach Regel „Lücke in eigenem Image“</span></div>
+      {% else %}
       <div class="card-head"><h2>{{ "Bleibt offen" if c.has_update else "Offen im laufenden Image" }} ({{ n.open }})</h2><span class="muted">Fix upstream vorhanden, aber nicht im Image · nur Anzeige, kein Push</span></div>
-      {% if groups.open %}{{ vuln_table(groups.open) }}{% else %}{{ empty_state("shield-check", "Keine offenen kritischen/hohen CVEs", "Trivy findet nichts mit verfügbarem Fix.") }}{% endif %}
+      {% endif %}
+      {% if groups.open %}{{ vuln_table(groups.open, show_push=c.watch_all) }}{% else %}{{ empty_state("shield-check", "Keine offenen kritischen/hohen CVEs", "Trivy findet nichts mit verfügbarem Fix.") }}{% endif %}
     </section>
   </div>
   <div class="split-side">
+    {% include "_container_watch.html" %}
     {% include "_container_stage.html" %}
     <details class="card card-pad">
       <summary class="strong small">Diagnose: Felder aus Dockhand</summary>

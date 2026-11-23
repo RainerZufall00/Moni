@@ -4,7 +4,7 @@
 <div class="result result-ok" role="status">
   <span class="result-icon">{{ icon("check", 20) }}</span>
   <div class="result-body">
-    <p class="strong">{{ "Test-Push gesendet" if key == "ntfy" else ("Key gespeichert" if key == "nvd" else "Verbunden") }}</p>
+    <p class="strong">{{ "Test-Push gesendet" if key == "ntfy" else ("Key gespeichert" if key == "nvd" else ("Zugang gespeichert" if key == "registries" else "Verbunden")) }}</p>
     <p class="small">{{ msg }}</p>
     {% if next %}
     <div class="btn-row">

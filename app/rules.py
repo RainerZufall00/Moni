@@ -40,7 +40,7 @@ class Finding:
     cve: str
     fix: str  # womit behoben, z. B. "openssl 3.5.4-1~deb13u1"
     first_seen: datetime
-    kind: str = "host"  # host | image | ha
+    kind: str = "host"  # host | proxmox | image | own | dsm
     cvss: float | None = None
     epss: float | None = None
     epss_percentile: float | None = None
@@ -118,6 +118,9 @@ def instant_level(f: Finding, s: AppSettings) -> str | None:
         return "high"
     if f.kind == "image" and s.rules.image_fixes_critical.enabled and f.severity.upper() == "CRITICAL":
         return "image"
+    if f.kind == "own" and s.rules.own_image.enabled and (
+            not s.rules.own_image.critical_only or f.severity.upper() == "CRITICAL"):
+        return "own"
     if f.kind == "dsm" and s.rules.dsm_advisory.enabled:
         return "dsm"
     return None
@@ -197,7 +200,7 @@ def plan_pushes(session: Session, s: AppSettings) -> list[PendingPush]:
         if any(other.cve == f.cve for other, _ in pushes[key].items):
             continue  # dieselbe CVE in einem weiteren Paket
         pushes[key].items.append((f, reason))
-    order = {"kev": 0, "high": 1, "image": 2, "dsm": 3}
+    order = {"kev": 0, "high": 1, "image": 2, "own": 3, "dsm": 4}
     return sorted(pushes.values(), key=lambda p: (order.get(p.level, 9), p.stage, p.subject_name))
 
 
@@ -223,7 +226,7 @@ async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
 
     for push in plan_pushes(session, s):
         rule = {"kev": s.rules.kev, "high": s.rules.high_risk, "image": s.rules.image_fixes_critical,
-                "dsm": s.rules.dsm_advisory}[push.level]
+                "own": s.rules.own_image, "dsm": s.rules.dsm_advisory}[push.level]
         n = len(push.items)
         if push.level == "kev":
             title = f"KEV: {push.subject_name} – {n} ausgenutzte Lücke{'n' if n > 1 else ''} mit Fix"
@@ -234,6 +237,9 @@ async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
         elif push.level == "image":
             title = f"{push.subject_name}: neues Image behebt {n} kritische Lücke{'n' if n > 1 else ''}"
             tags = ["whale"]
+        elif push.level == "own":
+            title = f"{push.subject_name}: {n} Lücke{'n' if n > 1 else ''} im eigenen Image"
+            tags = ["hammer_and_wrench"]
         else:
             title = f"{push.subject_name}: {n} kritische Lücke{'n' if n > 1 else ''} mit Fix (Stufe {push.stage})"
             tags = ["warning"]
@@ -247,6 +253,8 @@ async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
         lines.append("")
         if push.level == "dsm":
             lines.append("DSM bzw. Paket im Paket-Zentrum aktualisieren – Details in Moni.")
+        elif any(f.kind == "own" for f, _ in push.items):
+            lines.append("Abhängigkeiten aktualisieren und das Image neu bauen – Details in Moni.")
         elif push.subject.startswith("ctr:"):
             lines.append("Update in Dockhand einspielen – Details in Moni.")
         else:

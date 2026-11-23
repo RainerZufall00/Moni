@@ -290,3 +290,37 @@ def test_inline_stage_marks_container_as_rated(dh, cfg, client):
         assert c.stage == 1 and c.stage_source == "user"
         dockhand.poll(s, cfg)  # erneute Abfrage überschreibt die Handeinstufung nicht
         assert s.get(Container, cid).stage == 1
+
+
+def test_own_image_reports_all_open_vulns(dh, cfg, client, ntfy_calls):
+    """Eigenes Image: Lücken im laufenden Image werden gemeldet, auch ohne neues Image."""
+    _, scans = dh
+
+    def runner(_cfg, ref):
+        scans.append(ref)
+        return OLD if ref.startswith("postgres") else NEW
+
+    trivy.runner = runner
+    with session_factory()() as s:
+        dockhand.poll(s, cfg)
+        db = s.query(Container).filter_by(name="db").one()
+        assert not db.has_update and db.cves and {v.status for v in db.cves} == {"open"}
+        db_id = db.id
+        asyncio.run(rules.evaluate(s, cfg))
+    assert not [c for c in ntfy_calls if "eigenen Image" in json.loads(c.content)["title"]]  # nur Anzeige
+
+    r = client.post(f"/container/{db_id}/eigenes-image", data={"watch_all": "on"})
+    assert "Eingeschaltet" in r.text
+    with session_factory()() as s:
+        own = [f for f in rules.all_findings(s) if f.kind == "own"]
+        assert own and all(f.subject == f"ctr:{db_id}" and f.fix.startswith("neu bauen:") for f in own)
+        asyncio.run(rules.evaluate(s, cfg))
+        asyncio.run(rules.evaluate(s, cfg))  # kein zweites Mal
+        from app.report import build_daily_report
+        text = "\n".join(line for sec in build_daily_report(s, cfg).sections for line in sec.lines)
+        assert "**db** (nas" in text
+    pushes = [json.loads(c.content) for c in ntfy_calls if "eigenen Image" in json.loads(c.content)["title"]]
+    assert len(pushes) == 1 and pushes[0]["title"].startswith("db (nas):")
+    assert "neu bauen" in pushes[0]["message"]
+    page = client.get(f"/container/{db_id}").text
+    assert "Lücken im eigenen Image" in page and "eigenes Image" in client.get("/container").text

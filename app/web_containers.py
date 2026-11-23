@@ -130,6 +130,23 @@ def _set_stage(db: Session, c: Container, stage: str, cfg: Config) -> bool:
     return True
 
 
+@router.post("/container/{cid}/eigenes-image", response_class=HTMLResponse)
+async def container_watch(cid: int, request: Request, user: dict = Depends(current_user),
+                          db: Session = Depends(get_session)):
+    from app.scheduler import trigger_after_change, trigger_poll
+
+    c = _load(db, cid)
+    c.watch_all = "watch_all" in await request.form()
+    if c.watch_all:
+        c.scanned_at = None  # beim nächsten Lauf scannen
+    db.commit()
+    cfg = request.app.state.cfg
+    if c.watch_all:
+        trigger_poll("dockhand", cfg)
+    trigger_after_change(cfg)
+    return templates.TemplateResponse(request, "_container_watch.html", {"c": c, "saved": True})
+
+
 @router.post("/container/{cid}/stufe", response_class=HTMLResponse)
 async def container_stage_inline(cid: int, request: Request, user: dict = Depends(current_user),
                                  db: Session = Depends(get_session)):

@@ -80,17 +80,32 @@ class Config(BaseSettings):
 
     # NVD-API-Key (optional): 50 statt 5 Anfragen je 30 s für CVSS
     nvd_api_key: SecretStr = SecretStr("")
+    # Private Registries für Trivy: JSON {"ghcr.io": "benutzer:token", …}
+    registry_auth: SecretStr = SecretStr("")
 
     # Nur für lokale Entwicklung und Tests: Login abschalten.
     auth_disabled: bool = False
 
     @field_validator("session_secret", "oidc_client_secret", "ntfy_token", "proxmox_token", "proxmox_ca",
-                     "nvd_api_key", "dockhand_token", "ha_token", "synology_password",
+                     "nvd_api_key", "dockhand_token", "ha_token", "synology_password", "registry_auth",
                      mode="before")
     @classmethod
     def _strip_secret(cls, v):
         # Secret-Dateien enden oft mit Zeilenumbruch
         return v.strip() if isinstance(v, str) else v
+
+    def registry_credentials(self) -> dict[str, str]:
+        """{host: "benutzer:token"} aus MONI_REGISTRY_AUTH bzw. der Oberfläche."""
+        import json
+
+        raw = self.registry_auth.get_secret_value()
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            return {}
+        return {str(k).lower(): str(v) for k, v in data.items() if ":" in str(v)} if isinstance(data, dict) else {}
 
     @field_validator("proxmox_ca", mode="before")
     @classmethod

@@ -8,6 +8,7 @@ damit bestehende Installationen mit ``.env``/Docker-Secrets weiter funktionieren
 und Seiten arbeiten damit.
 """
 
+import json
 import logging
 import re
 from typing import Any
@@ -64,6 +65,26 @@ class Dockhand(Source):
     auth_prefix: str = ""
 
 
+_HOST_RE = re.compile(r"^[a-z0-9.-]+(:[0-9]{1,5})?$")
+
+
+class Registry(BaseModel):
+    """Zugang zu einer privaten Container-Registry (nur lesen), für Trivy."""
+
+    host: str
+    user: str = ""
+    token: str = ""
+
+    @field_validator("host")
+    @classmethod
+    def _check_host(cls, v: str) -> str:
+        v = v.strip().lower().removeprefix("https://").removeprefix("http://").split("/", 1)[0]
+        v = {"index.docker.io": "docker.io", "registry-1.docker.io": "docker.io", "hub.docker.com": "docker.io"}.get(v, v)
+        if not _HOST_RE.match(v):
+            raise ValueError("Registry: nur der Hostname, z. B. ghcr.io")
+        return v
+
+
 class Connections(BaseModel):
     ntfy_token: str = ""
     nvd_api_key: str = ""
@@ -73,6 +94,7 @@ class Connections(BaseModel):
     dockhand: Dockhand = Dockhand()
     trivy_server: str = ""
     scans_per_run: int | None = Field(default=None, ge=1, le=200)
+    registries: list[Registry] = Field(default_factory=list)
 
     @field_validator("trivy_server")
     @classmethod
@@ -91,6 +113,8 @@ def _walk(data: dict, fn) -> dict:
         target = out if section is None else out.setdefault(section, {})
         if target.get(name):
             target[name] = fn(target[name])
+    out["registries"] = [{**r, "token": fn(r["token"]) if r.get("token") else ""}
+                         for r in out.get("registries") or [] if isinstance(r, dict)]
     return out
 
 
@@ -140,11 +164,16 @@ def overrides(conn: Connections) -> dict[str, Any]:
     put("dockhand_auth_prefix", conn.dockhand.auth_prefix)
     put("trivy_server", conn.trivy_server)
     put("scans_per_run", conn.scans_per_run)
+    if conn.registries:
+        o["registry_auth"] = {r.host: f"{r.user}:{r.token}" for r in conn.registries if r.user and r.token}
     return o
 
 
 def effective_config(session: Session, base: Config) -> Config:
-    return base.model_copy(update=overrides(load(session, base)))
+    o = overrides(load(session, base))
+    if "registry_auth" in o:  # Umgebung + Oberfläche zusammenführen, Oberfläche gewinnt
+        o["registry_auth"] = SecretStr(json.dumps({**base.registry_credentials(), **o["registry_auth"]}))
+    return base.model_copy(update=o)
 
 
 # ---------------------------------------------------------------------------
@@ -229,6 +258,15 @@ def check(section: str, cfg: Config) -> tuple[bool, str]:
             with dockhand.client(cfg, timeout=CHECK_TIMEOUT) as c:
                 envs = dockhand.as_list(dockhand._get(c, "/api/environments"), "environments")
             return True, f"Verbunden – {len(envs)} Umgebung{'en' if len(envs) != 1 else ''}"
+        if section == "registries":
+            creds = cfg.registry_credentials()
+            if not creds:
+                return False, "Keine Registry eingetragen"
+            results = [(host, *registry_login(host, auth)) for host, auth in creds.items()]
+            failed = [f"{h}: {m}" for h, ok, m in results if not ok]
+            if failed:
+                return False, "; ".join(failed)
+            return True, "Anmeldung erfolgreich bei " + ", ".join(h for h, _, _ in results)
         if section == "nvd":
             key = cfg.nvd_api_key.get_secret_value()
             if not key:
@@ -242,3 +280,27 @@ def check(section: str, cfg: Config) -> tuple[bool, str]:
         return True, "Gespeichert"
     except Exception as exc:  # noqa: BLE001 - jede Fehlermeldung anzeigen
         return False, str(exc)[:300]
+
+
+def registry_login(host: str, auth: str) -> tuple[bool, str]:
+    """Anmeldung an einer Registry nach dem Docker-Registry-Protokoll prüfen (nur lesen)."""
+    user, _, token = auth.partition(":")
+    api = "registry-1.docker.io" if host == "docker.io" else host
+    try:
+        with httpx.Client(timeout=CHECK_TIMEOUT) as c:
+            resp = c.get(f"https://{api}/v2/", auth=(user, token))
+            if resp.status_code == 200:
+                return True, "angemeldet"
+            challenge = resp.headers.get("www-authenticate", "")
+            if resp.status_code != 401 or not challenge.lower().startswith("bearer"):
+                return False, f"HTTP {resp.status_code} – ist das eine Container-Registry?"
+            params = dict(re.findall(r'(\w+)="([^"]*)"', challenge))
+            realm = params.pop("realm", "")
+            if not realm:
+                return False, "Registry nennt keinen Anmelde-Server"
+            tok = c.get(realm, params={k: v for k, v in params.items() if k in ("service", "scope")}, auth=(user, token))
+            if tok.status_code == 200:
+                return True, "angemeldet"
+            return False, f"HTTP {tok.status_code}: Benutzer oder Token abgelehnt"
+    except httpx.HTTPError as exc:
+        return False, f"nicht erreichbar ({exc})"
