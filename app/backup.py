@@ -1,6 +1,6 @@
 """Konsistente Sicherung der SQLite-Datenbank im laufenden Betrieb.
 
-    docker compose exec moni python -m app.backup               # → /data/backup/moni-JJJJ-MM-TT.db
+    docker compose exec -u 10001 moni python -m app.backup             # → /data/backup/moni-JJJJ-MM-TT.db
     docker compose cp moni:/data/backup/ ./moni-backup/          # auf die Docker-VM kopieren
 
 Wiederherstellen: ``moni-…db`` als ``/data/moni.db`` und ``moni-secret.key`` als

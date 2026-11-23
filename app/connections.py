@@ -186,7 +186,21 @@ def overrides(conn: Connections) -> dict[str, Any]:
 
 
 def effective_config(session: Session, base: Config) -> Config:
-    o = overrides(load(session, base))
+    conn = load(session, base)
+    o = overrides(conn)
+    # Weicht die Adresse aus der Oberfläche von der aus der Umgebung ab, gelten die
+    # Zugangsdaten aus der Umgebung (Docker-Secrets) nicht für sie.
+    for section, names in CREDENTIALS.items():
+        src = getattr(conn, section)
+        if src.url and _norm(src.url) != _env_url(base, section):
+            for name in names:
+                if not getattr(src, name):
+                    o[f"{ENV_PREFIX[section]}_{name}"] = SecretStr("")
+    from app.settings import load_settings
+
+    ntfy_url = _norm(load_settings(session).ntfy.url)
+    if ntfy_url and ntfy_url != _norm(base.ntfy_url) and not conn.ntfy_token:
+        o["ntfy_token"] = SecretStr("")
     if "registry_auth" in o:  # Umgebung + Oberfläche zusammenführen, Oberfläche gewinnt
         o["registry_auth"] = SecretStr(json.dumps({**base.registry_credentials(), **o["registry_auth"]}))
     return base.model_copy(update=o)
@@ -206,9 +220,36 @@ FIELDS = {
 SECRETS = {"token", "ca", "password", "ntfy_token", "nvd_api_key"}
 
 
-def apply_form(conn: Connections, section: str, form) -> Connections:
+# Zugangsdaten gehören zu genau einer Adresse. Ändert sich die Adresse, werden sie nicht
+# mitgenommen – sonst könnte jeder Angemeldete die Adresse auf einen eigenen Server stellen
+# und sich die gespeicherten Tokens/Passwörter schicken lassen.
+CREDENTIALS = {"proxmox": ("token",), "homeassistant": ("token",), "synology": ("password",),
+               "dockhand": ("token",)}
+ENV_PREFIX = {"proxmox": "proxmox", "homeassistant": "ha", "synology": "synology", "dockhand": "dockhand"}
+
+
+def _norm(url: str | None) -> str:
+    return (url or "").strip().rstrip("/")
+
+
+def _env_url(base: Config | None, section: str) -> str:
+    return _norm(getattr(base, f"{ENV_PREFIX[section]}_url", "")) if base is not None else ""
+
+
+def url_moved(conn: Connections, section: str, form, base: Config | None = None) -> bool:
+    """Ändert das Formular die wirksame Adresse einer Quelle, für die schon eine Adresse galt?"""
+    key = f"{section}.url"
+    if section not in CREDENTIALS or key not in form:
+        return False
+    before = _norm(getattr(conn, section).url) or _env_url(base, section)
+    after = _norm(str(form.get(key, ""))) or _env_url(base, section)
+    return bool(before) and after != before
+
+
+def apply_form(conn: Connections, section: str, form, base: Config | None = None) -> Connections:
     """Formular eines Abschnitts übernehmen. Leere Geheimnis-Felder behalten den alten Wert,
-    außer „löschen“ ist angehakt."""
+    außer „löschen“ ist angehakt – oder die Adresse ändert sich (dann neu eintragen)."""
+    moved = url_moved(conn, section, form, base)
     data = conn.model_dump()
     target = data if section == "general" else data[section]
     for name in FIELDS[section]:
@@ -228,6 +269,10 @@ def apply_form(conn: Connections, section: str, form) -> Connections:
             target[name] = int(value) if value.isdigit() else None
         else:
             target[name] = str(form.get(key, "")).strip()
+    if moved:
+        for name in CREDENTIALS[section]:
+            if not str(form.get(f"{section}.{name}", "")).strip():
+                target[name] = ""
     return Connections.model_validate(data)
 
 

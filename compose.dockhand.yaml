@@ -12,6 +12,9 @@
 # Alles andere (ntfy, Proxmox, Home Assistant, Synology, Dockhand, NVD-Key) danach in Moni
 # unter Einstellungen → Verbindungen. Zugangsdaten werden dort verschlüsselt gespeichert.
 #
+# Image-Tag: :latest bekommt jedes Update (Dockhand zeigt es an). Wer Updates bewusst einspielen
+# will, nimmt stattdessen den unveränderlichen Tag eines Builds, z. B. :sha-1a2b3c4 (siehe ghcr.io).
+#
 # Das Image ist privat (wie das Repository): In Dockhand die Registry ghcr.io mit deinem
 # GitHub-Benutzer und einem Token mit Recht "read:packages" hinterlegen.
 

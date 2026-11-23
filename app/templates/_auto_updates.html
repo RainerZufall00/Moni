@@ -20,6 +20,6 @@
   <p class="muted small">Protokoll: <code>/var/log/unattended-upgrades/unattended-upgrades.log</code></p>
   {% else %}
   <p class="small">Der Agent auf diesem Host ist zu alt, um das zu melden (v{{ host.agent_version or "1" }}). Einmal aktualisieren – der Token bleibt:</p>
-  {{ code("uu-" ~ host.id, "curl -fsSL " ~ host.moni_url ~ "/agent/moni-agent.sh | sudo tee /usr/local/sbin/moni-agent >/dev/null && sudo moni-agent") }}
+  {{ code("uu-" ~ host.id, agent_update_cmd(host.moni_url, host.agent_version or "1")) }}
   {% endif %}
 </section>

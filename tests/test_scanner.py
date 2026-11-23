@@ -61,14 +61,18 @@ def test_moni_uses_scanner_and_falls_back(cfg, monkeypatch):
     local = []
     monkeypatch.setattr(trivy, "execute", lambda *a, **k: local.append(a) or {"Results": []})
     try:
-        trivy.run_trivy(cfg, "alpine:3.20")
-        assert local and local[-1][4] == cfg.trivy_server
-        cfg.trivy_server = ""
+        # Standard: kein Trivy-Server → nie in Moni (bei den Zugangsdaten) scannen
+        assert cfg.trivy_server == ""
         try:
             trivy.run_trivy(cfg, "alpine:3.20")
             raise AssertionError("ohne Scanner und Server muss ein Fehler kommen")
         except trivy.TrivyError as exc:
             assert "moni-scanner" in str(exc)
+        assert not local
+        # Nur ausdrücklich gesetzt (alte Compose): Trivy-Client in Moni gegen den Trivy-Server
+        cfg.trivy_server = "http://trivy:4954"
+        trivy.run_trivy(cfg, "alpine:3.20")
+        assert local and local[-1][4] == cfg.trivy_server
     finally:
         trivy.scanner_transport = None
 

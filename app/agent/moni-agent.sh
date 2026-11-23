@@ -4,11 +4,12 @@
 # Konfiguration: /etc/moni-agent.conf (MONI_URL, MONI_TOKEN, MONI_APT_UPDATE)
 #
 #   moni-agent            einmal melden (läuft sonst über moni-agent.timer)
-#   moni-agent update     neueste Version von Moni holen (Konfiguration bleibt)
+#   moni-agent update <sha256>  neueste Version von Moni holen (Konfiguration bleibt);
+#                         die Prüfsumme steht in der Moni-Oberfläche beim Host
 #   moni-agent uninstall  Agent, Timer und Konfiguration entfernen
 set -eu
 
-AGENT_VERSION=2
+AGENT_VERSION=3
 CONF=/etc/moni-agent.conf
 
 if [ "${1:-}" = "uninstall" ]; then
@@ -31,8 +32,16 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 umask 077
 
 if [ "${1:-}" = "update" ]; then
-    # Nur von Hand aufgerufen: Moni kann den Agent nie von sich aus austauschen
+    # Nur von Hand aufgerufen: Moni kann den Agent nie von sich aus austauschen. Das neue Script
+    # läuft als root – deshalb Pflicht: die Prüfsumme aus der Moni-Oberfläche (HTTPS). So kann
+    # niemand im Netz dazwischen (z. B. bei http://) ein anderes Script unterschieben.
+    expected="${2:-}"
+    printf '%s' "$expected" | grep -Eq '^[0-9a-f]{64}$' \
+        || { echo "moni-agent: Aufruf: moni-agent update <sha256> (Prüfsumme aus der Moni-Oberfläche)" >&2; exit 1; }
     curl -fsS --max-time 60 "${MONI_URL%/}/agent/moni-agent.sh" >"$tmp/new"
+    actual=$(sha256sum "$tmp/new" | cut -d ' ' -f 1)
+    [ "$actual" = "$expected" ] \
+        || { echo "moni-agent: Prüfsumme stimmt nicht – Script NICHT installiert (erwartet $expected, erhalten $actual)" >&2; exit 1; }
     head -n 2 "$tmp/new" | grep -q "moni-agent" || { echo "moni-agent: unerwartete Antwort von $MONI_URL" >&2; exit 1; }
     sh -n "$tmp/new" || { echo "moni-agent: heruntergeladenes Script fehlerhaft" >&2; exit 1; }
     install -m 0755 "$tmp/new" /usr/local/sbin/moni-agent

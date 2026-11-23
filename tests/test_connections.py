@@ -220,3 +220,87 @@ def test_registries_saved_encrypted_and_passed_to_trivy(client, cfg, monkeypatch
     with session_factory()() as s:
         assert connections.load(s, cfg).registries == []
     assert trivy.registry_host("nginx:1") == "docker.io" and trivy.registry_host("ghcr.io/a/b") == "ghcr.io"
+
+
+def test_changed_url_drops_stored_credentials(client, cfg):
+    """Neue Adresse ohne neuen Token: der alte Token darf nicht an die neue Adresse gehen."""
+    sent = []
+
+    def recorder(request: httpx.Request) -> httpx.Response:
+        sent.append((request.url.host, request.headers.get("authorization", "")))
+        return httpx.Response(200, json={"data": [{"node": "pve", "status": "online"}]})
+
+    proxmox.transport = httpx.MockTransport(recorder)
+    try:
+        client.post("/einrichtung/proxmox", data={
+            "proxmox.url": "https://192.168.33.10:8006", "proxmox.token_id": "moni@pve!moni",
+            "proxmox.token": "geheim", "proxmox.verify_tls": "on"})
+        assert any("geheim" in auth for _, auth in sent)
+        sent.clear()
+        # Nur die Adresse geändert (auch die Token-ID, damit der ID-Sonderweg geprüft wird)
+        r = client.post("/einrichtung/proxmox", data={
+            "proxmox.url": "https://angreifer.example:8006", "proxmox.token_id": "other@pve!x",
+            "proxmox.token": "", "proxmox.verify_tls": "on"})
+    finally:
+        proxmox.transport = None
+    assert not any("geheim" in auth for _, auth in sent)
+    assert "Adresse geändert" in r.text
+    with session_factory()() as s:
+        assert connections.load(s, cfg).proxmox.token == ""
+
+    # Gleiche Adresse, nur TLS umgestellt: Token bleibt
+    conn = connections.Connections()
+    conn.homeassistant.url, conn.homeassistant.token = "http://192.168.33.40:8123", "alt"
+    same = connections.apply_form(conn, "homeassistant", {"homeassistant.url": "http://192.168.33.40:8123/",
+                                                           "homeassistant.token": ""})
+    assert same.homeassistant.token == "alt"
+    moved = connections.apply_form(conn, "homeassistant", {"homeassistant.url": "http://10.0.0.9:8123",
+                                                            "homeassistant.token": ""})
+    assert moved.homeassistant.token == ""
+    renewed = connections.apply_form(conn, "homeassistant", {"homeassistant.url": "http://10.0.0.9:8123",
+                                                              "homeassistant.token": "neu"})
+    assert renewed.homeassistant.token == "neu"
+
+
+def test_env_secrets_only_for_env_url(client, cfg):
+    """Docker-Secrets gelten nur für die Adresse aus der Umgebung, nicht für eine andere aus der UI."""
+    from app.settings import load_settings, save_settings
+
+    cfg.dockhand_url, cfg.dockhand_token = "http://dockhand:3000", SecretStr("env-token")
+    cfg.ntfy_token = SecretStr("env-ntfy")
+    with session_factory()() as s:
+        conn = connections.Connections()
+        conn.dockhand.url = "http://dockhand:3000"  # gleiche Adresse, z. B. nur TLS-Einstellung aus der UI
+        connections.save(s, cfg, conn)
+        assert connections.effective_config(s, cfg).dockhand_token.get_secret_value() == "env-token"
+        conn.dockhand.url = "http://angreifer.example:3000"
+        connections.save(s, cfg, conn)
+        eff = connections.effective_config(s, cfg)
+        assert eff.dockhand_token.get_secret_value() == "" and not eff.dockhand_configured
+        conn.dockhand.token = "ui-token"
+        connections.save(s, cfg, conn)
+        assert connections.effective_config(s, cfg).dockhand_token.get_secret_value() == "ui-token"
+
+        assert connections.effective_config(s, cfg).ntfy_token.get_secret_value() == "env-ntfy"
+        settings = load_settings(s)
+        settings.ntfy.url = "https://ntfy.angreifer.example"
+        save_settings(s, settings)
+        assert connections.effective_config(s, cfg).ntfy_token.get_secret_value() == ""
+
+
+def test_ntfy_url_change_drops_token(client, cfg, ntfy_calls):
+    client.post("/einrichtung/ntfy", data={"ntfy.url": "https://ntfy.example.org", "ntfy.topic": "homelab",
+                                           "general.ntfy_token": "tk_alt"})
+    assert ntfy_calls[-1].headers["authorization"] == "Bearer tk_alt"
+    client.post("/einrichtung/ntfy", data={"ntfy.url": "https://ntfy.angreifer.example", "ntfy.topic": "homelab",
+                                           "general.ntfy_token": ""})
+    assert "authorization" not in ntfy_calls[-1].headers and ntfy_calls[-1].url.host == "ntfy.angreifer.example"
+
+
+def test_open_login_warning(client, cfg):
+    assert "Jeder Benutzer in Pocket ID" not in client.get("/einrichtung").text  # Login abgeschaltet (Tests)
+    from app.web_setup import open_login
+
+    cfg2 = cfg.model_copy(update={"auth_disabled": False, "oidc_issuer": "https://id.example", "oidc_client_id": "x"})
+    assert open_login(cfg2)
+    assert not open_login(cfg2.model_copy(update={"oidc_allowed_groups": "moni-admins"}))

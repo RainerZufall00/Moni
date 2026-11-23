@@ -15,11 +15,13 @@ from app.db import get_session, session_factory
 from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source, recompute_all, refresh_tracker
 from app import guests, homeassistant, proxmox, rules, synology
 from app.hosts import AGENT_VERSION, AutoUpdates, auto_updates, default_interval, effective_interval, is_stale, release_known, set_token, valid_name
-from app.ingest import base_url
+from app.ingest import agent_update_command, base_url, install_command
 from app.models import FeedStatus, Host
 from app.scheduler import trigger_after_change
 from app.settings import AppSettings, load_settings
 from app.templating import templates
+
+templates.env.globals["agent_update_cmd"] = agent_update_command
 
 router = APIRouter(include_in_schema=False)
 
@@ -72,9 +74,6 @@ def host_view(host: Host, settings: AppSettings) -> HostView:
     return HostView(host, len(host.packages), security, open_cves, top, stale, interval, auto_updates(host))
 
 
-def install_command(moni_url: str, token: str, interval: int) -> str:
-    url = f"{moni_url.rstrip('/')}/agent/install.sh?interval={interval}"
-    return f"curl -fsSL '{url}' | sudo MONI_TOKEN={token} sh"
 
 
 def _ctx(request: Request, user: dict, **extra) -> dict:

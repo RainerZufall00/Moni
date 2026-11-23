@@ -51,6 +51,7 @@
     {% call step(2, "Push-Script installieren") %}
     <p>Auf <strong>{{ host.name }}</strong> ausführen. Der Token steckt im Befehl und wird <strong>nur jetzt</strong> angezeigt – gespeichert wird nur sein Hash.</p>
     {{ code("install-cmd", install_cmd) }}
+    {% include "_http_hint.html" %}
     <p class="muted small">Das Script legt <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (nur root lesbar) und einen systemd-Timer an und meldet sich sofort einmal. Entfernen: <code>sudo moni-agent uninstall</code>.</p>
     <details class="advanced">
       <summary>Kommt keine Meldung? Erreichbarkeit testen</summary>

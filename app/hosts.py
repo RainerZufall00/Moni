@@ -201,7 +201,7 @@ def apply_report(session: Session, host: Host, report: Report, now: datetime | N
 # Status
 # ---------------------------------------------------------------------------
 
-AGENT_VERSION = "2"
+AGENT_VERSION = "3"
 UNATTENDED_MAX_AGE = timedelta(days=3)
 
 
@@ -218,7 +218,7 @@ def auto_updates(host: Host, now: datetime | None = None) -> AutoUpdates | None:
         return None
     u = host.unattended
     if not u:
-        return AutoUpdates("unknown", "unbekannt – Agent zu alt, mit „moni-agent update“ aktualisieren")
+        return AutoUpdates("unknown", "unbekannt – Agent zu alt, bitte aktualisieren")
     if u.get("installed") != "1":
         return AutoUpdates("missing", "nicht installiert")
     if u.get("enabled") != "1" or u.get("timer") in ("disabled", "masked"):

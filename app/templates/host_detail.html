@@ -33,6 +33,7 @@
   <h2 id="install-title">{% if created %}Host angelegt – jetzt das Push-Script installieren{% else %}Neuer Token erzeugt{% endif %}</h2>
   <p class="small">Auf <strong>{{ host.name }}</strong> ausführen. Der Token wird <strong>nur jetzt</strong> angezeigt; gespeichert wird nur sein Hash.{% if rotated %} Der alte Token ist ab sofort ungültig.{% endif %}</p>
   <pre class="code" id="install-cmd">{{ install_cmd }}</pre>
+  {% include "_http_hint.html" %}
   <div class="btn-row">
     <button type="button" class="btn btn-primary" data-copy="#install-cmd">{{ icon("copy", 16) }} Befehl kopieren</button>
   </div>
@@ -157,7 +158,8 @@
       </div>
       {% if host.agent_version and host.agent_version < agent_version %}
       <p class="small text-med">Neue Agent-Version {{ agent_version }} verfügbar. Auf dem Host ausführen (Token bleibt):</p>
-      {{ code("agent-update", "sudo moni-agent update" if host.agent_version >= "2" else "curl -fsSL " ~ host.moni_url ~ "/agent/moni-agent.sh | sudo tee /usr/local/sbin/moni-agent >/dev/null && sudo moni-agent") }}
+      {{ code("agent-update", agent_update_cmd(host.moni_url, host.agent_version)) }}
+      <p class="muted small">Der Befehl prüft das neue Script per Prüfsumme, bevor es als root läuft.</p>
       {% endif %}
       <p class="muted small">Entfernen auf dem Host: <code>sudo moni-agent uninstall</code></p>
     </section>

@@ -64,7 +64,9 @@ class Config(BaseSettings):
     dockhand_verify_tls: bool = True
     # Eigener Scanner-Container (python -m app.scanner); leer = Trivy-Client in Moni
     scanner_url: str = "http://scanner:8000"
-    trivy_server: str = "http://trivy:4954"  # nur für den Weg ohne Scanner-Container
+    # Nur für alte Compose ohne Scanner-Container: Trivy-Client in Moni gegen diesen Trivy-Server.
+    # Leer (Standard) = nie in Moni scannen – dort liegen die Zugangsdaten.
+    trivy_server: str = ""
     trivy_bin: str = "trivy"
     trivy_cache_dir: str = "/tmp/trivy-cache"
     scans_per_run: int = Field(default=20, description="Höchstzahl Trivy-Scans je Abfrage (Registry-Limits)")

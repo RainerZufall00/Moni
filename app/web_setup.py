@@ -202,7 +202,13 @@ def overview(request: Request, db: Session) -> dict:
              for key, meta in SETUP.items()}
     groups = [(title, [i for i in items.values() if i["group"] == g]) for g, title in GROUPS]
     sources_ok = [i for i in items.values() if i["group"] == "sources" and i["status"].configured]
-    return {"setup_groups": groups, "setup_items": items, "sources_configured": len(sources_ok)}
+    return {"setup_groups": groups, "setup_items": items, "sources_configured": len(sources_ok),
+            "open_login": open_login(base)}
+
+
+def open_login(cfg: Config) -> bool:
+    """Login ohne Gruppenbeschränkung: jeder Pocket-ID-Benutzer hat volle Rechte in Moni."""
+    return cfg.oidc_configured and not cfg.auth_disabled and not cfg.allowed_groups
 
 
 # ---------------------------------------------------------------------------
@@ -301,14 +307,14 @@ def setup_source(key: str, request: Request, user: dict = Depends(current_user),
     return _render(request, "setup_source.html", _page_ctx(request, db, key, user))
 
 
-def _proxmox_token(form: dict, current: connections.Connections) -> dict:
+def _proxmox_token(form: dict, current: connections.Connections, moved: bool = False) -> dict:
     """Token-ID und Geheimnis zum Proxmox-Token „id=geheimnis“ zusammensetzen."""
     token_id = form.pop("proxmox.token_id", "").strip() or PVE_TOKEN_ID
     secret = form.get("proxmox.token", "").strip()
     old = current.proxmox.token
     if secret and "=" not in secret:
         form["proxmox.token"] = f"{token_id}={secret}"
-    elif not secret and "=" in old and old.split("=", 1)[0] != token_id:
+    elif not secret and not moved and "=" in old and old.split("=", 1)[0] != token_id:
         form["proxmox.token"] = f"{token_id}={old.split('=', 1)[1]}"  # nur die ID geändert
     return form
 
@@ -322,11 +328,14 @@ async def _save_and_check(request: Request, db: Session, key: str) -> tuple[bool
 
     if key == "ntfy":
         settings = load_settings(db)
+        before = (settings.ntfy.url or base.ntfy_url).rstrip("/")
         try:
             settings.ntfy = NtfySettings(url=form.get("ntfy.url", ""), topic=form.get("ntfy.topic", "").strip())
             updated = connections.apply_form(current, "general", form)
         except ValidationError as exc:
             return False, "; ".join(e["msg"].removeprefix("Value error, ") for e in exc.errors())
+        if (settings.ntfy.url or base.ntfy_url).rstrip("/") != before and not form.get("general.ntfy_token", "").strip():
+            updated.ntfy_token = ""  # Token gehört zum bisherigen Server
         save_settings(db, settings)
         connections.save(db, base, updated)
         eff = connections.effective_config(db, base)
@@ -380,12 +389,13 @@ async def _save_and_check(request: Request, db: Session, key: str) -> tuple[bool
             msg += " – fehlgeschlagene Image-Scans laufen jetzt erneut."
         return ok, msg
 
+    moved = connections.url_moved(current, key, form, base)
     if key == "proxmox":
-        form = _proxmox_token(form, current)
+        form = _proxmox_token(form, current, moved)
     try:
         updated = current
         if key in API_SOURCES:
-            updated = connections.apply_form(updated, key, form)
+            updated = connections.apply_form(updated, key, form, base)
         if key in ("nvd", "dockhand"):  # NVD-Key bzw. Trivy-Einstellungen
             updated = connections.apply_form(updated, "general", form)
     except ValidationError as exc:
@@ -395,6 +405,10 @@ async def _save_and_check(request: Request, db: Session, key: str) -> tuple[bool
         trigger_after_change(base, delay=1)
     eff = connections.effective_config(db, base)
     ok, msg = await run_in_threadpool(connections.check, key, eff)
+    if moved and not ok and not _configured(key, eff):
+        what = "das Passwort" if key == "synology" else "den Token"
+        msg = (f"Adresse geändert – aus Sicherheitsgründen gelten gespeicherte Zugangsdaten nur für die "
+               f"bisherige Adresse. Bitte {what} für die neue Adresse eintragen.")
     if ok and key in API_SOURCES:
         trigger_poll(key, base)
         msg = msg.removeprefix("Verbunden – ") + " – die erste Abfrage läuft im Hintergrund."
