@@ -97,6 +97,7 @@ class Host(Base):
     agent_version: Mapped[str] = mapped_column(String(16), default="")
     stale_notified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     installed_names: Mapped[list | None] = mapped_column(JSON, nullable=True)  # Synology: installierte Pakete
+    installed_versions: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # Synology: {"dsm": …, Paket: Version}
 
     packages: Mapped[list["HostPackage"]] = relationship(
         back_populates="host", cascade="all, delete-orphan", order_by="HostPackage.name"
@@ -375,3 +376,6 @@ class SynologyAdvisory(Base):
     summary: Mapped[str] = mapped_column(Text, default="")
     cves: Mapped[list] = mapped_column(JSON, default=list)
     not_affected: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Tabelle „Affected Products“ der Detailseite: [{product, severity, status, fixed: [..], note}]
+    affected: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    details_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

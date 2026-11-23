@@ -115,12 +115,21 @@
       <h2>Synology-Sicherheitshinweise</h2>
       {% if advisories %}
       <ul class="feed">
-        {% for a, hits in advisories %}
-        <li><a href="{{ a.link | safe_url }}" target="_blank" rel="noopener noreferrer" class="mono">{{ a.id }}</a> <span class="small">{{ hits | join(", ") }}</span><span class="muted small">{{ a.published | local_dt }}{% if a.cves %} · {{ a.cves[:3] | join(", ") }}{% endif %}</span></li>
+        {% for a, res in advisories %}
+        <li>
+          <span><a href="{{ a.link | safe_url }}" target="_blank" rel="noopener noreferrer" class="mono">{{ a.id }}</a>
+            {% if res.state == "affected" %}<span class="badge badge-crit">betroffen</span>
+            {% elif res.state == "ongoing" %}<span class="badge badge-high">noch kein Patch</span>
+            {% elif res.state == "unknown" %}<span class="badge badge-med">nicht prüfbar</span>
+            {% elif res.state == "pending" %}<span class="badge badge-neutral">wird geprüft</span>
+            {% else %}<span class="badge badge-ok">aktuell</span>{% endif %}</span>
+          {% for line in res.lines %}<span class="small">{{ line }}</span>{% endfor %}
+          <span class="muted small">{{ a.published | local_dt }}{% if a.cves %} · {{ a.cves[:3] | join(", ") }}{% endif %}</span>
+        </li>
         {% endfor %}
       </ul>
       {% else %}<p class="muted small">Keine Hinweise der letzten 12 Monate zu DSM oder installierten Paketen.</p>{% endif %}
-      <p class="muted small">Gemeldet wird per Push, was in den letzten 30 Tagen neu ist. Ohne Versionslogik – prüfe im Hinweis, ob deine Version betroffen ist.</p>
+      <p class="muted small">Moni vergleicht die Tabelle „Affected Products“ jedes Hinweises mit deiner DSM- und Paketversion. Gemeldet wird, was in den letzten 30 Tagen erschienen ist und dich betrifft.</p>
     </section>
     {% elif host.kind == "homeassistant" %}
     <section class="card card-pad">

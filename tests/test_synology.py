@@ -31,8 +31,18 @@ DSM = {
 }
 
 
+FIX = Path(__file__).parent / "fixtures"
+DETAILS = {n: (FIX / f"synology_sa_26_{n}.html").read_text(encoding="utf-8") for n in ("19", "21")}  # echte Tabellen
+
+
 def handler(request: httpx.Request) -> httpx.Response:
     if request.url.host == "www.synology.com":
+        if "/support/security/Synology_SA_" in request.url.path:  # wie bei Synology: Weiterleitung
+            return httpx.Response(301, headers={"location": str(request.url).replace(
+                "/support/security/", "/security/advisory/")})
+        if "/security/advisory/Synology_SA_26_" in request.url.path:
+            page = DETAILS.get(request.url.path.rsplit("_", 1)[-1])
+            return httpx.Response(200, text=page) if page else httpx.Response(200, text="<html>ohne Tabelle</html>")
         return httpx.Response(200, text=RSS, headers={"content-type": "text/xml"})
     form = dict(x.split("=", 1) for x in request.content.decode().split("&"))
     key = f"{form['api']}.{form['method']}"
@@ -77,11 +87,58 @@ def test_poll_updates_and_relevant_advisories(syno):
         rel = synology.relevant(s, host)
         ids = [a.id for a, _ in rel]
         assert ids and all(a.published >= NOW.replace(day=1, month=10) for a, _ in rel)
-        products = {p for _, hits in rel for p in hits}
-        assert products
-        for p in products:  # nur DSM oder installierte Pakete
-            norm = synology.normalize_product(p)
-            assert norm.startswith("dsm") or norm in host.installed_names, p
+        for a, _ in rel:  # nur DSM oder installierte Pakete
+            assert synology.matches(a, set(host.installed_names)), a.id
+        # Detailseiten gelesen und gegen DSM 7.2.2-72806 Update 3 bewertet (echte Tabellen)
+        res = {a.id: r for a, r in rel}
+        assert res["Synology-SA-26:19"].state == "affected"
+        assert "behoben ab 7.2.2-72806-10" in res["Synology-SA-26:19"].lines[0]
+        assert res["Synology-SA-26:21"].state == "ongoing" and "7.3.2-86009-6" in res["Synology-SA-26:21"].fix
+
+
+def test_up_to_date_dsm_is_not_reported(syno, ntfy_calls):
+    """DSM auf dem Stand der Fixes → keine Funde, kein Push; die Seite zeigt „aktuell“."""
+    DSM["SYNO.DSM.Info.getinfo"] = {"model": "DS920+", "version_string": "DSM 7.3.2-86009 Update 6"}
+    try:
+        with session_factory()() as s:
+            synology.poll(s, syno)
+            host = s.query(Host).filter_by(kind="synology").one()
+            res = {a.id: r for a, r in synology.relevant(s, host)}
+            assert res["Synology-SA-26:19"].state == "ok" and res["Synology-SA-26:21"].state == "ok"
+            dsm = [f for f in rules.all_findings(s) if f.kind == "dsm"]
+            assert not [f for f in dsm if f.cve in ("Synology-SA-26:19", "Synology-SA-26:21")]
+            asyncio.run(rules.evaluate(s, syno))
+    finally:
+        DSM["SYNO.DSM.Info.getinfo"] = {"model": "DS920+", "version_string": "DSM 7.2.2-72806 Update 3"}
+    titles = [json.loads(c.content)["title"] for c in ntfy_calls]
+    assert not any("SA-26:19" in json.loads(c.content)["message"] for c in ntfy_calls), titles
+
+
+def test_assess_rules():
+    def row(product, status, fixed=()):
+        return {"product": product, "severity": "Critical", "status": status, "fixed": list(fixed), "note": ""}
+
+    def check(version, rows, products=("DSM",)):
+        host = Host(name="nas", kind="synology", installed_names=["photos"],
+                    installed_versions={"dsm": version, "photos": "1.7.0-0794"})
+        a = SynologyAdvisory(id="x", title="", products=list(products), link="", affected=rows)
+        return synology.assess(a, host)
+
+    two = [row("DSM 7.2", "fixed", ["7.2.2-72806-10", "7.2.1-69057-13"])]
+    assert check("DSM 7.2.1-69057 Update 13", two).state == "ok"  # älterer Zweig, aber gepatcht
+    assert check("DSM 7.2.1-69057 Update 12", two).state == "affected"
+    assert check("DSM 7.2.2-72806 Update 9", two).state == "affected"
+    assert check("DSM 7.2.0-64570", two).state == "affected"  # Zweig ohne eigenen Fix
+    assert check("DSM 7.3.2-86009", two).state == "ok"  # Zeile gilt nur für 7.2
+    assert check("DSM 7.2.2-72806", [row("DSM 7.2", "ongoing")]).notify is False  # nichts einzuspielen
+    assert check("DSM 7.2.2-72806", [row("DSM Enterprise 1.0", "fixed", ["1.0.1-1000"])]).state == "ok"
+    photos = [row("Synology Photos 1.7", "fixed", ["1.7.1-0796"])]
+    assert check("DSM 7.2.2-72806", photos, ("Synology Photos",)).state == "affected"
+    assert check("DSM 7.2.2-72806", [], ("DSM",)).state == "pending"  # Detailseite noch nicht gelesen
+    from datetime import datetime as dt
+    host = Host(name="nas", kind="synology", installed_names=[], installed_versions={"dsm": "DSM 7.2.2-72806"})
+    a = SynologyAdvisory(id="x", title="", products=["DSM"], link="", affected=None, details_at=dt.now(UTC))
+    assert synology.assess(a, host).state == "unknown" and synology.assess(a, host).notify  # nicht lesbar → melden
 
 
 def test_dsm_advisory_push_once(syno, ntfy_calls):

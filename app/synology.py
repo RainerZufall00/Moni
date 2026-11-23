@@ -7,14 +7,26 @@ DSM-API (eigener Account nur für Moni; Admin-Rechte nötig, 2FA aus):
 - ``SYNO.Core.Package`` list                – installierte Pakete
 - ``SYNO.Core.Package.Server`` list         – Paketkatalog (neuere Versionen)
 
-Sicherheitshinweise (keine Versionslogik): neue Einträge im RSS, die DSM oder ein installiertes
-Paket nennen, werden gemeldet – nur aus den letzten 30 Tagen, damit der erste Start nicht den
-ganzen Altbestand meldet. Einträge „None of Synology's products are affected“ werden ignoriert.
+Sicherheitshinweise: Einträge im RSS, die DSM oder ein installiertes Paket nennen. Für jeden lädt
+Moni die Detailseite und liest die Tabelle „Affected Products“ (Produkt, Schwere, „Upgrade to
+7.2.2-72806-10 or above“ / „OnGoing“ / „Not affected“) und vergleicht sie mit der installierten
+DSM- bzw. Paketversion:
+
+- installierte Version älter als der Fix → betroffen (Fund, Push)
+- „OnGoing“ mit empfohlener Version (z. B. Wechsel auf DSM 7.3) → betroffen, Empfehlung als Fix
+- „OnGoing“ ohne Empfehlung → nur Anzeige und Bericht (es gibt nichts einzuspielen)
+- Version aktuell, „Not affected“ oder Zweig nicht aufgeführt → nicht betroffen
+- Detailseite nicht lesbar → wie bisher: gemeldet, mit Hinweis „Version nicht prüfbar“
+
+Gemeldet wird nur, was in den letzten 30 Tagen veröffentlicht wurde, damit der erste Start nicht
+den ganzen Altbestand meldet. Einträge „None of Synology's products are affected“ werden ignoriert.
 """
 
+import html
 import logging
 import re
 import secrets
+from dataclasses import dataclass, field
 import xml.etree.ElementTree as ET
 from datetime import timedelta
 from email.utils import parsedate_to_datetime
@@ -87,7 +99,12 @@ def refresh_rss(session: Session) -> FeedStatus:
         if not items:
             raise ValueError("RSS ohne Einträge – Format geändert?")
         for a in items:
-            session.merge(SynologyAdvisory(**a))
+            row = session.get(SynologyAdvisory, a["id"])
+            if row is None:
+                session.add(SynologyAdvisory(**a))
+            else:  # Details (Tabelle) behalten
+                for k, v in a.items():
+                    setattr(row, k, v)
         status.entries = len(items)
         status.updated_at = utcnow()
         status.error = None
@@ -103,14 +120,168 @@ def normalize_product(name: str) -> str:
     return re.sub(r"^synology\s+", "", name).strip()
 
 
+def _is_dsm(norm: str) -> bool:
+    """„DSM“ oder „DSM 7.2“ – nicht „DSM UC“ oder „DSM Enterprise“."""
+    return norm == "dsm" or re.fullmatch(r"dsm \d+(\.\d+)*", norm) is not None
+
+
 def matches(advisory: SynologyAdvisory, installed: set[str]) -> list[str]:
     """Welche Produkte des Hinweises betreffen diese NAS? (DSM oder installiertes Paket)"""
     hits = []
     for product in advisory.products:
         norm = normalize_product(product)
-        if norm == "dsm" or norm.startswith("dsm ") or norm in installed:
+        if _is_dsm(norm) or norm in installed:
             hits.append(product)
     return hits
+
+
+# ---------------------------------------------------------------------------
+# Detailseite: betroffene Versionen
+# ---------------------------------------------------------------------------
+
+FIX_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?-(\d+)(?:-(\d+))?")
+INSTALLED_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?-(\d+)(?:\s*Update\s*(\d+))?", re.I)
+DETAIL_PREFIX = "https://www.synology.com/"
+
+
+def parse_version(text: str, installed: bool = False) -> tuple | None:
+    """'DSM 7.2.2-72806 Update 3' bzw. '7.2.2-72806-3' → (7, 2, 2, 72806, 3)."""
+    m = (INSTALLED_RE if installed else FIX_RE).search(text or "")
+    return tuple(int(g or 0) for g in m.groups()) if m else None
+
+
+def _cell(raw: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", raw))).strip()
+
+
+def parse_affected(page: str) -> list[dict]:
+    start = page.find("Affected Products")
+    if start < 0:
+        return []
+    table = page[start:page.find("</table>", start)]
+    rows = []
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.S):
+        cells = [_cell(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
+        if len(cells) < 3 or not cells[0]:
+            continue
+        product, severity, fixed = cells[:3]
+        low = fixed.lower()
+        if "not affected" in severity.lower() or "not affected" in low:
+            status = "not_affected"
+        elif low.startswith("ongoing"):
+            status = "ongoing"
+        elif FIX_RE.search(fixed):
+            status = "fixed"
+        else:
+            status = "unknown"
+        rows.append({"product": product[:80], "severity": severity[:40], "status": status,
+                     "fixed": [m.group(0) for m in FIX_RE.finditer(fixed)][:6], "note": fixed[:200]})
+    return rows
+
+
+def refresh_details(session: Session, limit: int = 15) -> int:
+    """Detailseiten der Hinweise laden, die DSM oder ein installiertes Paket betreffen könnten.
+    Einmalig; Hinweise mit „OnGoing“ alle 12 Stunden erneut (Synology ergänzt dann den Fix)."""
+    now = utcnow()
+    installed: set[str] = set()
+    for host in session.scalars(select(Host).where(Host.kind == "synology")):
+        installed |= set(host.installed_names or [])
+    done = 0
+    for a in session.scalars(select(SynologyAdvisory).order_by(SynologyAdvisory.published.desc())):
+        if done >= limit:
+            break
+        if a.not_affected or not a.link.startswith(DETAIL_PREFIX) or not matches(a, installed):
+            continue
+        if a.published and a.published < now - timedelta(days=365):
+            continue
+        ongoing = any(r.get("status") == "ongoing" for r in a.affected or [])
+        if a.details_at and not ((ongoing or a.affected is None) and now - a.details_at > timedelta(hours=12)):
+            continue
+        a.details_at = now
+        done += 1
+        try:
+            with httpx.Client(transport=transport, timeout=30, follow_redirects=True,
+                              headers={"User-Agent": "moni-homelab-dashboard"}) as c:
+                resp = c.get(a.link)
+                resp.raise_for_status()
+            rows = parse_affected(resp.text)
+            a.affected = rows or None
+            if not rows:
+                log.info("Synology %s: keine Tabelle „Affected Products“ gefunden", a.id)
+        except httpx.HTTPError as exc:
+            log.info("Synology %s: Detailseite nicht abrufbar (%s)", a.id, exc)
+    session.commit()
+    return done
+
+
+@dataclass
+class Assessment:
+    state: str  # affected | ongoing | unknown | pending | ok
+    lines: list[str] = field(default_factory=list)  # je betroffenem Produkt eine Zeile
+    fix: str = ""  # für Fund und Push
+
+    @property
+    def notify(self) -> bool:
+        return self.state in ("affected", "unknown") or (self.state == "ongoing" and bool(self.fix))
+
+
+STATE_RANK = {"affected": 0, "ongoing": 1, "unknown": 2, "pending": 3, "ok": 4}
+
+
+def _is_fixed(inst: tuple, fixes: list[tuple]) -> bool:
+    same = [f for f in fixes if f[:3] == inst[:3]]  # gleicher Zweig, z. B. 7.2.2
+    return inst >= min(same) if same else inst >= max(fixes)
+
+
+def assess(advisory: SynologyAdvisory, host: Host) -> Assessment:
+    installed = set(host.installed_names or [])
+    hits = matches(advisory, installed)
+    if not advisory.affected and advisory.details_at is None:
+        return Assessment("pending", [f"{', '.join(hits)}: Detailseite wird noch gelesen"])
+    if not advisory.affected:
+        return Assessment("unknown", [", ".join(hits)], f"{', '.join(hits)} – Version nicht prüfbar, Hinweis lesen")
+    versions = host.installed_versions or {}
+    results: list[tuple[str, str, str]] = []
+    for row in advisory.affected:
+        norm = normalize_product(row["product"])
+        m = re.fullmatch(r"(.*?)\s*(\d+(?:\.\d+)*)", norm)
+        base, branch = (m.group(1).strip(), tuple(int(x) for x in m.group(2).split("."))) if m else (norm, ())
+        if base == "dsm":
+            text, is_dsm = versions.get("dsm", ""), True
+        elif base in installed:
+            text, is_dsm = versions.get(base, ""), False
+        else:
+            continue
+        inst = parse_version(text, installed=is_dsm)
+        if inst is None:
+            if not branch:
+                results.append(("unknown", f"{row['product']}: installierte Version unbekannt", ""))
+            continue
+        if branch and inst[:len(branch)] != branch:
+            continue  # anderer Zweig, z. B. Zeile „DSM 7.3“ bei DSM 7.2
+        shown = text.removeprefix("DSM ").strip()
+        if row["status"] == "not_affected":
+            results.append(("ok", f"{row['product']}: nicht betroffen", ""))
+        elif row["status"] == "ongoing":
+            rec = row["fixed"][0] if row["fixed"] else ""
+            line = f"{row['product']}: noch kein Patch" + (f" – Synology empfiehlt {rec}" if rec else "")
+            results.append(("ongoing", line, f"Wechsel auf {rec} empfohlen (kein Patch für {row['product']})" if rec else ""))
+        elif row["status"] == "fixed":
+            fixes = [v for v in (parse_version(f) for f in row["fixed"]) if v]
+            if _is_fixed(inst, fixes):
+                results.append(("ok", f"{row['product']}: {shown} ist aktuell (behoben ab {', '.join(row['fixed'])})", ""))
+            else:
+                target = next((f for f, p in zip(row["fixed"], fixes) if p[:3] == inst[:3]), row["fixed"][-1])
+                results.append(("affected", f"{row['product']}: {shown} betroffen – behoben ab {target}",
+                                f"{row['product']} auf {target} aktualisieren"))
+        else:
+            results.append(("unknown", f"{row['product']}: {row['note'] or 'unklar'}", ""))
+    if not results:
+        return Assessment("ok", [f"{', '.join(hits)}: deine Version ist nicht aufgeführt"])
+    state = min((r[0] for r in results), key=STATE_RANK.get)
+    fixes = [r[2] for r in results if r[0] == state and r[2]]
+    fix = "; ".join(fixes) or (f"{', '.join(hits)} – Hinweis lesen" if state == "unknown" else "")
+    return Assessment(state, [r[1] for r in results], fix)
 
 
 # ---------------------------------------------------------------------------
@@ -235,6 +406,12 @@ def apply(session: Session, data: dict) -> Host:
     names = {normalize_product(p.get("name") or p.get("dname") or p.get("id") or "")
              for p in data["installed"].get("packages") or []}
     host.installed_names = sorted(n for n in names if n)  # für den Abgleich mit dem RSS
+    versions = {"dsm": version}
+    for p in data["installed"].get("packages") or []:
+        name = normalize_product(p.get("name") or p.get("dname") or p.get("id") or "")
+        if name and p.get("version"):
+            versions[name] = str(p["version"])[:64]
+    host.installed_versions = versions
     session.commit()
     return host
 
@@ -253,6 +430,7 @@ def poll(session: Session, cfg: Config) -> list[str]:
         session.commit()
         log.warning("Synology: %s", exc)
         return [str(exc)]
+    refresh_details(session)
     return []
 
 
@@ -261,26 +439,28 @@ def poll(session: Session, cfg: Config) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def relevant(session: Session, host: Host, days: int = RECENT_DAYS) -> list[tuple[SynologyAdvisory, list[str]]]:
+def relevant(session: Session, host: Host, days: int = RECENT_DAYS) -> list[tuple[SynologyAdvisory, Assessment]]:
+    """Hinweise zu DSM oder installierten Paketen mit Bewertung gegen die installierten Versionen."""
     installed = set(host.installed_names or [])
     since = utcnow() - timedelta(days=days)
     out = []
     for a in session.scalars(select(SynologyAdvisory).order_by(SynologyAdvisory.published.desc())):
         if a.not_affected or (a.published and a.published < since):
             continue
-        hits = matches(a, installed)
-        if hits:
-            out.append((a, hits))
+        if matches(a, installed):
+            out.append((a, assess(a, host)))
     return out
 
 
 def dsm_findings(session: Session) -> list[Finding]:
     findings = []
     for host in session.scalars(select(Host).where(Host.kind == "synology", Host.last_seen_at.is_not(None))):
-        for a, hits in relevant(session, host):
+        for a, res in relevant(session, host):
+            if not res.notify:
+                continue  # aktuell, nicht betroffen oder noch nichts einzuspielen
             findings.append(Finding(
                 subject=f"host:{host.id}", subject_name=host.name, url=f"/systeme/{host.id}", stage=host.stage,
-                cve=a.id, fix=", ".join(hits), first_seen=a.published or utcnow(), kind="dsm",
+                cve=a.id, fix=res.fix, first_seen=a.published or utcnow(), kind="dsm",
                 description=a.summary[:300], extra={"link": a.link, "cves": a.cves},
             ))
     return findings
@@ -291,8 +471,11 @@ def report_sections(session: Session, s) -> list:
 
     section = ReportSection(f"Synology-Sicherheitshinweise (letzte {RECENT_DAYS} Tage)")
     for host in session.scalars(select(Host).where(Host.kind == "synology", Host.last_seen_at.is_not(None))):
-        for a, hits in relevant(session, host):
-            section.lines.append(f"{host.name}: {a.id} – {', '.join(hits)}")
+        for a, res in relevant(session, host):
+            if res.state in ("ok", "pending"):
+                continue
+            prefix = {"ongoing": "noch kein Patch – ", "unknown": "Version nicht prüfbar – "}.get(res.state, "")
+            section.lines.append(f"{host.name}: {a.id} – {prefix}{'; '.join(res.lines)}")
     return [section]
 
 
