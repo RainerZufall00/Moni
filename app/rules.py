@@ -111,6 +111,18 @@ def high_risk(f: Finding, s: AppSettings) -> bool:
     )
 
 
+def report_reason(f: Finding, s: AppSettings) -> str:
+    """Warum ein Fund mit hoher Bewertung nur im Bericht landet (für die Anzeige)."""
+    rule = s.rules.high_risk
+    scored = (f.cvss is not None and f.cvss >= rule.cvss_min) or (
+        f.epss is not None and f.epss * 100 >= rule.epss_min_percent)
+    if scored and rule.enabled and f.stage not in rule.stages:
+        return f"Stufe {f.stage} – Sofort-Push nur bei Stufe {'/'.join(map(str, rule.stages)) or '–'}"
+    if scored and not rule.enabled:
+        return "Regel „Hohes Risiko“ ist aus"
+    return ""
+
+
 def instant_level(f: Finding, s: AppSettings) -> str | None:
     if f.kev and s.rules.kev.enabled:
         return "kev"

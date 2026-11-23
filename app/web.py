@@ -103,6 +103,7 @@ def dashboard(request: Request, user: dict = Depends(current_user), db: Session 
         "stand": stand, "views": views, "findings": findings[:60], "more": max(0, len(findings) - 60),
         "states": data["states"], "classify": lambda f: rules.classify(f, settings),
         "instant": lambda f: rules.instant_level(f, settings),
+        "report_reason": lambda f: rules.report_reason(f, settings),
         "stage_short": STAGE_SHORT, "stage_badge": STAGE_BADGE,
         "urgency_label": URGENCY_LABEL, "urgency_badge": URGENCY_BADGE,
     })

@@ -253,3 +253,16 @@ def test_report_has_critical_section(setup_host, client, ntfy_calls):
     client.post("/einstellungen/bericht-senden")
     msg = json.loads(ntfy_calls[-1].content)["message"]
     assert "Offen und kritisch" in msg and "**vps-1** CVE-2026-0001 (KEV)" in msg
+
+
+def test_report_reason_explains_stage():
+    from datetime import UTC, datetime
+
+    from app.rules import Finding, report_reason
+    from app.settings import AppSettings
+
+    f = Finding(subject="host:1", subject_name="proxmox", url="/", stage=4, cve="CVE-2026-99590",
+                fix="linux 6.12.118-1", first_seen=datetime.now(UTC), cvss=9.8, epss=0.002)
+    assert report_reason(f, AppSettings()) == "Stufe 4 – Sofort-Push nur bei Stufe 1/2"
+    f.stage = 1
+    assert report_reason(f, AppSettings()) == ""

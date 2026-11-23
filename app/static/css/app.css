@@ -639,3 +639,5 @@ details.card > summary { list-style: revert; }
 .reg-list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
 .reg-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
 .reg-row + .reg-row { border-top: 1px solid var(--border); }
+.push-why { display: block; font-size: 11px; white-space: normal; }
+.push-why a { color: inherit; text-decoration: underline dotted; }
