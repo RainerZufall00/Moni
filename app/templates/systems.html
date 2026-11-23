@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, page_head, empty_state %}
 {% block content %}
-{% call page_head("Systeme", "Debian-Hosts per Push-Script, Proxmox per API; Synology und Home Assistant folgen") %}
-<a class="btn btn-primary" href="/systeme/neu">{{ icon("plus", 16) }} Host hinzufügen</a>
+{% call page_head("Systeme", "Debian-Hosts per Push-Script; Proxmox, Home Assistant und Synology per API") %}
+<a class="btn" href="/einrichtung">Quellen verbinden</a>
+<a class="btn btn-primary" href="/systeme/neu">{{ icon("plus", 16) }} Debian-Host</a>
 {% endcall %}
 
 <section class="card">

@@ -1,0 +1,56 @@
+{% from "_setup_macros.html" import step, text, secret, verify, check_step %}
+{% set d = conn.dockhand %}
+<div class="setup-needs">
+  <div>
+    <h2 class="needs-title">Das brauchst du</h2>
+    <ul class="needs">
+      <li>Einen Administrator-Zugang zu Dockhand</li>
+      <li>Die Adresse, z. B. <code>http://192.168.33.222:3000</code></li>
+    </ul>
+  </div>
+  <div>
+    <h2 class="needs-title">Das liest Moni</h2>
+    <ul class="needs">
+      <li>Container, Images und Update-Status aus Dockhand</li>
+      <li>Trivy vergleicht laufendes und neues Image – gemeldet wird, was das Update behebt</li>
+    </ul>
+  </div>
+</div>
+<ol class="steps">
+  {% call step(1, "API-Token erzeugen") %}
+  <ol class="howto">
+    <li>In Dockhand einen eigenen Benutzer <code>moni</code> anlegen</li>
+    <li>Als <code>moni</code> anmelden und im Benutzerprofil einen API-Token erzeugen</li>
+    <li>Den Token kopieren – er wird meist nur einmal angezeigt</li>
+  </ol>
+  <p class="muted small">In der freien Dockhand-Version hat jeder Token Adminrechte. Moni ruft ausschließlich lesende Endpunkte (GET) auf.</p>
+  {% endcall %}
+
+  {% call step(2, "Adresse und Token eintragen") %}
+  {{ text("dockhand", "url", "Adresse", d.url, env.dockhand_url, "http://192.168.33.222:3000", "url") }}
+  {{ secret("dockhand", "token", "API-Token", d.token, env.dockhand_token) }}
+  {{ verify("dockhand", d, env.dockhand_verify_tls, "Nur bei https relevant.") }}
+  <details class="advanced">
+    <summary>Erweitert: Token-Header und Trivy</summary>
+    <div class="advanced-body">
+      <div class="field-row">
+        {{ text("dockhand", "auth_header", "Header für den Token", d.auth_header, env.dockhand_auth_header) }}
+        {{ text("dockhand", "auth_prefix", "Präfix", d.auth_prefix, env.dockhand_auth_prefix) }}
+      </div>
+      <div class="field-row">
+        {{ text("general", "trivy_server", "Trivy-Server", conn.trivy_server, env.trivy_server) }}
+        {{ text("general", "scans_per_run", "Image-Scans je Abfrage", conn.scans_per_run or "", env.scans_per_run, type="number",
+                hint="Begrenzt die Abrufe bei Docker Hub") }}
+      </div>
+    </div>
+  </details>
+  {% endcall %}
+
+  {% call check_step(3) %}
+  <p class="muted small">Moni fragt Dockhand einmal ab; die Container erscheinen danach unter „Container“. Die Image-Scans laufen nach und nach.</p>
+  {% endcall %}
+
+  {% call step(4, "Doppelte Meldungen vermeiden", optional=True) %}
+  <p>In Dockhand die eigenen Benachrichtigungen für Updates und CVEs abschalten – sonst kommt alles doppelt.</p>
+  {% endcall %}
+</ol>

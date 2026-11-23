@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, page_head %}
+{% block content %}
+<nav aria-label="Brotkrumen" class="crumbs"><a href="/einstellungen">Einstellungen</a> <span aria-hidden="true">/</span> <span>Einrichtung</span></nav>
+{{ page_head("Einrichtung", "Was Moni überwachen soll – jede Quelle mit Schritt-für-Schritt-Anleitung") }}
+
+{% if notice %}<p class="alert alert-info" role="status">{{ notice }}</p>{% endif %}
+
+{% if not sources_configured %}
+<section class="card card-pad welcome">
+  <div class="welcome-head">
+    <span class="brand-logo">{{ icon("shield-check", 20) }}</span>
+    <div>
+      <h2>Willkommen bei Moni</h2>
+      <p class="muted small">In drei Schritten zur ersten Übersicht. Moni liest überall nur – es installiert und ändert nichts.</p>
+    </div>
+  </div>
+  <ol class="welcome-steps">
+    <li><strong>Benachrichtigungen</strong> einrichten, damit wichtige Lücken sofort aufs iPhone kommen.</li>
+    <li>Eine erste <strong>Quelle</strong> verbinden – zum Beispiel Proxmox oder einen Debian-Host.</li>
+    <li>Optional einen <strong>NVD-API-Key</strong> hinterlegen, damit die Bewertung schneller fertig ist.</li>
+  </ol>
+</section>
+{% endif %}
+
+{% include "_setup_list.html" %}
+{% endblock %}

@@ -59,7 +59,7 @@ def create_host(client, name="vps-1", stage="1", url="http://192.168.33.50:8000"
     assert r.status_code == 200, r.text
     m = re.search(r"MONI_TOKEN=(mn_[A-Za-z0-9_-]+)", r.text)
     assert m, "Install-Befehl mit Token fehlt"
-    host_id = int(re.search(r'hx-post="/systeme/(\d+)/token"', r.text).group(1))
+    host_id = int(re.search(r'hx-get="/systeme/(\d+)/erstmeldung"', r.text).group(1))
     return host_id, m.group(1), r
 
 
@@ -202,3 +202,14 @@ def test_install_script_rendering_and_syntax(client, tmp_path):
             subprocess.run([shell, "-n", str(path)], check=True)
     if shutil.which("shellcheck"):
         subprocess.run(["shellcheck", "-s", "sh", str(path)], check=True)
+
+
+def test_setup_wizard_waits_for_first_report(client):
+    host_id, token, r = create_host(client)
+    assert "Push-Script installieren" in r.text and r.headers["hx-push-url"] == f"/systeme/{host_id}"
+    assert "/healthz" in r.text  # Erreichbarkeitstest für den Host
+    waiting = client.get(f"/systeme/{host_id}/erstmeldung").text
+    assert "Warte auf die erste Meldung" in waiting and 'hx-trigger="every 3s"' in waiting
+    ingest(client, token)
+    done = client.get(f"/systeme/{host_id}/erstmeldung").text
+    assert "vps-1 hat sich gemeldet" in done and "hx-trigger" not in done

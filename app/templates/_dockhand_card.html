@@ -7,7 +7,7 @@
         <span class="muted small">{{ dh_url }} · Trivy-Server {{ trivy_server }}{% if dh_status and dh_status.checked_at %} · abgefragt {{ dh_status.checked_at | local_dt }}{% endif %}</span>
         {% if dh_status and dh_status.error %}<span class="text-crit small">{{ dh_status.error }}</span>{% endif %}
       {% else %}
-        <span class="muted small">Nicht eingerichtet – unter <a href="/einstellungen#conn-dockhand">Einstellungen → Verbindungen</a> Adresse und API-Token eines eigenen Dockhand-Benutzers eintragen. Dockhands eigene Update-/CVE-Benachrichtigungen dann abschalten.</span>
+        <span class="muted small">Nicht eingerichtet · <a href="/einrichtung/dockhand">Jetzt einrichten – mit Anleitung</a></span>
       {% endif %}
     </div>
     {% if dh_configured %}

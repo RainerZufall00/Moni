@@ -1,0 +1,29 @@
+{#- Gruppierte Liste aller Quellen mit Status. Erwartet: setup_groups -#}
+{% from "_macros.html" import icon %}
+{% from "_setup_macros.html" import pill %}
+<div class="setup-groups">
+  {% for title, items in setup_groups %}
+  <section class="setup-group" aria-label="{{ title }}">
+    <h2 class="group-title">{{ title }}</h2>
+    <ul class="card setup-list">
+      {% for i in items %}
+      <li>
+        <a class="setup-row" href="/einrichtung/{{ i.key }}">
+          <span class="setup-icon setup-icon-{{ i.status.state }}">{{ icon(i.icon, 20) }}</span>
+          <span class="setup-text">
+            <span class="setup-name">{{ i.title }}</span>
+            <span class="setup-detail{% if i.status.state == 'error' %} text-crit{% endif %}">
+              {%- if i.status.detail %}{{ i.status.detail }}{% else %}{{ i.desc }}{% endif -%}
+              {%- if i.status.last and i.status.state == "ok" %} · {{ i.status.last | ago }}{% endif -%}
+              {%- if i.status.via_env %} · Umgebung{% endif -%}
+            </span>
+          </span>
+          {{ pill(i.status) }}
+          <span class="setup-chevron">{{ icon("chevron-right", 18) }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>

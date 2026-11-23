@@ -41,7 +41,8 @@ Moni läuft mit Docker Compose auf einer Docker-VM im LAN (z. B. als Stack in Do
 das fertige Image `ghcr.io/rainerzufall00/moni:latest`. Als Umgebungsvariablen braucht der Stack nur
 die Anmeldung: `MONI_BASE_URL`, `MONI_OIDC_ISSUER`, `MONI_OIDC_CLIENT_ID` (und ggf.
 `MONI_OIDC_CLIENT_SECRET`). Alles andere – ntfy, Proxmox, Home Assistant, Synology, Dockhand,
-NVD-Key – trägst du danach in Moni unter **Einstellungen → Verbindungen** ein („Speichern & prüfen“).
+NVD-Key – richtest du danach in Moni unter **Einstellungen → Einrichtung** ein: Jede Quelle hat dort eine
+Schritt-für-Schritt-Anleitung mit Befehlen zum Kopieren und einem Verbindungstest.
 Zugangsdaten werden dort verschlüsselt gespeichert. Weil das Image privat ist, in Dockhand die
 Registry `ghcr.io` mit GitHub-Benutzer und einem Token (`read:packages`) hinterlegen.
 
@@ -83,12 +84,15 @@ einen eigenen Speicher; man meldet sich dort einmal separat an (Sitzung hält 30
 
 ## Quellen anbinden
 
+Am einfachsten über **Einstellungen → Einrichtung** in Moni: Dort steht für jede Quelle genau, was
+zu tun ist, mit Befehlen zum Kopieren und einem Verbindungstest. Hier dasselbe zum Nachlesen.
+
 ### Debian-Hosts
 
-1. *Systeme → Host hinzufügen*: Name, Pangolin-Stufe und die Adresse, unter der der Host Moni
+1. *Einrichtung → Debian-Hosts* (oder *Systeme → Debian-Host*): Name, Pangolin-Stufe und die Adresse, unter der der Host Moni
    erreicht (bei den VPS: durch den Pangolin-CLI-Tunnel).
 2. Den angezeigten Befehl auf dem Host ausführen (root/sudo). Der Token erscheint nur einmal.
-3. Der Host meldet sich sofort und danach im eingestellten Intervall.
+3. Der Host meldet sich sofort – die Seite zeigt das live an – und danach im eingestellten Intervall.
 
 Das Script legt `/usr/local/sbin/moni-agent`, `/etc/moni-agent.conf` (nur root lesbar) und
 `moni-agent.timer` an; außer `curl` keine Zusatzsoftware. Entfernen: `sudo moni-agent uninstall`.
@@ -100,21 +104,20 @@ Auf dem Proxmox-Host einen Benutzer und Token nur zum Lesen anlegen:
 ```sh
 pveum user add moni@pve --comment "Moni (nur lesend)"
 pveum acl modify / --users moni@pve --roles PVEAuditor
-pveum user token add moni@pve moni --privsep 1          # zeigt das Token-Geheimnis einmal an
-pveum acl modify / --tokens 'moni@pve!moni' --roles PVEAuditor
+pveum user token add moni@pve moni --privsep 0          # zeigt das Token-Geheimnis einmal an
 ```
 
-Bei `--privsep 1` gilt die Schnittmenge aus Benutzer- und Token-Rechten – deshalb bekommen
-beide die Rolle `PVEAuditor` (enthält `Sys.Audit`, kein Schreibrecht). Dann in Moni unter
-*Einstellungen → Verbindungen → Proxmox VE*: Adresse `https://<proxmox-ip>:8006`, Token
-`moni@pve!moni=<geheimnis>` und für die TLS-Prüfung den Inhalt von `/etc/pve/pve-root-ca.pem`
-eintragen, *Speichern & prüfen*. Jeder Knoten wird ein System (Pangolin-Stufe 4 voreingestellt).
+Mit `--privsep 0` hat der Token genau die Rechte des Benutzers – Rolle `PVEAuditor` (enthält
+`Sys.Audit`, kein Schreibrecht). Ein vorhandener Token mit `--privsep 1` funktioniert weiter, wenn
+auch er die Rolle hat. Dann in Moni unter *Einrichtung → Proxmox VE*: Adresse
+`https://<proxmox-ip>:8006`, Token-Geheimnis (Zeile `value`) und für die TLS-Prüfung den Inhalt
+von `/etc/pve/pve-root-ca.pem` eintragen, *Speichern & prüfen*. Jeder Knoten wird ein System (Pangolin-Stufe 4 voreingestellt).
 
 ### Home Assistant
 
 1. Eigenen Benutzer für Moni anlegen, als dieser unter *Profil → Sicherheit* einen
    Long-Lived Access Token erzeugen.
-2. In Moni unter *Einstellungen → Verbindungen → Home Assistant* Adresse
+2. In Moni unter *Einrichtung → Home Assistant* Adresse
    (`http://<ha-ip>:8123`, direkt im LAN – über Pangolin würde dessen Anmeldung die API-Aufrufe
    abfangen) und Token eintragen, *Speichern & prüfen*. Meldet die Prüfung, dass Supervisor- oder
    OS-Updates nicht sichtbar sind, braucht der Benutzer Admin-Rechte (Moni liest trotzdem nur).
@@ -125,7 +128,7 @@ Kein Zugriff auf die VM, kein SSH, keine Rechte in Proxmox nötig.
 
 1. In DSM einen Benutzer nur für Moni anlegen, Gruppe *administrators* (die Update- und
    Paket-APIs verlangen Admin-Rechte), ohne 2-Faktor; am besten Anmeldung nur aus dem LAN.
-2. In Moni unter *Einstellungen → Verbindungen → Synology DSM* Adresse (`https://<nas-ip>:5001`),
+2. In Moni unter *Einrichtung → Synology DSM* Adresse (`https://<nas-ip>:5001`),
    Benutzer und Passwort eintragen, *Speichern & prüfen* (bei selbst signiertem Zertifikat
    „TLS-Zertifikat prüfen“ abwählen).
 
@@ -133,7 +136,7 @@ Kein Zugriff auf die VM, kein SSH, keine Rechte in Proxmox nötig.
 
 1. In Dockhand einen eigenen Benutzer für Moni anlegen und einen API-Token erzeugen. Rollen gibt
    es nur in der Enterprise-Version – der Token hat Admin-Rechte; Moni ruft nur GET-Endpunkte auf.
-2. In Moni unter *Einstellungen → Verbindungen → Dockhand* Adresse und Token eintragen,
+2. In Moni unter *Einrichtung → Dockhand* Adresse und Token eintragen,
    *Speichern & prüfen*.
 3. In Dockhand die eigenen Benachrichtigungen für Updates und CVEs abschalten.
 4. Nach der ersten Abfrage unter *Container* nachsehen. Die **Diagnose** auf jeder Container-Seite zeigt, welche Felder

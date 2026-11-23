@@ -12,6 +12,7 @@ import logging
 import re
 from typing import Any
 
+import httpx
 from pydantic import BaseModel, Field, SecretStr, field_validator
 from sqlalchemy.orm import Session
 
@@ -167,6 +168,8 @@ def apply_form(conn: Connections, section: str, form) -> Connections:
     target = data if section == "general" else data[section]
     for name in FIELDS[section]:
         key = f"{section}.{name}"
+        if name != "verify_tls" and key not in form and f"{key}.clear" not in form:
+            continue  # Feld nicht im Formular (z. B. Teilformular) → unverändert lassen
         if name == "verify_tls":
             target[name] = key in form
         elif name in SECRETS:
@@ -226,6 +229,16 @@ def check(section: str, cfg: Config) -> tuple[bool, str]:
             with dockhand.client(cfg, timeout=CHECK_TIMEOUT) as c:
                 envs = dockhand.as_list(dockhand._get(c, "/api/environments"), "environments")
             return True, f"Verbunden – {len(envs)} Umgebung{'en' if len(envs) != 1 else ''}"
+        if section == "nvd":
+            key = cfg.nvd_api_key.get_secret_value()
+            if not key:
+                return False, "Kein Key eingetragen"
+            resp = httpx.get("https://services.nvd.nist.gov/rest/json/cves/2.0",
+                             params={"cveId": "CVE-2021-44228"}, headers={"apiKey": key}, timeout=CHECK_TIMEOUT)
+            if resp.status_code in (401, 403, 404):
+                return False, f"HTTP {resp.status_code}: Die NVD lehnt den Key ab"
+            resp.raise_for_status()
+            return True, "Key gültig – die NVD antwortet"
         return True, "Gespeichert"
     except Exception as exc:  # noqa: BLE001 - jede Fehlermeldung anzeigen
         return False, str(exc)[:300]

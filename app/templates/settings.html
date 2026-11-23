@@ -1,11 +1,19 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, page_head %}
 {% block content %}
-{{ page_head("Einstellungen", "Pushes, Sammelbericht und Zeitplan") }}
+{{ page_head("Einstellungen", "Verbindungen, Pushes, Sammelbericht und Zeitplan") }}
 
+<section class="stack-sm" aria-labelledby="conn-title">
+  <div class="row-between">
+    <h2 id="conn-title" class="section-title">Verbindungen</h2>
+    <a href="/einrichtung">Einrichtung öffnen</a>
+  </div>
+  {% include "_setup_list.html" %}
+</section>
+
+<h2 class="section-title">Pushes &amp; Zeitplan</h2>
 {% include "_settings_form.html" %}
 
-{% include "_connections.html" %}
 
 <div class="settings-grid">
   <section class="card card-pad">

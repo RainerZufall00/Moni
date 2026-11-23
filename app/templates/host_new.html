@@ -1,15 +1,69 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head %}
+{% from "_macros.html" import icon %}
+{% from "_setup_macros.html" import step, code %}
 {% block content %}
-<nav aria-label="Brotkrumen" class="crumbs"><a href="/systeme">Systeme</a> <span aria-hidden="true">/</span> <span>Neu</span></nav>
-{{ page_head("Host hinzufügen", "Danach bekommst du einen Token und den Install-Befehl für das Push-Script") }}
+<nav aria-label="Brotkrumen" class="crumbs"><a href="/einrichtung">Einrichtung</a> <span aria-hidden="true">/</span> <span>Debian-Host</span></nav>
 
-<form class="card card-pad form-narrow" method="post" action="/systeme/neu"
-      hx-post="/systeme/neu" hx-target="#main" hx-select="#main" hx-swap="outerHTML">
-  {% include "_host_fields.html" %}
-  <div class="btn-row">
-    <button type="submit" class="btn btn-primary">Anlegen</button>
-    <a class="btn" href="/systeme">Abbrechen</a>
+<header class="setup-head">
+  <span class="setup-icon setup-icon-lg setup-icon-{{ 'ok' if host and host.last_seen_at else 'off' }}">{{ icon("terminal", 26) }}</span>
+  <div class="setup-head-text">
+    <h1>Debian-Host hinzufügen</h1>
+    <p class="muted">VM oder VPS meldet seine Updates per Push-Script · etwa 2 Minuten</p>
   </div>
-</form>
+</header>
+
+<div class="card setup-card">
+  <div class="setup-needs">
+    <div>
+      <h2 class="needs-title">Das brauchst du</h2>
+      <ul class="needs">
+        <li>Debian 11, 12 oder 13 mit systemd, root bzw. sudo und <code>curl</code></li>
+        <li>Der Host muss Moni erreichen – im LAN direkt, ein VPS über den Pangolin-Tunnel</li>
+      </ul>
+    </div>
+    <div>
+      <h2 class="needs-title">Das passiert</h2>
+      <ul class="needs">
+        <li>Ein kleines Script meldet ausstehende Pakete, Kernel und Reboot-Bedarf an Moni</li>
+        <li>Es sendet nur – Moni greift nie auf den Host zu</li>
+      </ul>
+    </div>
+  </div>
+
+  <ol class="steps">
+    {% if not host %}
+    {% call step(1, "Host benennen") %}
+    <form class="step-form" method="post" action="/systeme/neu"
+          hx-post="/systeme/neu" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]">
+      {% include "_host_fields.html" %}
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Anlegen &amp; Befehl erzeugen</button>
+        <a class="btn" href="/einrichtung">Abbrechen</a>
+      </div>
+    </form>
+    {% endcall %}
+    {% call step(2, "Push-Script installieren", upcoming=True) %}<p class="muted small">Nach Schritt 1 bekommst du hier den fertigen Befehl zum Kopieren.</p>{% endcall %}
+    {% call step(3, "Erste Meldung abwarten", upcoming=True) %}<p class="muted small">Moni zeigt live an, wenn sich der Host meldet.</p>{% endcall %}
+    {% else %}
+    {% call step(1, "Host benennen", done=True) %}
+    <p><strong>{{ host.name }}</strong> <span class="muted">· {{ stage_long[host.stage] }} · meldet alle {{ interval }} h an {{ host.moni_url }}</span></p>
+    {% endcall %}
+    {% call step(2, "Push-Script installieren") %}
+    <p>Auf <strong>{{ host.name }}</strong> ausführen. Der Token steckt im Befehl und wird <strong>nur jetzt</strong> angezeigt – gespeichert wird nur sein Hash.</p>
+    {{ code("install-cmd", install_cmd) }}
+    <p class="muted small">Das Script legt <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (nur root lesbar) und einen systemd-Timer an und meldet sich sofort einmal. Entfernen: <code>sudo moni-agent uninstall</code>.</p>
+    <details class="advanced">
+      <summary>Kommt keine Meldung? Erreichbarkeit testen</summary>
+      <div class="advanced-body">
+        <p class="small">Auf dem Host ausführen – erwartet wird <code>{"status":"ok"}</code>. Sonst stimmt die Moni-Adresse aus Schritt 1 nicht oder der Tunnel fehlt.</p>
+        {{ code("health-cmd", "curl -fsS " ~ host.moni_url ~ "/healthz") }}
+      </div>
+    </details>
+    {% endcall %}
+    {% call step(3, "Erste Meldung abwarten") %}
+    {% include "_first_report.html" %}
+    {% endcall %}
+    {% endif %}
+  </ol>
+</div>
 {% endblock %}

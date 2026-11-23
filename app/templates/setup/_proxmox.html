@@ -1,0 +1,46 @@
+{% from "_setup_macros.html" import step, code, text, secret, verify, check_step %}
+{% set p = conn.proxmox %}
+<div class="setup-needs">
+  <div>
+    <h2 class="needs-title">Das brauchst du</h2>
+    <ul class="needs">
+      <li>Root-Shell auf dem Proxmox-Host – in der Weboberfläche den Knoten auswählen und oben rechts auf „Shell“</li>
+      <li>Die Adresse der Weboberfläche, z. B. <code>https://192.168.33.10:8006</code></li>
+    </ul>
+  </div>
+  <div>
+    <h2 class="needs-title">Das liest Moni</h2>
+    <ul class="needs">
+      <li>Ausstehende Paket-Updates und Versionen jedes Knotens</li>
+      <li>Nur lesend: Rolle <code>PVEAuditor</code>, Moni kann nichts verändern</li>
+    </ul>
+  </div>
+</div>
+<ol class="steps">
+  {% call step(1, "Benutzer und API-Token anlegen") %}
+  <p>In die Shell des Proxmox-Hosts einfügen und ausführen:</p>
+  {{ code("pve-cmd", 'pveum user add moni@pve --comment "Moni (nur lesend)"\npveum acl modify / --users moni@pve --roles PVEAuditor\npveum user token add moni@pve moni --privsep 0') }}
+  <p>Der letzte Befehl zeigt eine Tabelle. Kopiere den Wert aus der Zeile <strong>value</strong> – er wird nur dieses eine Mal angezeigt:</p>
+  <pre class="code code-sample" aria-label="Beispielausgabe">│ full-tokenid │ moni@pve!moni                        │
+│ value        │ <mark>1a2b3c4d-1234-5678-9abc-def012345678</mark> │</pre>
+  {% endcall %}
+
+  {% call step(2, "Adresse und Token eintragen") %}
+  {{ text("proxmox", "url", "Adresse der Weboberfläche", p.url, env.proxmox_url, "https://192.168.33.10:8006", "url") }}
+  <div class="field-row">
+    {{ text("proxmox", "token_id", "Token-ID", pve_token_id, hint="So heißt der Token aus Schritt 1") }}
+    {{ secret("proxmox", "token", "Token-Geheimnis (value)", p.token, env.proxmox_token, "1a2b3c4d-…") }}
+  </div>
+  {% endcall %}
+
+  {% call step(3, "Zertifikat hinterlegen", optional=True) %}
+  <p>Proxmox nutzt ein selbst signiertes Zertifikat. Damit Moni es trotzdem prüfen kann, die Ausgabe dieses Befehls komplett – mit den BEGIN/END-Zeilen – einfügen:</p>
+  {{ code("pve-ca", "cat /etc/pve/pve-root-ca.pem") }}
+  {{ secret("proxmox", "ca", "Proxmox-CA", p.ca, env.proxmox_ca, "-----BEGIN CERTIFICATE-----", textarea=True) }}
+  {{ verify("proxmox", p, env.proxmox_verify_tls, "Ohne CA abwählen – dann prüft Moni das Zertifikat nicht (nur im LAN vertretbar).") }}
+  {% endcall %}
+
+  {% call check_step(4) %}
+  <p class="muted small">Moni speichert die Angaben, fragt Proxmox einmal ab und legt jeden Knoten als System an (Pangolin-Stufe 4, später änderbar).</p>
+  {% endcall %}
+</ol>

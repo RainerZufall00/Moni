@@ -14,7 +14,7 @@ from app.auth import current_user, optional_user, safe_next
 from app.config import Config, get_config
 from app.db import get_session
 from app import rules
-from app.models import Host, NotificationLog
+from app.models import Container, Host, NotificationLog
 from app.scheduler import REPORT_JOB, apply_schedule, run_daily_report
 from app.settings import (
     PRIORITY_LABELS,
@@ -27,6 +27,7 @@ from app.settings import (
     save_settings,
 )
 from app.templating import local_dt, templates
+from app.web_setup import overview
 
 router = APIRouter(include_in_schema=False)
 
@@ -92,7 +93,9 @@ def dashboard(request: Request, user: dict = Depends(current_user), db: Session 
                    key=lambda v: ({"still": 0, "ok": 1, "wartet": 2}[v.status], v.host.name))
     data = rules.summary(db, settings)
     findings = data["findings"]
+    first_run = not hosts and db.scalar(select(Container.id).limit(1)) is None
     return render(request, "dashboard.html", {
+        "first_run": first_run, **(overview(request, db) if first_run else {}),
         "user": user, "active": "risk", "page_title": "Risiko", "settings": settings, "pushes": pushes,
         "counts": {"kev": data["counts"]["kev"], "high": data["counts"]["high"],
                    "report": data["counts"]["report"], "unfixed": unfixed_count(db)},
@@ -159,9 +162,7 @@ def _settings_ctx(request: Request, cfg: Config, s: AppSettings, **extra) -> dic
 def settings_page(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session),
                   cfg: Config = Depends(get_config)):
     ctx = _settings_ctx(request, cfg, load_settings(db), user=user, active="settings", page_title="Einstellungen")
-    from app.web_connections import section_ctx
-
-    ctx.update(section_ctx(request, db))
+    ctx.update(overview(request, db))
     return render(request, "settings.html", ctx)
 
 
@@ -170,17 +171,19 @@ async def settings_save(request: Request, user: dict = Depends(current_user), db
                         cfg: Config = Depends(get_config)):
     form = await request.form()
     data = form_to_dict(form)
+    data["ntfy"] = load_settings(db).ntfy.model_dump()  # wird unter Einrichtung → Benachrichtigungen gepflegt
     try:
         new = AppSettings.model_validate(data)
     except ValidationError as exc:
         errors = {".".join(str(p) for p in e["loc"]): e["msg"].removeprefix("Value error, ") for e in exc.errors()}
         shown = merge_invalid(data, load_settings(db), [tuple(e["loc"]) for e in exc.errors()])
-        return render(request, "_settings_form.html", _settings_ctx(request, cfg, shown, errors=errors))
+        return render(request, "_settings_form.html", _settings_ctx(request, cfg, shown, errors=errors,
+                                                                    **overview(request, db)))
     save_settings(db, new)
     scheduler = getattr(request.app.state, "scheduler", None)
     if scheduler is not None:
         apply_schedule(scheduler, cfg, new)
-    return render(request, "_settings_form.html", _settings_ctx(request, cfg, new, saved=True))
+    return render(request, "_settings_form.html", _settings_ctx(request, cfg, new, saved=True, **overview(request, db)))
 
 
 def _toast(request: Request, ok: bool, text: str) -> HTMLResponse:

@@ -10,7 +10,7 @@
         {% if polled and poll_errors and not pve_nodes %}{% for e in poll_errors %}<span class="text-crit small">{{ e }}</span>{% endfor %}{% endif %}
         {% if pve_insecure %}<span class="text-med small">TLS-Prüfung ist abgeschaltet – besser die Proxmox-CA unter Einstellungen → Verbindungen hinterlegen.</span>{% endif %}
       {% else %}
-        <span class="muted small">Nicht eingerichtet – unter <a href="/einstellungen#conn-proxmox">Einstellungen → Verbindungen</a> Adresse und API-Token (Rolle <code>PVEAuditor</code>) eintragen.</span>
+        <span class="muted small">Nicht eingerichtet · <a href="/einrichtung/proxmox">Jetzt einrichten – mit Anleitung</a></span>
       {% endif %}
     </div>
     {% if pve_configured %}

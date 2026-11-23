@@ -1,0 +1,69 @@
+{#- Bausteine der Einrichtungsseiten -#}
+{% from "_macros.html" import icon %}
+
+{% macro pill(st) -%}
+<span class="pill pill-{{ st.state }}">{% if st.state == "ok" %}{{ icon("check", 14) }}{% elif st.state in ("error", "warn") %}{{ icon("alert-triangle", 14) }}{% elif st.state == "pending" %}{{ icon("clock", 14) }}{% endif %}{{ st.label }}</span>
+{%- endmacro %}
+
+{% macro step(n, title, optional=False, done=False, upcoming=False) -%}
+<li class="step{% if done %} is-done{% endif %}{% if upcoming %} is-upcoming{% endif %}">
+  <span class="step-num" aria-hidden="true">{% if done %}{{ icon("check", 16) }}{% else %}{{ n }}{% endif %}</span>
+  <div class="step-body">
+    <h2 class="step-title"><span class="sr-only">Schritt {{ n }}: </span>{{ title }}{% if optional %} <span class="badge badge-neutral">optional</span>{% endif %}</h2>
+    {{ caller() }}
+  </div>
+</li>
+{%- endmacro %}
+
+{% macro code(id, text) -%}
+<div class="code-block">
+  <pre class="code" id="{{ id }}">{{ text }}</pre>
+  <button type="button" class="btn btn-sm code-copy" data-copy="#{{ id }}">{{ icon("copy", 14) }} Kopieren</button>
+</div>
+{%- endmacro %}
+
+{% macro text(section, name, label, value, env_value="", placeholder="", type="text", hint="") -%}
+<div class="field">
+  <label for="f-{{ section }}-{{ name }}">{{ label }}</label>
+  <input id="f-{{ section }}-{{ name }}" name="{{ section }}.{{ name }}" type="{{ type }}" value="{{ value }}"
+         placeholder="{{ env_value or placeholder }}" autocomplete="off" autocapitalize="off" spellcheck="false">
+  {% if env_value and not value %}<span class="muted small">Leer = aus Umgebungsvariable: {{ env_value }}</span>
+  {% elif hint %}<span class="muted small">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro secret(section, name, label, value, env_set, placeholder="", textarea=False, hint="") -%}
+<div class="field">
+  <label for="f-{{ section }}-{{ name }}">{{ label }}</label>
+  {% if textarea %}
+  <textarea id="f-{{ section }}-{{ name }}" name="{{ section }}.{{ name }}" rows="4" placeholder="{{ placeholder }}" autocomplete="off" spellcheck="false"></textarea>
+  {% else %}
+  <input id="f-{{ section }}-{{ name }}" name="{{ section }}.{{ name }}" type="password" placeholder="{{ '••••••••  gespeichert' if value else placeholder }}" autocomplete="new-password" spellcheck="false">
+  {% endif %}
+  <span class="muted small">
+    {% if value %}Gespeichert – leer lassen, um ihn zu behalten.
+      <label class="check inline"><input type="checkbox" name="{{ section }}.{{ name }}.clear"> löschen</label>
+    {% elif env_set %}Aus Umgebungsvariable gesetzt.{% endif %}{% if hint %} {{ hint }}{% endif %}
+  </span>
+</div>
+{%- endmacro %}
+
+{% macro verify(section, src, env_value, hint="") -%}
+<label class="check"><input type="checkbox" name="{{ section }}.verify_tls"{% if (src.verify_tls if src.url else env_value) %} checked{% endif %}>
+  <span>TLS-Zertifikat prüfen{% if hint %}<span class="muted small check-hint">{{ hint }}</span>{% endif %}</span></label>
+{%- endmacro %}
+
+{% macro check_step(n, title="Verbindung prüfen", button="Speichern & prüfen", busy="prüfe Verbindung …") -%}
+<li class="step">
+  <span class="step-num" aria-hidden="true">{{ n }}</span>
+  <div class="step-body">
+    <h2 class="step-title"><span class="sr-only">Schritt {{ n }}: </span>{{ title }}</h2>
+    {% if caller is defined %}{{ caller() }}{% endif %}
+    <div class="btn-row">
+      <button type="submit" class="btn btn-primary">{{ button }}</button>
+      <span class="htmx-indicator muted small spin-label">{{ icon("loader", 16) }} {{ busy }}</span>
+    </div>
+    <div id="setup-result" aria-live="polite"></div>
+  </div>
+</li>
+{%- endmacro %}

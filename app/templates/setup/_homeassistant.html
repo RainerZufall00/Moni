@@ -1,0 +1,48 @@
+{% from "_setup_macros.html" import step, text, secret, verify, check_step %}
+{% set h = conn.homeassistant %}
+<div class="setup-needs">
+  <div>
+    <h2 class="needs-title">Das brauchst du</h2>
+    <ul class="needs">
+      <li>Einen Administrator-Zugang zu Home Assistant</li>
+      <li>Die Adresse im LAN, z. B. <code>http://192.168.33.40:8123</code></li>
+    </ul>
+  </div>
+  <div>
+    <h2 class="needs-title">Das liest Moni</h2>
+    <ul class="needs">
+      <li>Versionen und Updates von Core, Supervisor, OS und Add-ons</li>
+      <li>Sicherheitsmeldungen zu Home Assistant – kein Zugriff auf die VM, kein SSH</li>
+    </ul>
+  </div>
+</div>
+<ol class="steps">
+  {% call step(1, "Eigenen Benutzer für Moni anlegen") %}
+  <ol class="howto">
+    <li>In Home Assistant: <strong>Einstellungen → Personen → Person hinzufügen</strong></li>
+    <li>Name <code>Moni</code>, „Darf sich anmelden“ einschalten, Benutzername <code>moni</code> und ein Passwort vergeben</li>
+    <li>„Darf sich nur aus dem lokalen Netzwerk anmelden“ einschalten</li>
+    <li>„Administrator“ einschalten – nur dann sieht Moni die Supervisor- und OS-Updates. Moni liest trotzdem nur.</li>
+  </ol>
+  {% endcall %}
+
+  {% call step(2, "Zugriffstoken erzeugen") %}
+  <ol class="howto">
+    <li>In einem privaten Browserfenster als <code>moni</code> anmelden</li>
+    <li>Unten links auf den Namen klicken (Profil) → Reiter <strong>Sicherheit</strong></li>
+    <li>Ganz unten bei <strong>Langlebige Zugriffstoken</strong> auf „Token erstellen“, Name <code>Moni</code></li>
+    <li>Den Token kopieren – er wird nur einmal angezeigt</li>
+  </ol>
+  {% endcall %}
+
+  {% call step(3, "Adresse und Token eintragen") %}
+  {{ text("homeassistant", "url", "Adresse im LAN", h.url, env.ha_url, "http://192.168.33.40:8123", "url",
+          hint="Nicht die Pangolin-Adresse – deren Anmeldung würde die API-Aufrufe abfangen.") }}
+  {{ secret("homeassistant", "token", "Zugriffstoken", h.token, env.ha_token, "eyJhbGciOi…") }}
+  {{ verify("homeassistant", h, env.ha_verify_tls, "Nur bei https relevant.") }}
+  {% endcall %}
+
+  {% call check_step(4) %}
+  <p class="muted small">Moni speichert die Angaben, fragt Home Assistant einmal ab und legt es als System an.</p>
+  {% endcall %}
+</ol>

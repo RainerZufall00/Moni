@@ -4,6 +4,34 @@
 {% block content %}
 {{ page_head("Risikoübersicht", "Nur CVEs mit verfügbarem Fix · " ~ stand) }}
 
+{% if first_run %}
+{% set it = setup_items %}
+<section class="card card-pad welcome" aria-labelledby="welcome-title">
+  <div class="welcome-head">
+    <span class="brand-logo">{{ icon("shield-check", 20) }}</span>
+    <div>
+      <h2 id="welcome-title">Willkommen bei Moni</h2>
+      <p class="muted small">Noch ist nichts verbunden. Die Einrichtung führt dich Schritt für Schritt durch jede Quelle – Moni liest überall nur.</p>
+    </div>
+  </div>
+  <ul class="checklist">
+    <li class="{{ 'is-done' if it.ntfy.status.state == 'ok' else '' }}">
+      <span class="check-mark">{{ icon("check", 14) }}</span>
+      <a href="/einrichtung/ntfy">Benachrichtigungen einrichten</a><span class="muted small">ntfy aufs iPhone</span>
+    </li>
+    <li>
+      <span class="check-mark">{{ icon("check", 14) }}</span>
+      <a href="/einrichtung">Erste Quelle verbinden</a><span class="muted small">Debian-Host, Proxmox, Home Assistant, Synology oder Dockhand</span>
+    </li>
+    <li class="{{ 'is-done' if it.nvd.status.state == 'ok' else '' }}">
+      <span class="check-mark">{{ icon("check", 14) }}</span>
+      <a href="/einrichtung/nvd">NVD-API-Key hinterlegen</a><span class="muted small">optional, schnellere Bewertung</span>
+    </li>
+  </ul>
+  <div class="btn-row"><a class="btn btn-primary" href="/einrichtung">Einrichtung starten</a></div>
+</section>
+{% endif %}
+
 <section class="tiles" aria-label="Risikostufen">
   <div class="tile tile-crit">
     <span class="tile-label">Sofort · KEV</span>
@@ -59,7 +87,7 @@
     {% elif views %}
     {{ empty_state("shield-check", "Keine offenen CVEs mit Fix", "Die ausstehenden Updates beheben keine bekannten Sicherheitslücken – oder die Tracker-Daten fehlen noch.") }}
     {% else %}
-    {{ empty_state("shield-alert", "Noch keine Daten", "Lege unter Systeme einen Host an. Sobald er meldet, stehen hier die CVEs mit verfügbarem Fix.") }}
+    {{ empty_state("shield-alert", "Noch keine Daten", "Sobald die erste Quelle verbunden ist, stehen hier die CVEs mit verfügbarem Fix.") }}
     {% endif %}
   </section>
 
@@ -77,7 +105,7 @@
         {% endfor %}
       </ul>
       {% else %}
-      {{ empty_state("server", "Noch keine Systeme", "Hosts werden unter Systeme angelegt.") }}
+      {{ empty_state("server", "Noch keine Systeme", "Quellen verbindest du unter Einstellungen → Einrichtung.") }}
       {% endif %}
     </section>
 
@@ -96,7 +124,7 @@
         {% endfor %}
       </ol>
       {% else %}
-      {{ empty_state("bell", "Noch nichts gesendet", "Test-Push unter Einstellungen.") }}
+      {{ empty_state("bell", "Noch nichts gesendet", "ntfy richtest du unter Einrichtung → Benachrichtigungen ein.") }}
       {% endif %}
     </section>
   </div>

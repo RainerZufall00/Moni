@@ -1,0 +1,45 @@
+{% from "_setup_macros.html" import step, text, secret, verify, check_step %}
+{% set s = conn.synology %}
+<div class="setup-needs">
+  <div>
+    <h2 class="needs-title">Das brauchst du</h2>
+    <ul class="needs">
+      <li>Einen Administrator-Zugang zu DSM</li>
+      <li>Die Adresse im LAN, z. B. <code>https://192.168.33.20:5001</code></li>
+    </ul>
+  </div>
+  <div>
+    <h2 class="needs-title">Das liest Moni</h2>
+    <ul class="needs">
+      <li>DSM-Version, verfügbare DSM- und Paket-Updates</li>
+      <li>Synology-Sicherheitshinweise, die dein Modell und deine DSM-Version betreffen</li>
+    </ul>
+  </div>
+</div>
+<ol class="steps">
+  {% call step(1, "Eigenen Benutzer für Moni anlegen") %}
+  <ol class="howto">
+    <li>In DSM: <strong>Systemsteuerung → Benutzer und Gruppe → Benutzer → Erstellen</strong></li>
+    <li>Name <code>moni</code>, ein langes Passwort, „Benutzer darf das Kontopasswort nicht ändern“ einschalten</li>
+    <li>Gruppe <strong>administrators</strong> – die Update-Schnittstellen von DSM verlangen Adminrechte</li>
+    <li>Freigegebene Ordner: überall „Kein Zugriff“</li>
+  </ol>
+  {% endcall %}
+
+  {% call step(2, "Von der 2-Faktor-Pflicht ausnehmen") %}
+  <p>Moni kann keinen zweiten Faktor eingeben. Erzwingst du unter <strong>Systemsteuerung → Sicherheit → Konto</strong> die 2-Faktor-Authentifizierung für die Gruppe administrators, dort auf „Bestimmte Benutzer“ umstellen und <code>moni</code> auslassen. Sonst ist nichts zu tun.</p>
+  {% endcall %}
+
+  {% call step(3, "Adresse und Zugangsdaten eintragen") %}
+  {{ text("synology", "url", "Adresse", s.url, env.synology_url, "https://192.168.33.20:5001", "url") }}
+  <div class="field-row">
+    {{ text("synology", "user", "Benutzer", s.user, env.synology_user, "moni") }}
+    {{ secret("synology", "password", "Passwort", s.password, env.synology_password) }}
+  </div>
+  {{ verify("synology", s, env.synology_verify_tls, "Bei selbst signiertem DSM-Zertifikat abwählen.") }}
+  {% endcall %}
+
+  {% call check_step(4) %}
+  <p class="muted small">Moni meldet sich einmal an, liest Modell und Version und legt das NAS als System an.</p>
+  {% endcall %}
+</ol>

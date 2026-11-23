@@ -23,19 +23,19 @@ Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
 - [ ] Pocket ID: OIDC-Client „Moni“, Callback `<MONI_BASE_URL>/auth/callback`,
       optional Gruppe in `MONI_OIDC_ALLOWED_GROUPS`
 - [ ] Stack starten (bzw. `docker compose up -d --build`) → Container `moni` healthy
-- [ ] Anmelden, unter **Einstellungen** ntfy-Server und Topic eintragen (Token ggf. unter
-      Verbindungen → Allgemein), **Test-Push senden** → kommt auf dem iPhone an
+- [ ] Anmelden, **Einstellungen → Einrichtung → ntfy**: Server, Topic (ggf. Token) eintragen,
+      *Speichern & Test-Push senden* → kommt auf dem iPhone an
 - [ ] **Systeme → Datenquellen**: Tracker, KEV geladen (beim ersten Start nach ~1 min)
-- [ ] NVD-API-Key beantragen, unter Verbindungen → Allgemein eintragen
+- [ ] NVD-API-Key beantragen, unter Einrichtung → NVD-API-Key eintragen und prüfen
 - [ ] iPhone/iPad: in Safari öffnen → Teilen → „Zum Home-Bildschirm“, anmelden
 
 ## 3. Quellen einzeln anbinden
 
-- [ ] **Ein Debian-Host** (z. B. die Dockhand-VM): Systeme → Host hinzufügen, Befehl ausführen,
+- [ ] **Ein Debian-Host** (z. B. die Dockhand-VM): Einrichtung → Debian-Hosts, Befehl ausführen,
       erscheint mit Paketen und CVEs. Danach die übrigen VMs.
 - [ ] **VPS**: Moni-Adresse aus Sicht des VPS (durch den Pangolin-CLI-Tunnel) eintragen;
       erste Meldung prüfen. *Offener Punkt aus dem Plan: erreicht der Tunnel den Port?*
-- [ ] **Proxmox**: Token anlegen (README), unter Einstellungen → Verbindungen eintragen, *Speichern & prüfen*
+- [ ] **Proxmox**: Einrichtung → Proxmox VE, Schritte durchgehen, *Speichern & prüfen*
 - [ ] **Home Assistant**: Benutzer + Token, eintragen, *Speichern & prüfen* – die Prüfung meldet,
       wenn Supervisor/OS-Updates nicht sichtbar sind (dann Benutzer zum Admin machen)
 - [ ] **Synology**: Benutzer (administrators, ohne 2FA), eintragen, *Speichern & prüfen*

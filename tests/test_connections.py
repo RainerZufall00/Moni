@@ -46,42 +46,70 @@ def test_form_keeps_or_clears_secrets(cfg):
     assert conn.homeassistant.token == ""
 
 
-def test_settings_page_and_save_with_check(client, cfg):
-    page = client.get("/einstellungen").text
-    assert 'id="connections"' in page and "Welche Quellen soll Moni abfragen?" in page
-    for title in ("Proxmox VE", "Home Assistant", "Synology DSM", "Dockhand", "Debian-Host"):
+def test_setup_overview_lists_all_sources(client, cfg):
+    page = client.get("/einrichtung").text
+    for title in ("Benachrichtigungen", "Debian-Hosts", "Proxmox VE", "Home Assistant", "Synology DSM",
+                  "Dockhand", "NVD-API-Key"):
         assert title in page
-    assert 'name="proxmox.token"' not in page  # Formulare erst nach Auswahl
+    assert "Willkommen bei Moni" in page  # noch keine Quelle
+    assert page.count('class="setup-row"') == 7
+    settings = client.get("/einstellungen").text
+    assert settings.count('class="setup-row"') == 7 and 'href="/einrichtung/proxmox"' in settings
+    assert client.get("/einrichtung/debian", follow_redirects=False).headers["location"] == "/systeme/neu"
+    assert client.get("/einrichtung/unbekannt").status_code == 404
 
-    form = client.get("/einstellungen/verbindungen/proxmox/formular").text
-    assert 'name="proxmox.token"' in form and "Abbrechen" in form
+
+def test_setup_page_shows_instructions_and_saves_with_check(client, cfg):
+    page = client.get("/einrichtung/proxmox").text
+    assert "pveum user token add moni@pve moni --privsep 0" in page  # Befehle zum Kopieren
+    assert 'name="proxmox.token_id" type="text" value="moni@pve!moni"' in page
+    assert "Speichern &amp; prüfen" in page and "Verbindung entfernen" not in page
 
     proxmox.transport = httpx.MockTransport(FakePve())
-    try:
-        r = client.post("/einstellungen/verbindungen/proxmox", data={
-            "proxmox.url": "https://192.168.33.10:8006", "proxmox.token": "moni@pve!moni=xyz",
-            "proxmox.verify_tls": "on"})
+    try:  # nur das Geheimnis eingegeben → Token wird zu „id=geheimnis“ zusammengesetzt
+        r = client.post("/einrichtung/proxmox", data={
+            "proxmox.url": "https://192.168.33.10:8006", "proxmox.token_id": "moni@pve!moni",
+            "proxmox.token": "xyz", "proxmox.verify_tls": "on"})
     finally:
         proxmox.transport = None
-    assert r.headers["hx-retarget"] == "#connections"
-    assert "Verbunden – 1 Knoten" in r.text and "Bearbeiten" in r.text and "Entfernen" in r.text
-    assert "moni@pve!moni=xyz" not in r.text  # Token wird nie wieder angezeigt
-    assert "Quelle hinzufügen" in r.text and r.text.count('class="source-tile"') == 4  # 3 Quellen + Debian-Host
+    assert "1 Knoten – die erste Abfrage läuft" in r.text and 'href="/systeme"' in r.text
+    assert "xyz" not in r.text  # Geheimnis wird nie wieder angezeigt
+    assert 'id="setup-status" hx-swap-oob="true"' in r.text
+    with session_factory()() as s:
+        assert connections.load(s, cfg).proxmox.token == "moni@pve!moni=xyz"
 
-    r = client.post("/einstellungen/verbindungen/synology", data={"synology.url": "ftp://nas"})
-    assert "http://" in r.text and "field-error" in r.text
-    assert client.post("/einstellungen/verbindungen/unbekannt", data={}).status_code == 404
+    page = client.get("/einrichtung/proxmox").text
+    assert "Verbindung entfernen" in page and "gespeichert" in page
+
+    r = client.post("/einrichtung/synology", data={"synology.url": "ftp://nas"})
+    assert "result-error" in r.text and "http://" in r.text
+    assert client.post("/einrichtung/unbekannt", data={}).status_code == 404
 
 
-def test_failed_check_keeps_form_open(client, cfg):
+def test_failed_check_shows_hints(client, cfg):
     proxmox.transport = httpx.MockTransport(FakePve(fail_status=401))
     try:
-        r = client.post("/einstellungen/verbindungen/proxmox", data={
+        r = client.post("/einrichtung/proxmox", data={
             "proxmox.url": "https://192.168.33.10:8006", "proxmox.token": "moni@pve!moni=falsch"})
     finally:
         proxmox.transport = None
-    assert "hx-retarget" not in r.headers
-    assert "Prüfung ist fehlgeschlagen" in r.text and "Sys.Audit" in r.text and 'name="proxmox.url"' in r.text
+    assert "noch nicht geklappt" in r.text and "Sys.Audit" in r.text
+    assert "Token-ID und Geheimnis prüfen" in r.text
+
+
+def test_ntfy_setup_sends_test_push(client, cfg, ntfy_calls):
+    page = client.get("/einrichtung/ntfy").text
+    assert "ntfy access moni homelab write-only" in page
+    r = client.post("/einrichtung/ntfy", data={"ntfy.url": "https://push.example.org", "ntfy.topic": "moni-abc",
+                                               "general.ntfy_token": "tk_1"})
+    assert "Test-Push gesendet" in r.text
+    assert str(ntfy_calls[-1].url).startswith("https://push.example.org")
+    assert ntfy_calls[-1].headers["authorization"] == "Bearer tk_1"
+    # Speichern der Regeln lässt ntfy unverändert
+    client.post("/einstellungen", data={"report.time": "07:30", "schedule.feeds_time": "06:00"})
+    from app.settings import load_settings
+    with session_factory()() as s:
+        assert load_settings(s).ntfy.topic == "moni-abc"
 
 
 def test_remove_source_deletes_its_systems(client, cfg):
@@ -90,7 +118,7 @@ def test_remove_source_deletes_its_systems(client, cfg):
     proxmox.transport = httpx.MockTransport(FakePve())
     debian.transport = httpx.MockTransport(mirror)
     try:
-        client.post("/einstellungen/verbindungen/proxmox", data={
+        client.post("/einrichtung/proxmox", data={
             "proxmox.url": "https://192.168.33.10:8006", "proxmox.token": "moni@pve!moni=xyz"})
         with session_factory()() as s:
             proxmox.poll(s, connections.effective_config(s, cfg))
@@ -98,8 +126,9 @@ def test_remove_source_deletes_its_systems(client, cfg):
     finally:
         proxmox.transport = None
         debian.transport = None
-    r = client.post("/einstellungen/verbindungen/proxmox/entfernen")
-    assert "Proxmox VE entfernt" in r.text
+    r = client.post("/einrichtung/proxmox/entfernen", headers={"HX-Request": "true"})
+    assert r.headers["hx-redirect"] == "/einrichtung?entfernt=proxmox"
+    assert "Proxmox VE wurde entfernt" in client.get(r.headers["hx-redirect"]).text
     with session_factory()() as s:
         assert s.query(Host).filter_by(kind="proxmox").count() == 0
         assert not connections.effective_config(s, cfg).proxmox_configured
@@ -107,10 +136,10 @@ def test_remove_source_deletes_its_systems(client, cfg):
 
 def test_env_configured_source_cannot_be_removed_in_ui(client, cfg):
     cfg.ha_url, cfg.ha_token = "http://ha:8123", SecretStr("t")
-    page = client.get("/einstellungen/verbindungen").text
-    assert "aus Umgebungsvariablen" in page
-    r = client.post("/einstellungen/verbindungen/homeassistant/entfernen")
-    assert "Umgebungsvariablen eingerichtet" in r.text
+    page = client.get("/einrichtung/homeassistant").text
+    assert "über Umgebungsvariablen eingerichtet" in page and "Verbindung entfernen" not in page
+    r = client.post("/einrichtung/homeassistant/entfernen", follow_redirects=False)
+    assert r.headers["location"] == "/einrichtung/homeassistant"
 
 
 def test_check_reports_errors(cfg):

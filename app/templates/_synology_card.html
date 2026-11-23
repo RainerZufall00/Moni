@@ -9,7 +9,7 @@
         {% if syno_feed and syno_feed.error %}<span class="text-med small">RSS: {{ syno_feed.error }}</span>{% endif %}
         {% if polled and not poll_errors %}<span class="text-ok small" role="status">Abfrage erfolgreich</span>{% endif %}
       {% else %}
-        <span class="muted small">Nicht eingerichtet – unter <a href="/einstellungen#conn-synology">Einstellungen → Verbindungen</a> Adresse, Benutzer (Gruppe administrators, ohne 2-Faktor) und Passwort eintragen.</span>
+        <span class="muted small">Nicht eingerichtet · <a href="/einrichtung/synology">Jetzt einrichten – mit Anleitung</a></span>
       {% endif %}
     </div>
     {% if syno_configured %}

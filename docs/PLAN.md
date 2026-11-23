@@ -63,7 +63,7 @@ Neu gegenüber vorhandenen Tools (Dockhand, PatchMon usw.) ist vor allem:
 - `pve-*`-Pakete: kein maschinenlesbarer Security-Feed (nur Forum-Threads) → offener Punkt
 
 **Umsetzung (Schritt 3):**
-- Token-Benutzer `moni@pve` mit Rolle `PVEAuditor` (Benutzer und Token, wegen `privsep`), nur GET-Aufrufe:
+- Token-Benutzer `moni@pve` mit Rolle `PVEAuditor` (Token mit `--privsep 0`, erbt die Benutzerrechte), nur GET-Aufrufe:
   `/nodes`, `/nodes/{node}/version`, `/nodes/{node}/status`, `/nodes/{node}/apt/update`, `/nodes/{node}/apt/versions`
 - `apt/update` liefert die von Proxmox gecachte Liste (`pveupdate` aktualisiert sie täglich); Moni löst kein `apt update` aus
 - Die API nennt **kein Quellpaket** → Zuordnung Binär → Quelle aus den Debian-Paketindizes

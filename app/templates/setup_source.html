@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% from "_setup_macros.html" import pill %}
+{% block content %}
+<nav aria-label="Brotkrumen" class="crumbs"><a href="/einstellungen">Einstellungen</a> <span aria-hidden="true">/</span> <a href="/einrichtung">Einrichtung</a> <span aria-hidden="true">/</span> <span>{{ meta.title }}</span></nav>
+
+<header class="setup-head">
+  <span class="setup-icon setup-icon-lg setup-icon-{{ status.state }}">{{ icon(meta.icon, 26) }}</span>
+  <div class="setup-head-text">
+    <h1>{{ meta.title }}</h1>
+    <p class="muted">{{ meta.desc }} · etwa {{ meta.minutes }} Minuten</p>
+  </div>
+  <div id="setup-status">{{ pill(status) }}</div>
+</header>
+
+{% if status.via_env %}<p class="alert alert-info">Diese Verbindung ist über Umgebungsvariablen eingerichtet. Was du hier einträgst, hat Vorrang.</p>{% endif %}
+{% if status.state == "error" %}<p class="alert alert-crit" role="alert">Letzte Abfrage fehlgeschlagen: {{ status.detail }}</p>{% endif %}
+
+<form class="card setup-card" hx-post="/einrichtung/{{ key }}" hx-target="#setup-result" hx-swap="innerHTML"
+      hx-disabled-elt="find button[type=submit]">
+  {% include "setup/_" ~ key ~ ".html" %}
+</form>
+
+{% if status.configured and not status.via_env and key != "debian" %}
+<section class="card card-pad danger-zone" aria-labelledby="remove-title">
+  <div class="danger-row">
+    <div class="stack-xs">
+      <h2 id="remove-title">Verbindung entfernen</h2>
+      <p class="muted small">Löscht die Zugangsdaten{% if key in ("proxmox", "homeassistant", "synology") %} und die Systeme dieser Quelle{% elif key == "dockhand" %} und die Container{% endif %} in Moni. An {{ meta.title }} selbst ändert sich nichts.</p>
+    </div>
+    <button type="button" class="btn btn-danger" hx-post="/einrichtung/{{ key }}/entfernen"
+            hx-confirm="{{ meta.title }} entfernen?">Entfernen</button>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

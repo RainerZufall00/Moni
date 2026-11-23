@@ -1,0 +1,22 @@
+{% from "_macros.html" import icon %}
+{% if host.last_seen_at %}
+<div class="result result-ok" id="first-report" role="status">
+  <span class="result-icon">{{ icon("check", 20) }}</span>
+  <div class="result-body">
+    <p class="strong">{{ host.name }} hat sich gemeldet</p>
+    <p class="small">{{ host.os_pretty or "Debian" }} · {{ host.packages | length }} ausstehende Update{{ "s" if host.packages | length != 1 else "" }}</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="/systeme/{{ host.id }}">Zum Host</a>
+      <a class="btn" href="/systeme/neu">Weiteren Host hinzufügen</a>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="waiting" id="first-report" hx-get="/systeme/{{ host.id }}/erstmeldung" hx-trigger="every 3s" hx-swap="outerHTML">
+  <span class="spinner">{{ icon("loader", 20) }}</span>
+  <div class="stack-xs">
+    <span class="strong">Warte auf die erste Meldung von {{ host.name }} …</span>
+    <span class="muted small">Du kannst die Seite auch verlassen – der Host erscheint unter <a href="/systeme/{{ host.id }}">Systeme</a>, sobald er sich meldet.</span>
+  </div>
+</div>
+{% endif %}

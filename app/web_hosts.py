@@ -218,7 +218,7 @@ def host_new(request: Request, user: dict = Depends(current_user), db: Session =
     form = {"name": "", "stage": 3, "interval": settings.schedule.host_interval_hours,
             "moni_url": _default_url(request, cfg)}
     return _render(request, "host_new.html", _ctx(request, user, page_title="Host hinzufügen",
-                                                   form=form, errors={}))
+                                                   form=form, errors={}, host=None))
 
 
 def _validate_host_form(db: Session, form, host: Host | None = None) -> tuple[dict, dict]:
@@ -272,7 +272,7 @@ async def host_create(request: Request, user: dict = Depends(current_user), db: 
     data, errors = _validate_host_form(db, await request.form())
     if errors:
         return _render(request, "host_new.html", _ctx(request, user, page_title="Host hinzufügen",
-                                                       form=data, errors=errors))
+                                                       form=data, errors=errors, host=None))
     settings = load_settings(db)
     host = Host(name=data["name"], stage=data["stage"], moni_url=data["moni_url"],
                 interval_hours=None if data["interval"] == settings.schedule.host_interval_hours
@@ -281,9 +281,19 @@ async def host_create(request: Request, user: dict = Depends(current_user), db: 
     db.add(host)
     db.commit()
     host = _load_host(db, host.id)
+    view = host_view(host, settings)
     # Token nur in dieser Antwort – gespeichert wird nur der Hash.
-    return _detail_response(request, user, db, host, token=token, created=True,
-                            push_url=f"/systeme/{host.id}")
+    resp = _render(request, "host_new.html", _ctx(
+        request, user, page_title="Host hinzufügen", host=host, interval=view.interval,
+        install_cmd=install_command(host.moni_url, token, view.interval)))
+    resp.headers["HX-Push-Url"] = f"/systeme/{host.id}"
+    return resp
+
+
+@router.get("/systeme/{host_id}/erstmeldung", response_class=HTMLResponse)
+def host_first_report(host_id: int, request: Request, user: dict = Depends(current_user),
+                      db: Session = Depends(get_session)):
+    return _render(request, "_first_report.html", {"host": _load_host(db, host_id)})
 
 
 # ---------------------------------------------------------------------------

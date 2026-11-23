@@ -1,4 +1,5 @@
 {% from "_macros.html" import icon %}
+{% from "_setup_macros.html" import pill %}
 {% macro err(path) -%}{% if errors and errors.get(path) %}<span class="field-error" role="alert">{{ errors[path] }}</span>{% endif %}{%- endmacro %}
 {% macro priority_select(name, value, id=None) -%}
 <select name="{{ name }}"{% if id %} id="{{ id }}"{% else %} aria-label="Priorität"{% endif %}>
@@ -14,20 +15,15 @@
 
   <div class="settings-grid">
     <section class="card card-pad">
-      <h2>ntfy</h2>
-      <div class="field">
-        <label for="ntfy-url">Server</label>
-        <input id="ntfy-url" name="ntfy.url" type="url" value="{{ s.ntfy.url }}" placeholder="{{ defaults.ntfy_url }}" autocomplete="off">
-        {{ err("ntfy.url") }}
+      {% set n = setup_items.ntfy %}
+      <div class="row-between">
+        <h2>Benachrichtigungen</h2>
+        {{ pill(n.status) }}
       </div>
-      <div class="field">
-        <label for="ntfy-topic">Topic</label>
-        <input id="ntfy-topic" name="ntfy.topic" type="text" value="{{ s.ntfy.topic }}" placeholder="{{ defaults.ntfy_topic or 'z. B. homelab-updates' }}" autocomplete="off">
-        {{ err("ntfy.topic") }}
-      </div>
-      <p class="muted small">Leer = Vorgabe aus der Umgebung. Einen Zugriffstoken für geschützte Topics trägst du unten unter <a href="#conn-general">Verbindungen → Allgemein</a> ein{% if defaults.ntfy_token_set %} (gesetzt){% endif %}.</p>
+      <p class="muted small">{% if n.status.configured %}ntfy · {{ n.status.detail }}{% else %}Noch nicht eingerichtet – Moni sendet erst, wenn ein ntfy-Topic eingetragen ist.{% endif %}</p>
       <div class="btn-row">
-        <button type="button" class="btn" hx-post="/einstellungen/test-push" hx-target="#toast" hx-swap="innerHTML">{{ icon("send", 16) }} Test-Push senden</button>
+        <a class="btn" href="/einrichtung/ntfy">{{ "Ändern" if n.status.configured else "Einrichten" }}</a>
+        {% if n.status.configured %}<button type="button" class="btn" hx-post="/einstellungen/test-push" hx-target="#toast" hx-swap="innerHTML">{{ icon("send", 16) }} Test-Push senden</button>{% endif %}
       </div>
     </section>
 
