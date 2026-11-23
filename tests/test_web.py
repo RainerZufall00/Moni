@@ -38,6 +38,10 @@ def test_pwa_manifest_and_sw(client):
     assert {i["sizes"] for i in data["icons"]} == {"192x192", "512x512"}
     sw = client.get("/sw.js")
     assert "__VERSION__" not in sw.text
+    # Cache-Busting: CSS/JS-Adressen und Service Worker tragen die Prüfsumme der Dateien
+    from app.templating import ASSET_VERSION
+    assert f"moni-shell-${{VERSION}}" in sw.text and f'"{ASSET_VERSION}"' in sw.text
+    assert f"/static/css/app.css?v={ASSET_VERSION}" in client.get("/einstellungen").text
     assert sw.headers["service-worker-allowed"] == "/"
     for icon in data["icons"]:
         assert client.get(icon["src"]).status_code == 200

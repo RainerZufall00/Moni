@@ -4,8 +4,7 @@ die ganze App umfasst)."""
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
 
-from app import __version__
-from app.templating import STATIC_DIR
+from app.templating import ASSET_VERSION, STATIC_DIR
 
 router = APIRouter(include_in_schema=False)
 
@@ -37,6 +36,6 @@ def manifest():
 def service_worker():
     # Version einsetzen: ändert sich die Version, installiert der Browser den
     # Service Worker neu und verwirft den alten Cache.
-    body = (STATIC_DIR / "js" / "sw.js").read_text().replace("__VERSION__", __version__)
+    body = (STATIC_DIR / "js" / "sw.js").read_text().replace("__VERSION__", ASSET_VERSION)
     return Response(body, media_type="text/javascript",
                     headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})

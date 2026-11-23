@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -9,6 +10,19 @@ from app.config import get_config
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 STATIC_DIR = Path(__file__).parent / "static"
+
+
+def _asset_version() -> str:
+    """Prüfsumme über alle statischen Dateien: ändert sich CSS/JS, ändert sich die Adresse
+    (?v=…) und der Service Worker – Browser und iOS-App laden dann garantiert neu."""
+    digest = hashlib.sha256(__version__.encode())
+    for path in sorted(p for p in STATIC_DIR.rglob("*") if p.is_file()):
+        digest.update(str(path.relative_to(STATIC_DIR)).encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+ASSET_VERSION = _asset_version()
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
@@ -80,5 +94,5 @@ templates.env.filters["local_dt"] = local_dt
 templates.env.filters["safe_url"] = safe_url
 templates.env.filters["de_number"] = de_number
 templates.env.filters["ago"] = ago
-templates.env.globals["version"] = __version__
+templates.env.globals["version"] = ASSET_VERSION
 templates.env.globals["nav"] = NAV
