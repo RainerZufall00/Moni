@@ -52,9 +52,9 @@ def test_setup_overview_lists_all_sources(client, cfg):
                   "Dockhand", "NVD-API-Key", "Private Registries"):
         assert title in page
     assert "Willkommen bei Moni" in page  # noch keine Quelle
-    assert page.count('class="setup-row"') == 8
+    assert page.count('class="setup-row"') == 9
     settings = client.get("/einstellungen").text
-    assert settings.count('class="setup-row"') == 8 and 'href="/einrichtung/proxmox"' in settings
+    assert settings.count('class="setup-row"') == 9 and 'href="/einrichtung/proxmox"' in settings
     assert client.get("/einrichtung/debian", follow_redirects=False).headers["location"] == "/systeme/neu"
     assert client.get("/einrichtung/unbekannt").status_code == 404
 

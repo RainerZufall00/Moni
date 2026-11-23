@@ -641,3 +641,9 @@ details.card > summary { list-style: revert; }
 .reg-row + .reg-row { border-top: 1px solid var(--border); }
 .push-why { display: block; font-size: 11px; white-space: normal; }
 .push-why a { color: inherit; text-decoration: underline dotted; }
+.repo-pick { max-height: 420px; overflow-y: auto; }
+.repo-check { flex: 1; align-items: center; margin: 0; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+.tabs a { padding: 10px 14px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { text-decoration: none; color: var(--text); }
+.tabs a.is-active { color: var(--link); border-bottom-color: var(--link); font-weight: 600; }

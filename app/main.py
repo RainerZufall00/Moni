@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import __version__, api, auth, ingest, pwa, secretbox, web, web_containers, web_hosts, web_setup
+from app import __version__, api, auth, ingest, pwa, repos, secretbox, web, web_containers, web_hosts, web_repos, web_setup
 from app.auth import NotAuthenticated, not_authenticated_response
 from app.config import Config, get_config
 from app.connections import effective_config
@@ -37,6 +37,7 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
 
     containers.register()
     synology.register()
+    repos.register()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -124,5 +125,6 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
     app.include_router(web_hosts.router)
     app.include_router(web_containers.router)
     app.include_router(web_setup.router)
+    app.include_router(web_repos.router)
     app.include_router(web.router)
     return app

@@ -1,0 +1,62 @@
+{% from "_macros.html" import icon %}
+{% from "_setup_macros.html" import step, secret, check_step %}
+<div class="setup-needs">
+  <div>
+    <h2 class="needs-title">Das brauchst du</h2>
+    <ul class="needs">
+      <li>Einen GitHub-Token, der <strong>nur lesen</strong> darf und nur deine ausgewählten Repositories sieht</li>
+      <li>Lockfiles im Repository, z. B. <code>Package.resolved</code> (Swift Package Manager) oder <code>Podfile.lock</code></li>
+    </ul>
+  </div>
+  <div>
+    <h2 class="needs-title">Das prüft Moni</h2>
+    <ul class="needs">
+      <li>Bekannte Lücken in deinen Abhängigkeiten mit verfügbarem Fix – dann neu bauen</li>
+      <li>Nicht abgedeckt: Lücken in Apples eigenen Frameworks (die behebt das iOS-Update) und in deinem eigenen Code</li>
+    </ul>
+  </div>
+</div>
+<ol class="steps">
+  {% call step(1, "Lese-Token erzeugen") %}
+  <ol class="howto">
+    <li>github.com → Profilbild → <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</strong></li>
+    <li>Name <code>Moni</code>, Ablaufdatum nach Wunsch</li>
+    <li>„Repository access“: <strong>Only select repositories</strong> und die Repos auswählen, die Moni prüfen soll</li>
+    <li>„Permissions“ → Repository permissions → <strong>Contents: Read-only</strong> (Metadata wird automatisch lesend)</li>
+    <li>„Generate token“ und den Token kopieren – er beginnt mit <code>github_pat_</code></li>
+  </ol>
+  <div class="btn-row">
+    <a class="btn" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">{{ icon("external-link", 16) }} Token bei GitHub anlegen</a>
+  </div>
+  {% endcall %}
+
+  {% call step(2, "Token eintragen") %}
+  {{ secret("github", "token", "GitHub-Token", conn.github.token, env.get("github_token"), "github_pat_…") }}
+  {% if gh_repos is none %}<p class="muted small">Nach dem Speichern erscheinen hier die Repositories, die der Token lesen darf.</p>{% endif %}
+  {% endcall %}
+
+  {% call step(3, "Repositories auswählen", upcoming=gh_repos is none) %}
+  {% if gh_error %}<p class="alert alert-crit" role="alert">{{ gh_error }}</p>{% endif %}
+  {% if gh_repos %}
+  <input type="hidden" name="github.repos_sent" value="1">
+  <ul class="card reg-list repo-pick">
+    {% for r in gh_repos %}
+    <li class="reg-row">
+      <label class="check repo-check"><input type="checkbox" name="github.repos" value="{{ r.full_name }}"{% if r.full_name in gh_selected %} checked{% endif %}>
+        <span class="setup-text"><span class="setup-name">{{ r.full_name }}</span>
+          <span class="setup-detail">{% if r.private %}privat · {% endif %}{{ r.language or "–" }}{% if r.pushed_at %} · zuletzt {{ r.pushed_at[:10] }}{% endif %}</span></span>
+      </label>
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif gh_repos is not none and not gh_error %}
+  <p class="muted small">Der Token sieht keine Repositories – bei „Repository access“ die gewünschten freigeben.</p>
+  {% else %}
+  <p class="muted small">Erst den Token speichern.</p>
+  {% endif %}
+  {% endcall %}
+
+  {% call check_step(4, "Speichern & prüfen", "Speichern & prüfen", "prüfe Token …") %}
+  <p class="muted small">Moni liest einmal täglich und bei neuen Commits die Lockfiles des Standard-Branches und lässt sie im Scanner prüfen. Gemeldet wird nach der Regel „Lücke in einem Repository“.</p>
+  {% endcall %}
+</ol>

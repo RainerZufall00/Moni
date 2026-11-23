@@ -82,6 +82,8 @@ class Config(BaseSettings):
 
     # NVD-API-Key (optional): 50 statt 5 Anfragen je 30 s für CVSS
     nvd_api_key: SecretStr = SecretStr("")
+    # GitHub-Repositories (Lockfiles auf Lücken prüfen): Token nur mit Lese-Rechten
+    github_token: SecretStr = SecretStr("")
     # Private Registries für Trivy: JSON {"ghcr.io": "benutzer:token", …}
     registry_auth: SecretStr = SecretStr("")
 
@@ -89,7 +91,7 @@ class Config(BaseSettings):
     auth_disabled: bool = False
 
     @field_validator("session_secret", "oidc_client_secret", "ntfy_token", "proxmox_token", "proxmox_ca",
-                     "nvd_api_key", "dockhand_token", "ha_token", "synology_password", "registry_auth",
+                     "nvd_api_key", "dockhand_token", "ha_token", "synology_password", "registry_auth", "github_token",
                      mode="before")
     @classmethod
     def _strip_secret(cls, v):

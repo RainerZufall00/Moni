@@ -383,3 +383,42 @@ class SynologyAdvisory(Base):
     # Tabelle „Affected Products“ der Detailseite: [{product, severity, status, fixed: [..], note}]
     affected: Mapped[list | None] = mapped_column(JSON, nullable=True)
     details_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class Repo(Base):
+    """GitHub-Repository, dessen Lockfiles Moni auf Lücken prüft (z. B. iOS-Apps)."""
+
+    __tablename__ = "repos"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(200), unique=True)  # owner/name
+    branch: Mapped[str] = mapped_column(String(200), default="")
+    commit_sha: Mapped[str] = mapped_column(String(64), default="")
+    private: Mapped[bool] = mapped_column(Boolean, default=False)
+    files: Mapped[list] = mapped_column(JSON, default=list)  # gefundene Lockfiles
+    ecosystems: Mapped[dict] = mapped_column(JSON, default=dict)  # {"swift": 12, "cocoapods": 3} Pakete je Typ
+    stage: Mapped[int] = mapped_column(Integer, default=4)  # Apps auf dem Gerät: nicht über Pangolin erreichbar
+    scanned_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    scan_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    cves: Mapped[list["RepoCVE"]] = relationship(back_populates="repo", cascade="all, delete-orphan")
+
+
+class RepoCVE(Base):
+    __tablename__ = "repo_cves"
+    __table_args__ = (UniqueConstraint("repo_id", "cve", "pkg", "file"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    repo_id: Mapped[int] = mapped_column(ForeignKey("repos.id", ondelete="CASCADE"), index=True)
+    cve: Mapped[str] = mapped_column(String(64))
+    pkg: Mapped[str] = mapped_column(String(255))
+    file: Mapped[str] = mapped_column(String(300), default="")
+    ecosystem: Mapped[str] = mapped_column(String(32), default="")
+    severity: Mapped[str] = mapped_column(String(16), default="")
+    cvss: Mapped[float | None] = mapped_column(nullable=True)
+    installed: Mapped[str] = mapped_column(String(128), default="")
+    fixed_version: Mapped[str] = mapped_column(String(255), default="")
+    title: Mapped[str] = mapped_column(Text, default="")
+    first_seen: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    repo: Mapped[Repo] = relationship(back_populates="cves")

@@ -2,6 +2,7 @@
 {% from "_macros.html" import icon, page_head, empty_state %}
 {% block content %}
 {{ page_head("Container", (total ~ " Container · " ~ updates ~ " mit neuem Image") if total else "Dockhand-Umgebungen und Image-Vergleich mit Trivy") }}
+{% with tab = "container" %}{% include "_software_tabs.html" %}{% endwith %}
 
 {% if unrated %}
 <section class="card card-pad callout" aria-labelledby="unrated-title">

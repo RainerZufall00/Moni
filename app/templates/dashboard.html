@@ -41,7 +41,7 @@
   <div class="tile tile-high">
     <span class="tile-label">Sofort · weitere Regeln</span>
     <span class="tile-value">{{ count(counts.high + counts.instant) }}</span>
-    {% set names = {"high": "hohes Risiko", "own": "eigene Images", "image": "neue Images", "dsm": "DSM"} %}
+    {% set names = {"high": "hohes Risiko", "own": "eigene Images", "image": "neue Images", "repo": "Repositories", "dsm": "DSM"} %}
     <span class="tile-sub">{% if counts.levels %}{% for k, v in counts.levels.items() %}{{ v }} {{ names.get(k, k) }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}CVSS ≥ {{ settings.rules.high_risk.cvss_min | de_number }} oder EPSS ≥ {{ settings.rules.high_risk.epss_min_percent | de_number }} % in Stufe {{ settings.rules.high_risk.stages | join("–") or "–" }}, eigene Images, DSM{% endif %}</span>
   </div>
   <div class="tile tile-info">

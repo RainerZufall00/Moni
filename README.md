@@ -81,7 +81,7 @@ erlaubt die NVD nur 5 Abfragen je 30 Sekunden – die erste CVSS-Bewertung dauer
 
 **Ausgehende Verbindungen von Moni:** `security-tracker.debian.org`, `deb.debian.org`,
 `www.cisa.gov`, `api.first.org`, `services.nvd.nist.gov`, `api.osv.dev`, `api.github.com`,
-`www.synology.com`; Trivy zusätzlich `mirror.gcr.io` und die Registries der Images (bei ghcr.io
+`www.synology.com`, für Repositories `api.github.com`; Trivy zusätzlich `mirror.gcr.io` und die Registries der Images (bei ghcr.io
 auch `pkg-containers.githubusercontent.com`).
 
 ### Auf dem iPhone/iPad
@@ -168,6 +168,20 @@ als eigene Docker-Konfiguration mit. Alternativ `MONI_REGISTRY_AUTH='{"ghcr.io":
 Nur lokal gebaute Images, die in keiner Registry liegen, kann Trivy nicht scannen.
 Wegen der Docker-Hub-Limits scannt Moni höchstens `MONI_SCANS_PER_RUN` Images je Abfrage und
 speichert Ergebnisse je Digest.
+
+### GitHub-Repositories (eigene Apps)
+
+Für Apps, die nicht im Homelab laufen (z. B. iOS-Apps): *Einrichtung → GitHub-Repositories*.
+
+1. Feingranularen Token anlegen: nur die gewünschten Repositories, Recht **Contents: Read-only**.
+2. Token eintragen, speichern – dann die Repositories auswählen.
+3. Moni liest täglich und bei neuen Commits die Lockfiles des Standard-Branches
+   (`Package.resolved`, `Podfile.lock`, `package-lock.json`, `requirements.txt`, `go.mod`, …) und lässt sie
+   im Scanner-Container prüfen. Gemeldet wird nach der Regel „Lücke in einem Repository“:
+   Abhängigkeit aktualisieren, App neu bauen.
+
+Grenzen: Für CocoaPods gibt es keine Lücken-Datenbank (Pakete werden nur erkannt); Swift-Pakete sind
+in der GitHub Advisory Database dünn vertreten; Lücken in Apples Frameworks behebt das iOS-Update.
 
 ## Betrieb
 

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, page_head, empty_state %}
+{% block content %}
+{% call page_head("Repositories", "Abhängigkeiten eigener Apps aus GitHub – gemeldet wird, was mit einer neueren Version behoben ist") %}
+{% if configured %}<button type="button" class="btn" hx-post="/repos/pruefen" hx-target="#toast" hx-swap="innerHTML">{{ icon("refresh", 16) }} Jetzt prüfen</button>{% endif %}
+{% endcall %}
+{% with tab = "repos" %}{% include "_software_tabs.html" %}{% endwith %}
+
+{% if status and status.error %}<p class="alert alert-high" role="status">{{ status.error }}</p>{% endif %}
+
+<section class="card">
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="data data-cards">
+      <thead><tr><th scope="col">Repository</th><th scope="col">Abhängigkeiten</th><th scope="col">Lücken mit Fix</th><th scope="col">Stand</th></tr></thead>
+      <tbody>
+        {% for r, n in rows %}
+        <tr{% if n.get("CRITICAL") %} class="row-sec"{% endif %}>
+          <td data-label="Repository"><a class="strong" href="/repos/{{ r.id }}">{{ r.full_name }}</a>{% if r.private %} <span class="badge badge-neutral">privat</span>{% endif %}</td>
+          <td data-label="Abhängigkeiten" class="small">
+            {% for eco, count in r.ecosystems.items() %}{{ labels.get(eco, eco) }} ({{ count }}){% if eco in no_advisories %} <span class="muted" title="Für CocoaPods gibt es keine Lücken-Datenbank">· ohne Lücken-Daten</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}{% if r.scanned_at %}<span class="muted">keine Lockfiles gefunden</span>{% else %}<span class="muted">–</span>{% endif %}{% endfor %}
+          </td>
+          <td data-label="Lücken mit Fix">{% if n.get("all") %}{% if n.get("CRITICAL") %}<span class="badge badge-crit">{{ n.CRITICAL }} krit.</span> {% endif %}{% if n.get("HIGH") %}<span class="badge badge-high">{{ n.HIGH }} hoch</span>{% endif %}{% elif r.scanned_at and not r.scan_error %}<span class="text-ok">keine</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td data-label="Stand" class="small nowrap">{% if r.scan_error %}<span class="text-crit" title="{{ r.scan_error }}">Fehler</span>{% elif r.scanned_at %}<span class="mono">{{ r.commit_sha[:7] }}</span> <span class="muted">· {{ r.scanned_at | ago }}</span>{% else %}<span class="muted">ausstehend</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ empty_state("code", "Noch keine Repositories", "Unter Einrichtung → GitHub-Repositories einen Lese-Token hinterlegen und die Repos auswählen, z. B. deine iOS-Apps.") }}
+  <div class="btn-row card-pad"><a class="btn btn-primary" href="/einrichtung/github">Repositories einrichten</a></div>
+  {% endif %}
+</section>
+<p class="muted small">Geprüft werden Lockfiles wie <code>Package.resolved</code>, <code>Podfile.lock</code>, <code>package-lock.json</code>, <code>requirements.txt</code> oder <code>go.mod</code> auf dem Standard-Branch – einmal täglich und bei neuen Commits. Lücken in Apples eigenen Frameworks behebt ein iOS-Update auf dem Gerät, nicht ein Neubau.</p>
+{% endblock %}

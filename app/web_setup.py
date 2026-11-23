@@ -37,6 +37,8 @@ SETUP: dict[str, dict] = {
                  "desc": "DSM- und Paket-Updates, Sicherheitshinweise", "minutes": 3},
     "dockhand": {"title": "Dockhand", "icon": "box", "group": "sources",
                  "desc": "Container-Updates mit Trivy-Vergleich", "minutes": 3},
+    "github": {"title": "GitHub-Repositories", "icon": "code", "group": "sources",
+               "desc": "Abhängigkeiten eigener Apps, z. B. iOS-Apps", "minutes": 4},
     "nvd": {"title": "NVD-API-Key", "icon": "key", "group": "extras",
             "desc": "Schnellere CVSS-Bewertung", "minutes": 2},
     "registries": {"title": "Private Registries", "icon": "lock", "group": "extras",
@@ -55,6 +57,7 @@ NEXT = {  # Weiter-Knopf nach erfolgreicher Prüfung
     "dockhand": ("/container", "Zu den Containern"),
     "nvd": ("/einrichtung", "Zur Einrichtung"),
     "registries": ("/container", "Zu den Containern"),
+    "github": ("/repos", "Zu den Repositories"),
 }
 PVE_TOKEN_ID = "moni@pve!moni"
 
@@ -92,7 +95,7 @@ def env_info(base: Config) -> dict:
         "synology_password": s(base.synology_password), "synology_verify_tls": base.synology_verify_tls,
         "dockhand_url": base.dockhand_url, "dockhand_token": s(base.dockhand_token),
         "dockhand_verify_tls": base.dockhand_verify_tls, "dockhand_auth_header": base.dockhand_auth_header,
-        "dockhand_auth_prefix": base.dockhand_auth_prefix,
+        "dockhand_auth_prefix": base.dockhand_auth_prefix, "github_token": s(base.github_token),
     }
 
 
@@ -163,6 +166,19 @@ def source_status(db: Session, key: str, base: Config, eff: Config, conn: connec
             return Status("pending", "Wartet", f"{n} · noch keine Meldung")
         extra = f" · {len(waiting)} wartet" if waiting else ""
         return Status("ok", "Aktiv", n + extra, last)
+    if key == "github":
+        if not eff.github_token.get_secret_value():
+            return Status("off", "Einrichten")
+        if not conn.github.repos:
+            return Status("pending", "Auswählen", "Token gespeichert – noch keine Repositories ausgewählt")
+        st = db.get(FeedStatus, "github-repos")
+        n = len(conn.github.repos)
+        what = f"{n} Repositor{'ies' if n != 1 else 'y'}"
+        if st is None or st.checked_at is None:
+            return Status("pending", "Wartet", f"{what} · noch nicht geprüft")
+        if st.error:
+            return Status("error", "Fehler", st.error, st.checked_at)
+        return Status("ok", "Verbunden", what, st.checked_at)
     if key == "registries":
         hosts = sorted(eff.registry_credentials())
         if not hosts:
@@ -214,6 +230,8 @@ def hints(key: str, msg: str) -> list[str]:
             "ntfy": "Das Topic ist geschützt: einen Token mit Schreibrecht eintragen (Schritt 3).",
             "registries": "Das Token braucht das Recht read:packages (GitHub) bzw. Read-only (Docker Hub); "
                           "Benutzer ist dein Benutzername bei der Registry.",
+            "github": "Token prüfen: Feingranularer Token mit Recht „Contents: Read-only“ und den gewünschten "
+                      "Repositories freigegeben – oder abgelaufen?",
             "nvd": "Den Key aus der Bestätigungs-Mail noch einmal kopieren – er wird erst nach dem Klick auf "
                    "den Link in der Mail aktiv.",
         }.get(key, "Zugangsdaten prüfen."))
@@ -259,7 +277,21 @@ def _page_ctx(request: Request, db: Session, key: str, user: dict) -> dict:
         "ntfy_defaults": {"url": base.ntfy_url, "topic": base.ntfy_topic},
         "pve_token_id": token.split("=", 1)[0] if "=" in token else PVE_TOKEN_ID,
         "topic_suggestion": f"moni-{secrets.token_hex(4)}",
+        **(_github_ctx(eff, conn) if key == "github" else {}),
     }
+
+
+def _github_ctx(eff: Config, conn: connections.Connections) -> dict:
+    from app import repos
+
+    token = eff.github_token.get_secret_value()
+    if not token:
+        return {"gh_repos": None, "gh_error": "", "gh_selected": conn.github.repos}
+    try:
+        available = repos.list_accessible(token, timeout=10)
+        return {"gh_repos": available, "gh_error": "", "gh_selected": conn.github.repos}
+    except repos.GitHubError as exc:
+        return {"gh_repos": [], "gh_error": str(exc), "gh_selected": conn.github.repos}
 
 
 @router.get("/einrichtung/{key}", response_class=HTMLResponse)
@@ -307,6 +339,30 @@ async def _save_and_check(request: Request, db: Session, key: str) -> tuple[bool
         if result.ok:
             return True, "Test-Push gesendet – ist er auf deinem Gerät angekommen? Wenn nicht: Topic in der App prüfen."
         return False, result.error or "Senden fehlgeschlagen"
+
+    if key == "github":
+        raw = await request.form()
+        token = form.get("github.token", "").strip()
+        gh = current.github.model_copy()
+        if "github.token.clear" in form:
+            gh.token = ""
+        elif token:
+            gh.token = token
+        if "github.repos_sent" in form:  # Auswahl war auf der Seite (sonst nur Token gespeichert)
+            gh.repos = [str(r) for r in raw.getlist("github.repos")]
+        try:
+            updated = current.model_copy(update={"github": connections.GitHub.model_validate(gh.model_dump())})
+        except ValidationError as exc:
+            return False, "; ".join(e["msg"] for e in exc.errors())
+        connections.save(db, base, updated)
+        eff = connections.effective_config(db, base)
+        ok, msg = await run_in_threadpool(connections.check, "github", eff)
+        if ok and updated.github.repos:
+            trigger_poll("github", base)
+            msg += f" – {len(updated.github.repos)} ausgewählt, die Prüfung läuft im Hintergrund."
+        elif ok:
+            msg += " – jetzt in Schritt 3 die Repositories auswählen."
+        return ok, msg
 
     if key == "registries":
         try:
@@ -374,6 +430,9 @@ async def setup_save(key: str, request: Request, user: dict = Depends(current_us
                      db: Session = Depends(get_session)):
     _check_key(key)
     ok, msg = await _save_and_check(request, db, key)
+    if key == "github" and ok and not connections.load(db, request.app.state.cfg).github.repos:
+        # Token gerade gespeichert: Seite neu laden, damit die Repository-Auswahl erscheint
+        return HTMLResponse("", headers={"HX-Refresh": "true"})
     ctx = _page_ctx(request, db, key, user)
     ctx.update(ok=ok, msg=msg, hints=[] if ok else hints(key, msg), next=NEXT.get(key))
     return _render(request, "_setup_result.html", ctx)
@@ -394,6 +453,13 @@ def setup_remove(key: str, request: Request, user: dict = Depends(current_user),
         conn.nvd_api_key = ""
     elif key == "registries":
         conn.registries = []
+    elif key == "github":
+        from app.models import Repo
+
+        conn.github = connections.GitHub()
+        for repo in db.scalars(select(Repo)):
+            db.delete(repo)
+        db.commit()
     else:
         setattr(conn, key, type(getattr(conn, key))())  # Abschnitt auf leer zurücksetzen
     connections.save(db, base, conn)

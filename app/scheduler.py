@@ -125,6 +125,18 @@ def poll_dockhand(cfg: Config) -> None:
     trigger_after_change(cfg)
 
 
+def poll_github(cfg: Config) -> None:
+    from app import connections, repos
+
+    current = eff(cfg)
+    if not _configured("github", current):
+        return
+    with session_factory()() as session:
+        selected = connections.load(session, cfg).github.repos
+        repos.poll(session, current, selected)
+    trigger_after_change(cfg)
+
+
 def poll_proxmox(cfg: Config) -> None:
     current = eff(cfg)
     if not _configured("proxmox", current):
@@ -137,10 +149,12 @@ def poll_proxmox(cfg: Config) -> None:
 def _configured(source: str, cfg: Config) -> bool:
     return {"proxmox": cfg.proxmox_configured, "homeassistant": cfg.ha_configured,
             "synology": True,  # Security-RSS wird auch ohne DSM-Zugang geladen
-            "dockhand": cfg.dockhand_configured}[source]
+            "dockhand": cfg.dockhand_configured,
+            "github": bool(cfg.github_token.get_secret_value())}[source]
 
 
-POLLERS = {"proxmox": poll_proxmox, "homeassistant": poll_ha, "synology": poll_synology, "dockhand": poll_dockhand}
+POLLERS = {"proxmox": poll_proxmox, "homeassistant": poll_ha, "synology": poll_synology, "dockhand": poll_dockhand,
+           "github": poll_github}
 
 
 def trigger_poll(source: str, cfg: Config, delay: int = 1) -> bool:

@@ -95,7 +95,8 @@ def execute(trivy_bin: str, kind: str, target: str, cache_dir: str, server: str 
             creds: dict[str, str] | None = None) -> dict:
     """Trivy aufrufen (``kind`` = image | fs) und das JSON-Ergebnis zurückgeben."""
     cmd = [trivy_bin, kind, *(["--server", server] if server else []),
-           *(["--image-src", "remote"] if kind == "image" else []), *SCAN_ARGS, "--cache-dir", cache_dir, "--", target]
+           *(["--image-src", "remote"] if kind == "image" else ["--list-all-pkgs"]), *SCAN_ARGS,
+           "--cache-dir", cache_dir, "--", target]
     try:
         with _docker_config(creds or {}) as env:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=SCAN_TIMEOUT, check=False, env=env)

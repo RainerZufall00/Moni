@@ -85,6 +85,19 @@ class Registry(BaseModel):
         return v
 
 
+_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
+
+
+class GitHub(BaseModel):
+    token: str = ""
+    repos: list[str] = Field(default_factory=list, max_length=200)  # owner/name
+
+    @field_validator("repos")
+    @classmethod
+    def _check_repos(cls, v: list[str]) -> list[str]:
+        return sorted({r.strip() for r in v if _REPO_RE.match(r.strip())})
+
+
 class Connections(BaseModel):
     ntfy_token: str = ""
     nvd_api_key: str = ""
@@ -95,6 +108,7 @@ class Connections(BaseModel):
     trivy_server: str = ""
     scans_per_run: int | None = Field(default=None, ge=1, le=200)
     registries: list[Registry] = Field(default_factory=list)
+    github: GitHub = GitHub()
 
     @field_validator("trivy_server")
     @classmethod
@@ -104,7 +118,8 @@ class Connections(BaseModel):
 
 # (Abschnitt, Feld) der verschlüsselten Werte
 SECRET_FIELDS = [(None, "ntfy_token"), (None, "nvd_api_key"), ("proxmox", "token"), ("proxmox", "ca"),
-                 ("homeassistant", "token"), ("synology", "password"), ("dockhand", "token")]
+                 ("homeassistant", "token"), ("synology", "password"), ("dockhand", "token"),
+                 ("github", "token")]
 
 
 def _walk(data: dict, fn) -> dict:
@@ -160,6 +175,7 @@ def overrides(conn: Connections) -> dict[str, Any]:
     put("synology_user", conn.synology.user)
     put("synology_password", conn.synology.password, True)
     put("dockhand_token", conn.dockhand.token, True)
+    put("github_token", conn.github.token, True)
     put("dockhand_auth_header", conn.dockhand.auth_header)
     put("dockhand_auth_prefix", conn.dockhand.auth_prefix)
     put("trivy_server", conn.trivy_server)
@@ -267,6 +283,13 @@ def check(section: str, cfg: Config) -> tuple[bool, str]:
             if failed:
                 return False, "; ".join(failed)
             return True, "Anmeldung erfolgreich bei " + ", ".join(h for h, _, _ in results)
+        if section == "github":
+            from app import repos
+
+            if not cfg.github_token.get_secret_value():
+                return False, "Kein Token eingetragen"
+            available = repos.list_accessible(cfg.github_token.get_secret_value(), timeout=CHECK_TIMEOUT)
+            return True, f"Verbunden – {len(available)} Repositories lesbar"
         if section == "nvd":
             key = cfg.nvd_api_key.get_secret_value()
             if not key:
