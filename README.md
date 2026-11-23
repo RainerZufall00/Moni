@@ -177,7 +177,10 @@ Image“, wahlweise nur kritische), scannt täglich und listet sie im Sammelberi
 *Einrichtung → Private Registries* einen Lese-Zugang hinterlegen (ghcr.io: Token mit
 `read:packages`; Docker Hub: Read-only-Token). Moni gibt ihn Trivy nur für den jeweiligen Aufruf
 als eigene Docker-Konfiguration mit. Alternativ `MONI_REGISTRY_AUTH='{"ghcr.io":"benutzer:token"}'`.
-Nur lokal gebaute Images, die in keiner Registry liegen, kann Trivy nicht scannen.
+Nur lokal gebaute Images, die in keiner Registry liegen (z. B. `image: voya` mit `build: .`), kann
+Trivy nicht scannen – Moni zeigt dann „Nur lokal gebaut“. Abhilfe: das Image per GitHub Actions nach
+`ghcr.io/<benutzer>/<name>` bauen lassen (wie Moni selbst, siehe `.github/workflows/ci.yml`) und den
+Container mit diesem Namen starten.
 Wegen der Docker-Hub-Limits scannt Moni höchstens `MONI_SCANS_PER_RUN` Images je Abfrage und
 speichert Ergebnisse je Digest.
 

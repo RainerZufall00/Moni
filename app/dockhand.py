@@ -235,6 +235,8 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
         prev_image, was_update = row.image, bool(row.has_update)
         row.env_name = env_name
         row.image = str(pick(raw, "image", "Image", "imageName", "imageRef") or (pick(p, "image", "imageName") if p else ""))
+        if prev_image and row.image != prev_image:
+            row.scanned_at = None  # anderes Image (z. B. jetzt aus einer Registry) → gleich neu scannen
         row.state = str(pick(raw, "state", "State", "status", "Status"))[:32]
         row.image_id = str(pick(raw, "imageId", "ImageID", "image_id"))
         row.last_seen_at = now
@@ -390,7 +392,10 @@ def _poll(session: Session, cfg: Config) -> list[str]:
             break
         fresh = container.scanned_at and utcnow() - container.scanned_at < timedelta(
             hours=20 if container.has_update or container.watch_all else 24 * 7)
-        if fresh and not container.scan_error:  # Fehler (z. B. fehlender Registry-Zugang) beim nächsten Lauf neu
+        # Fehler (z. B. fehlender Registry-Zugang) beim nächsten Lauf neu – außer bei nur lokal
+        # gebauten Images: die bleiben unauffindbar, bis sich das Image ändert
+        retry = container.scan_error and not container.scan_error.startswith(trivy.LOCAL_ONLY)
+        if fresh and not retry:
             continue
         if scan_container(session, cfg, container):
             budget -= 2 if container.has_update else 1
