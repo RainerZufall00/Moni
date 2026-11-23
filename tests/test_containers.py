@@ -322,6 +322,8 @@ def test_own_image_reports_all_open_vulns(dh, cfg, client, ntfy_calls):
     pushes = [json.loads(c.content) for c in ntfy_calls if "eigenen Image" in json.loads(c.content)["title"]]
     assert len(pushes) == 1 and pushes[0]["title"].startswith("db (nas):")
     assert "neu bauen" in pushes[0]["message"]
+    dash = client.get("/").text
+    assert "Sofort · weitere Regeln" in dash and " eigene Images" in dash  # in der Kachel gezählt, nicht im Bericht
     page = client.get(f"/container/{db_id}").text
     assert "Lücken im eigenen Image" in page and "eigenes Image" in client.get("/container").text
 

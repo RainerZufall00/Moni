@@ -47,7 +47,7 @@ services:
       - SETGID
 
   trivy:
-    image: aquasec/trivy:0.68.2
+    image: aquasec/trivy:0.76.2
     container_name: moni-trivy
     restart: unless-stopped
     command: ["server", "--listen", "0.0.0.0:4954", "--cache-dir", "/cache"]

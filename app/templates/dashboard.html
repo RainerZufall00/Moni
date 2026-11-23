@@ -39,9 +39,10 @@
     <span class="tile-sub">{% if settings.rules.kev.enabled %}Sofort-Push mit Priorität {{ settings.rules.kev.priority }}{% else %}Sofort-Push abgeschaltet{% endif %}</span>
   </div>
   <div class="tile tile-high">
-    <span class="tile-label">Hoch · Stufe {{ settings.rules.high_risk.stages | join("–") or "–" }}</span>
-    <span class="tile-value">{{ count(counts.high) }}</span>
-    <span class="tile-sub">CVSS ≥ {{ settings.rules.high_risk.cvss_min | de_number }} oder EPSS ≥ {{ settings.rules.high_risk.epss_min_percent | de_number }} %</span>
+    <span class="tile-label">Sofort · weitere Regeln</span>
+    <span class="tile-value">{{ count(counts.high + counts.instant) }}</span>
+    {% set names = {"high": "hohes Risiko", "own": "eigene Images", "image": "neue Images", "dsm": "DSM"} %}
+    <span class="tile-sub">{% if counts.levels %}{% for k, v in counts.levels.items() %}{{ v }} {{ names.get(k, k) }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}CVSS ≥ {{ settings.rules.high_risk.cvss_min | de_number }} oder EPSS ≥ {{ settings.rules.high_risk.epss_min_percent | de_number }} % in Stufe {{ settings.rules.high_risk.stages | join("–") or "–" }}, eigene Images, DSM{% endif %}</span>
   </div>
   <div class="tile tile-info">
     <span class="tile-label">Sammelbericht</span>

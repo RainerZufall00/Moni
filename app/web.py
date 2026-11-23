@@ -97,7 +97,8 @@ def dashboard(request: Request, user: dict = Depends(current_user), db: Session 
     return render(request, "dashboard.html", {
         "first_run": first_run, **(overview(request, db) if first_run else {}),
         "user": user, "active": "risk", "page_title": "Risiko", "settings": settings, "pushes": pushes,
-        "counts": {"kev": data["counts"]["kev"], "high": data["counts"]["high"],
+        "counts": {"kev": data["counts"]["kev"], "high": data["counts"]["high"], "instant": data["counts"]["instant"],
+                   "levels": {k.removeprefix("level_"): v for k, v in data["counts"].items() if k.startswith("level_")},
                    "report": data["counts"]["report"], "unfixed": unfixed_count(db)},
         "next_report": next_report_text(request) if settings.report.enabled else None,
         "stand": stand, "views": views, "findings": findings[:60], "more": max(0, len(findings) - 60),

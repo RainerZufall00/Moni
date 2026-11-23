@@ -139,11 +139,13 @@ def instant_level(f: Finding, s: AppSettings) -> str | None:
 
 
 def classify(f: Finding, s: AppSettings) -> str:
-    """Für Dashboard und Bericht: kev | high | report."""
+    """Für Dashboard und Bericht: kev | high | instant (andere Sofort-Regel) | report."""
     if f.kev:
         return "kev"
     if high_risk(f, s):
         return "high"
+    if instant_level(f, s):
+        return "instant"  # z. B. Lücke in eigenem Image, neues Image behebt Kritisches, DSM-Hinweis
     return "report"
 
 
@@ -319,5 +321,8 @@ def summary(session: Session, s: AppSettings) -> dict:
     counts = defaultdict(int)
     for f in findings:
         counts[classify(f, s)] += 1
+        level = instant_level(f, s)
+        if level and level != "kev":
+            counts[f"level_{level}"] += 1
     states = {(n.subject, n.item): n for n in session.scalars(select(NotificationState))}
     return {"findings": findings, "counts": counts, "states": states}
