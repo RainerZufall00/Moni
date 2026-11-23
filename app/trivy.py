@@ -57,7 +57,13 @@ def run_trivy(cfg: Config, ref: str) -> dict:
         raise TrivyError(f"Trivy-Scan von {ref} dauerte zu lange") from exc
     if proc.returncode != 0:
         msg = (proc.stderr or proc.stdout).strip().splitlines()
-        raise TrivyError(f"Trivy-Fehler bei {ref}: {msg[-1] if msg else proc.returncode}"[:500])
+        last = msg[-1] if msg else str(proc.returncode)
+        if any(s in last.upper() for s in ("DENIED", "UNAUTHORIZED", "AUTHENTICATION REQUIRED")):
+            raise TrivyError(f"Privates Image – die Registry verweigert Trivy den Zugriff ({ref}). "
+                             "Private Registries werden derzeit nicht gescannt.")
+        if "TOOMANYREQUESTS" in last.upper() or "RATE LIMIT" in last.upper():
+            raise TrivyError(f"Docker-Hub-Limit erreicht – {ref} wird bei einer späteren Abfrage gescannt.")
+        raise TrivyError(f"Trivy-Fehler bei {ref}: {last}"[:500])
     try:
         return json.loads(proc.stdout)
     except ValueError as exc:

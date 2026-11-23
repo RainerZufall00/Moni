@@ -78,6 +78,9 @@ def add_missing_columns(engine: Engine) -> None:
                     clause = " DEFAULT ''" if "CHAR" in ddl_type or "TEXT" in ddl_type else " DEFAULT 0"
                 conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {ddl_type}{clause}'))
                 log.info("Spalte ergänzt: %s.%s", table.name, column.name)
+                if (table.name, column.name) == ("containers", "stage_source"):
+                    # Vorgabe war Stufe 3 – alles andere wurde von Hand eingestuft
+                    conn.execute(text("UPDATE containers SET stage_source = 'user' WHERE stage != 3"))
 
 
 def session_factory() -> sessionmaker[Session]:

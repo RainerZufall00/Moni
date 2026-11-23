@@ -289,10 +289,14 @@ class Container(Base):
     state: Mapped[str] = mapped_column(String(32), default="")
     image_id: Mapped[str] = mapped_column(String(128), default="")
     current_digest: Mapped[str] = mapped_column(String(128), default="")  # sha256:… des laufenden Images
+    # Herkunft des Digests: "api" (von Dockhand), "tag" (per Trivy-Scan des Tags ermittelt) oder ""
+    digest_source: Mapped[str] = mapped_column(String(16), default="")
     new_digest: Mapped[str] = mapped_column(String(128), default="")
     has_update: Mapped[bool] = mapped_column(Boolean, default=False)
     update_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     stage: Mapped[int] = mapped_column(Integer, default=3)
+    # "user" = von Hand eingestuft, "labels" = aus Pangolin-Labels, "" = Vorgabe (noch nicht eingestuft)
+    stage_source: Mapped[str] = mapped_column(String(16), default="")
     last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     scanned_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     scan_error: Mapped[str | None] = mapped_column(Text, nullable=True)

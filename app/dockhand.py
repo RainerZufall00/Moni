@@ -3,9 +3,18 @@
 Genutzte Endpunkte (Dockhand-API, Admin-Token eines eigenen Benutzers):
 
 - ``GET /api/environments``                        – Umgebungen (lokal, Hawser-Agents)
-- ``GET /api/containers?env=ID``                   – Container mit Image und Image-ID
+- ``GET /api/containers?env=ID``                   – Container mit Image (Tag), Labels, ggf. Image-ID
 - ``GET /api/containers/pending-updates?env=ID``   – Container mit neuem Image (``hasImageUpdate``)
-- ``GET /api/images?env=ID``                       – Images mit RepoDigests (für das laufende Image)
+- ``GET /api/images?env=ID``                       – Images mit RepoDigests/RepoTags (für das laufende Image)
+
+Digest des laufenden Images, in dieser Reihenfolge: Pending-Update-Eintrag, Container-Eintrag,
+Image-Liste (über Image-ID oder Tag), Digest im Image-Namen. Fehlt er, scannt Trivy das Image
+über seinen Tag – ohne gemeldetes Update ist das genau das laufende Image – und merkt sich den
+Digest für den späteren Vergleich (``digest_source = "tag"``).
+
+Die Pangolin-Stufe eines Containers übernimmt Moni aus Pangolin-Docker-Labels
+(``pangolin.public-resources.*`` / ``pangolin.private-resources.*``), solange sie nicht von Hand
+gesetzt wurde.
 
 Die Antworten werden bewusst tolerant gelesen (verschiedene Schreibweisen der Felder);
 welche Felder deine Dockhand-Version liefert, zeigt die Diagnose auf der Container-Seite.
@@ -89,6 +98,46 @@ def digest_from(value: Any, repo: str = "") -> str:
     return best
 
 
+def canonical_ref(ref: str) -> str:
+    """Image-Referenz vereinheitlichen: nginx → docker.io/library/nginx:latest."""
+    ref = ref.split("@", 1)[0].strip()
+    if not ref or ref.startswith("sha256:"):
+        return ""
+    first, _, rest = ref.partition("/")
+    if not rest or ("." not in first and ":" not in first and first != "localhost"):
+        ref = f"docker.io/{ref}"
+        first, _, rest = ref.partition("/")
+    if first in ("index.docker.io", "registry-1.docker.io"):
+        first, ref = "docker.io", f"docker.io/{rest}"
+    if first == "docker.io" and "/" not in rest:
+        ref = f"docker.io/library/{rest}"
+    if ":" not in ref.rsplit("/", 1)[-1]:
+        ref += ":latest"
+    return ref
+
+
+def _labels(raw: Any) -> dict[str, str]:
+    if isinstance(raw, dict):
+        return {str(k).lower(): str(v) for k, v in raw.items()}
+    if isinstance(raw, list):  # ["key=value", …]
+        return {str(i).split("=", 1)[0].lower(): (str(i).split("=", 1) + [""])[1] for i in raw}
+    return {}
+
+
+def stage_from_labels(raw: Any) -> int | None:
+    """Pangolin-Stufe aus Docker-Labels (Pangolin-Blueprints): öffentliche Ressource → 1,
+    mit Anmeldung (SSO, PIN, Passwort …) → 2, private Ressource → 3. Ohne Labels: None."""
+    labels = _labels(raw)
+    public = {k: v for k, v in labels.items()
+              if k.startswith(("pangolin.public-resources.", "pangolin.proxy-resources."))}
+    if public:
+        auth = any(".auth." in k and v.strip().lower() not in ("", "false", "0", "no") for k, v in public.items())
+        return 2 if auth else 1
+    if any(k.startswith(("pangolin.private-resources.", "pangolin.client-resources.")) for k in labels):
+        return 3
+    return None
+
+
 # ---------------------------------------------------------------------------
 # API
 # ---------------------------------------------------------------------------
@@ -120,16 +169,17 @@ def _get(c: httpx.Client, path: str, params: dict | None = None) -> Any:
         raise DockhandError(f"Keine JSON-Antwort von {path} – stimmt MONI_DOCKHAND_URL?") from exc
 
 
-def fetch_env(c: httpx.Client, env_id: str) -> tuple[list[dict], list[dict], list[dict]]:
+def fetch_env(c: httpx.Client, env_id: str) -> tuple[list[dict], list[dict], list[dict], str]:
     params = {"env": env_id}
     containers = as_list(_get(c, "/api/containers", params), "containers")
     pending = as_list(_get(c, "/api/containers/pending-updates", params), "updates", "pending", "containers")
+    images_error = ""
     try:
         images = as_list(_get(c, "/api/images", params), "images")
     except DockhandError as exc:
         log.info("Dockhand: Images für %s nicht abrufbar (%s) – laufender Digest ggf. unbekannt", env_id, exc)
-        images = []
-    return containers, pending, images
+        images, images_error = [], str(exc)[:120]
+    return containers, pending, images, images_error
 
 
 # ---------------------------------------------------------------------------
@@ -138,13 +188,25 @@ def fetch_env(c: httpx.Client, env_id: str) -> tuple[list[dict], list[dict], lis
 
 
 def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict], pending: list[dict],
-            images: list[dict]) -> set[int]:
+            images: list[dict], images_error: str = "") -> set[int]:
     now = utcnow()
-    image_digests = {}
+    image_digests, tag_digests = {}, {}
     for img in images:
+        digests = pick(img, "RepoDigests", "repoDigests", "digests", "digest", default=[])
         iid = str(pick(img, "Id", "id", "imageId"))
         if iid:
-            image_digests[iid] = pick(img, "RepoDigests", "repoDigests", "digests", default=[])
+            image_digests[iid] = digests
+        tags = pick(img, "RepoTags", "repoTags", "tags", "tag", default=[])
+        for tag in ([tags] if isinstance(tags, str) else tags if isinstance(tags, list) else []):
+            if isinstance(tag, str) and canonical_ref(tag):
+                tag_digests[canonical_ref(tag)] = digests
+    # Diagnose: welche Felder die Image-Liste liefert
+    if images_error:
+        image_diag = [f"images: Fehler – {images_error}"]
+    elif images:
+        image_diag = [f"images.{k}" for k in sorted(images[0].keys())] if isinstance(images[0], dict) else []
+    else:
+        image_diag = ["images: leer"]
 
     pend_by_id, pend_by_name = {}, {}
     for p in pending:
@@ -170,11 +232,16 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
             session.add(row)
         cid = str(pick(raw, "id", "Id", "containerId"))
         p = pend_by_id.get(cid) or pend_by_name.get(name)
+        prev_image, was_update = row.image, bool(row.has_update)
         row.env_name = env_name
         row.image = str(pick(raw, "image", "Image", "imageName", "imageRef") or (pick(p, "image", "imageName") if p else ""))
         row.state = str(pick(raw, "state", "State", "status", "Status"))[:32]
         row.image_id = str(pick(raw, "imageId", "ImageID", "image_id"))
         row.last_seen_at = now
+        if row.stage_source != "user":
+            stage = stage_from_labels(pick(raw, "labels", "Labels", default={}))
+            if stage:
+                row.stage, row.stage_source = stage, "labels"
         repo = row.repo
         current = ""
         if p:
@@ -182,7 +249,14 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
                                        "localDigest", default=""), repo)
         current = current or digest_from(pick(raw, "RepoDigests", "repoDigests", "imageDigest", "digest", default=[]), repo)
         current = current or digest_from(image_digests.get(row.image_id, []), repo)
-        row.current_digest = current
+        current = current or digest_from(tag_digests.get(canonical_ref(row.image), []), repo)
+        current = current or (digest_from(row.image) if "@sha256:" in row.image else "")
+        if current:
+            row.current_digest, row.digest_source = current, "api"
+        elif row.digest_source == "tag" and row.image == prev_image and not (was_update and not p):
+            current = row.current_digest  # per Tag-Scan gelernt, Image unverändert
+        else:  # unbekannt – oder das Update wurde eingespielt: beim nächsten Scan neu lernen
+            row.current_digest, row.digest_source = "", ""
         if p:
             new = digest_from(pick(p, "newDigest", "latestDigest", "newImageDigest", "remoteDigest", "newerVersion",
                                    "registryDigest", default=""), repo)
@@ -194,7 +268,7 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
         else:
             row.has_update, row.new_digest, row.update_seen_at = False, "", None
         keys = sorted(set(raw.keys()) | ({f"pending.{k}" for k in p.keys()} if p else set()))
-        row.raw_keys = keys[:80]
+        row.raw_keys = (keys + image_diag)[:100]
         session.flush()
         seen.add(row.id)
 
@@ -244,13 +318,22 @@ def scan_container(session: Session, cfg: Config, container: Container) -> bool:
                 else:
                     _store_cves(container, *trivy.compare(old.vulns, new.vulns))
                     container.new_digest = container.new_digest or new.digest
-    elif container.current_digest:
+    elif container.current_digest and container.digest_source == "api":
         cur = trivy.scan(session, cfg, f"{repo}@{container.current_digest}", timedelta(days=7))
         container.scan_error = cur.error
         if not cur.error:
             _store_cves(container, [], [], cur.vulns)
+    elif canonical_ref(container.image):
+        # Kein Update gemeldet → der Tag zeigt auf das laufende Image. Digest dabei merken,
+        # damit beim nächsten Update alt gegen neu verglichen werden kann.
+        cur = trivy.scan(session, cfg, container.image, timedelta(days=3))
+        container.scan_error = cur.error
+        if not cur.error:
+            if cur.digest:
+                container.current_digest, container.digest_source = cur.digest, "tag"
+            _store_cves(container, [], [], cur.vulns)
     else:
-        container.scan_error = "Digest des laufenden Images unbekannt – kein Scan."
+        container.scan_error = "Weder Digest noch Tag des laufenden Images bekannt – kein Scan."
         return False
     container.scanned_at = utcnow()
     session.commit()

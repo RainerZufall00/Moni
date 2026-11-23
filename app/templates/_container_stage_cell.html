@@ -1,0 +1,7 @@
+<form class="stage-cell" hx-post="/container/{{ c.id }}/stufe" hx-trigger="change" hx-target="this" hx-swap="outerHTML">
+  <select name="stage" aria-label="Erreichbarkeit von {{ c.name }}"{% if not c.stage_source %} class="is-unrated"{% endif %}>
+    {% if not c.stage_source %}<option value="" selected>einstufen …</option>{% endif %}
+    {% for stage, label in stage_short.items() %}<option value="{{ stage }}"{% if c.stage_source and c.stage == stage %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% if saved %}<span class="text-ok small" role="status">✓</span>{% elif c.stage_source == "labels" %}<span class="muted small" title="aus Pangolin-Labels">Label</span>{% endif %}
+</form>

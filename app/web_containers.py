@@ -52,7 +52,8 @@ def container_list(request: Request, user: dict = Depends(current_user), db: Ses
     return _render(request, "containers.html", {
         "user": user, "active": "containers", "page_title": "Container", "envs": dict(envs),
         "total": len(rows), "updates": sum(1 for c in rows if c.has_update),
-        "stage_short": STAGE_SHORT, "stage_badge": STAGE_BADGE, **dockhand_ctx(db, cfg),
+        "unrated": sum(1 for c in rows if not c.stage_source),
+        "stage_short": STAGE_SHORT, "stage_long": STAGE_LONG, "stage_badge": STAGE_BADGE, **dockhand_ctx(db, cfg),
     })
 
 
@@ -113,9 +114,26 @@ async def container_stage(cid: int, request: Request, user: dict = Depends(curre
                           db: Session = Depends(get_session)):
     c = _load(db, cid)
     form = await request.form()
-    stage = str(form.get("stage", ""))
-    if stage in {"1", "2", "3", "4"}:
-        c.stage = int(stage)
-        db.commit()
+    saved = _set_stage(db, c, str(form.get("stage", "")), request.app.state.cfg)
     return templates.TemplateResponse(request, "_container_stage.html", {
-        "c": c, "stage_long": STAGE_LONG, "saved": stage in {"1", "2", "3", "4"}})
+        "c": c, "stage_long": STAGE_LONG, "saved": saved})
+
+
+def _set_stage(db: Session, c: Container, stage: str, cfg: Config) -> bool:
+    from app.scheduler import trigger_after_change
+
+    if stage not in {"1", "2", "3", "4"}:
+        return False
+    c.stage, c.stage_source = int(stage), "user"
+    db.commit()
+    trigger_after_change(cfg)  # Pushes nach neuer Einstufung neu bewerten
+    return True
+
+
+@router.post("/container/{cid}/stufe", response_class=HTMLResponse)
+async def container_stage_inline(cid: int, request: Request, user: dict = Depends(current_user),
+                                 db: Session = Depends(get_session)):
+    c = _load(db, cid)
+    saved = _set_stage(db, c, str((await request.form()).get("stage", "")), request.app.state.cfg)
+    return templates.TemplateResponse(request, "_container_stage_cell.html", {
+        "c": c, "stage_short": STAGE_SHORT, "saved": saved})

@@ -629,3 +629,10 @@ pre.code-sample mark { background: rgba(250, 204, 21, 0.3); color: inherit; bord
 .danger-zone { border-color: var(--crit-border); }
 .danger-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 details.card > summary { list-style: revert; }
+
+/* ---------- Container: Einstufung in der Liste ---------- */
+.stage-cell { display: inline-flex; align-items: center; gap: 6px; }
+.stage-cell select { min-height: 36px; width: auto; min-width: 150px; font-size: 14px; }
+.stage-cell select.is-unrated { border-color: var(--med-text); color: var(--med-text); }
+.stage-legend { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 767px) { .stage-cell select { font-size: 16px; } }

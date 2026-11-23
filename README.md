@@ -89,7 +89,8 @@ zu tun ist, mit Befehlen zum Kopieren und einem Verbindungstest. Hier dasselbe z
 
 ### Debian-Hosts
 
-1. *Einrichtung → Debian-Hosts* (oder *Systeme → Debian-Host*): Name, Pangolin-Stufe und die Adresse, unter der der Host Moni
+1. *Einrichtung → Debian-Hosts* (oder *Systeme → Debian-Host*): Name, ob der Host selbst aus dem
+   Internet erreichbar ist (VPS) oder nur im Heimnetz, und die Adresse, unter der der Host Moni
    erreicht (bei den VPS: durch den Pangolin-CLI-Tunnel).
 2. Den angezeigten Befehl auf dem Host ausführen (root/sudo). Der Token erscheint nur einmal.
 3. Der Host meldet sich sofort – die Seite zeigt das live an – und danach im eingestellten Intervall.
@@ -139,10 +140,14 @@ Kein Zugriff auf die VM, kein SSH, keine Rechte in Proxmox nötig.
 2. In Moni unter *Einrichtung → Dockhand* Adresse und Token eintragen,
    *Speichern & prüfen*.
 3. In Dockhand die eigenen Benachrichtigungen für Updates und CVEs abschalten.
-4. Nach der ersten Abfrage unter *Container* nachsehen. Die **Diagnose** auf jeder Container-Seite zeigt, welche Felder
-   Dockhand liefert. Fehlt der Digest des laufenden Images, ist kein Vergleich möglich – dann die
-   Feldnamen mit `/api/docs` deiner Dockhand-Instanz abgleichen (Header-Name und Präfix des
-   Tokens lassen sich in der Verbindung unter „Erweitert“ ändern).
+4. Unter *Container* jeden Container einstufen (Spalte „Erreichbarkeit“, Pangolin-Stufe 1–4).
+   Container mit Pangolin-Docker-Labels (`pangolin.public-resources.*`, `pangolin.private-resources.*`)
+   stuft Moni selbst ein; eine Handeinstufung hat Vorrang.
+
+Den Digest des laufenden Images nimmt Moni von Dockhand, wenn es ihn liefert. Sonst scannt Trivy
+das Image über seinen Tag – solange Dockhand kein Update meldet, ist das genau das laufende Image –
+und Moni merkt sich den Digest für den Vergleich alt gegen neu beim nächsten Update. Die
+**Diagnose** auf jeder Container-Seite zeigt die Felder aus Dockhand und woher der Digest stammt.
 
 Trivy lädt die Images direkt aus der Registry; private Registries werden derzeit nicht gescannt.
 Wegen der Docker-Hub-Limits scannt Moni höchstens `MONI_SCANS_PER_RUN` Images je Abfrage und

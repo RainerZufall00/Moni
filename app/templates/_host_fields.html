@@ -5,12 +5,24 @@
          autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="z. B. vps-1">
   {{ err("name") }}
 </div>
+{% if not host or host.kind == "agent" %}
 <fieldset class="field">
-  <legend>Erreichbarkeit über Pangolin</legend>
+  <legend>Ist der Host selbst aus dem Internet erreichbar?</legend>
+  {% set public = form.stage | int <= 2 %}
+  {% for stage, (label, hint) in host_exposure.items() %}
+  <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if (stage == 1) == public %} checked{% endif %}>
+    <span>{{ label }}<span class="muted small check-hint">{{ hint }}</span></span></label>
+  {% endfor %}
+  <span class="muted small">Dienste in Containern stuft Moni einzeln ein – unter Container, bei Pangolin-Labels automatisch.</span>
+</fieldset>
+{% else %}
+<fieldset class="field">
+  <legend>Erreichbarkeit der Weboberfläche über Pangolin</legend>
   {% for stage, label in stage_long.items() %}
   <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if form.stage == stage %} checked{% endif %}> {{ label }}</label>
   {% endfor %}
 </fieldset>
+{% endif %}
 {% if not host or host.kind == "agent" %}
 <div class="field-row">
   <div class="field">

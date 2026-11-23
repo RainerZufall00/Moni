@@ -1,8 +1,10 @@
 <form id="container-stage" class="card card-pad" hx-post="/container/{{ c.id }}" hx-target="this" hx-swap="outerHTML">
   <fieldset class="field">
     <legend>Erreichbarkeit über Pangolin</legend>
+    {% if c.stage_source == "labels" %}<span class="muted small">Aus den Pangolin-Labels des Containers übernommen.</span>
+    {% elif not c.stage_source %}<span class="text-med small">Noch nicht eingestuft – bis dahin gilt Stufe 3.</span>{% endif %}
     {% for stage, label in stage_long.items() %}
-    <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if c.stage == stage %} checked{% endif %}> {{ label }}</label>
+    <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if c.stage_source and c.stage == stage %} checked{% endif %}> {{ label }}</label>
     {% endfor %}
   </fieldset>
   <div class="btn-row">

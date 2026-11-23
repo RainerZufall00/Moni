@@ -86,6 +86,8 @@
       <p class="muted small">Zum Abgleich mit der Dockhand-API (<code>/api/docs</code> deiner Instanz). Werte werden nicht gespeichert.</p>
       <p class="mono small break">{{ c.raw_keys | join(", ") or "–" }}</p>
       <p class="muted small">Image-ID: <span class="mono">{{ c.image_id or "–" }}</span></p>
+      <p class="muted small">Laufendes Image: <span class="mono break">{{ c.current_digest or "–" }}</span>
+        {% if c.digest_source == "api" %}(von Dockhand){% elif c.digest_source == "tag" %}(per Scan des Tags ermittelt){% else %}(noch unbekannt – wird beim nächsten Scan über den Tag ermittelt){% endif %}</p>
     </details>
   </div>
 </div>

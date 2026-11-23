@@ -3,20 +3,30 @@
 {% block content %}
 {{ page_head("Container", (total ~ " Container · " ~ updates ~ " mit neuem Image") if total else "Dockhand-Umgebungen und Image-Vergleich mit Trivy") }}
 
+{% if unrated %}
+<section class="card card-pad callout" aria-labelledby="unrated-title">
+  <h2 id="unrated-title">{{ unrated }} Container noch nicht eingestuft</h2>
+  <p class="small">Wähle in der Spalte „Erreichbarkeit“, wie jeder Container über Pangolin erreichbar ist – davon hängt ab, welche Lücken sofort gepusht werden. Bis dahin rechnet Moni mit Stufe 3 (privat). Container mit Pangolin-Labels stuft Moni selbst ein.</p>
+  <ul class="small stage-legend">
+    {% for stage, label in stage_long.items() %}<li>{{ label }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 {% for env, items in envs.items() %}
 <section class="card">
   <div class="card-head"><h2>{{ env }}</h2><span class="muted">{{ items | length }} Container</span></div>
   <div class="table-wrap">
     <table class="data data-cards">
       <thead>
-        <tr><th scope="col">Container</th><th scope="col">Image</th><th scope="col">Pangolin</th><th scope="col">Neues Image</th><th scope="col">Behebt</th><th scope="col">Neu</th><th scope="col">Offen</th><th scope="col">Scan</th></tr>
+        <tr><th scope="col">Container</th><th scope="col">Image</th><th scope="col">Erreichbarkeit</th><th scope="col">Neues Image</th><th scope="col">Behebt</th><th scope="col">Neu</th><th scope="col">Offen</th><th scope="col">Scan</th></tr>
       </thead>
       <tbody>
         {% for c, n in items %}
         <tr{% if c.has_update and n.fixed_critical %} class="row-sec"{% endif %}>
           <td data-label="Container"><a class="strong" href="/container/{{ c.id }}">{{ c.name }}</a>{% if c.state and c.state not in ("running", "Running") %} <span class="badge badge-neutral">{{ c.state }}</span>{% endif %}</td>
           <td data-label="Image" class="mono small">{{ c.image }}</td>
-          <td data-label="Pangolin"><span class="badge badge-{{ stage_badge[c.stage] }}">{{ stage_short[c.stage] }}</span></td>
+          <td data-label="Erreichbarkeit">{% include "_container_stage_cell.html" %}</td>
           <td data-label="Neues Image">{% if c.has_update %}<span class="badge badge-high">verfügbar</span>{% else %}<span class="muted">–</span>{% endif %}</td>
           <td data-label="Behebt">{% if c.has_update and n.fixed %}{% if n.fixed_critical %}<span class="badge badge-crit">{{ n.fixed_critical }} krit.</span> {% endif %}{% if n.fixed_high %}<span class="badge badge-high">{{ n.fixed_high }} hoch</span>{% endif %}{% elif c.has_update %}<span class="muted small">nichts Kritisches</span>{% else %}<span class="muted">–</span>{% endif %}</td>
           <td data-label="Neu">{{ n.new or "–" }}</td>

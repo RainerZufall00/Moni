@@ -50,7 +50,11 @@
   <p class="muted small">Moni fragt Dockhand einmal ab; die Container erscheinen danach unter „Container“. Die Image-Scans laufen nach und nach.</p>
   {% endcall %}
 
-  {% call step(4, "Doppelte Meldungen vermeiden", optional=True) %}
+  {% call step(4, "Container einstufen") %}
+  <p>Unter <a href="/container">Container</a> für jeden Container wählen, wie er über Pangolin erreichbar ist – davon hängt ab, welche Lücken sofort gepusht werden. Container mit Pangolin-Docker-Labels stuft Moni selbst ein.</p>
+  {% endcall %}
+
+  {% call step(5, "Doppelte Meldungen vermeiden", optional=True) %}
   <p>In Dockhand die eigenen Benachrichtigungen für Updates und CVEs abschalten – sonst kommt alles doppelt.</p>
   {% endcall %}
 </ol>

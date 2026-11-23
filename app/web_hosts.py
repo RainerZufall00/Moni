@@ -23,12 +23,18 @@ from app.templating import templates
 
 router = APIRouter(include_in_schema=False)
 
-STAGE_SHORT = {1: "1 · public", 2: "2 · public + Auth", 3: "3 · privat", 4: "4 · intern"}
+STAGE_SHORT = {1: "1 · öffentlich", 2: "2 · mit Login", 3: "3 · privat", 4: "4 · intern"}
 STAGE_LONG = {
-    1: "Stufe 1 · public ohne Auth / mit Bypass-Regeln",
-    2: "Stufe 2 · public mit Auth (Pocket ID)",
-    3: "Stufe 3 · private Ressource",
+    1: "Stufe 1 · öffentlich ohne Anmeldung (oder mit Bypass-Regeln)",
+    2: "Stufe 2 · öffentlich mit Anmeldung (Pocket ID)",
+    3: "Stufe 3 · private Pangolin-Ressource (nur mit Client)",
     4: "Stufe 4 · nicht über Pangolin erreichbar",
+}
+# Debian-Hosts: es zählt nur, ob der Host selbst im Internet steht – Dienste in Containern
+# werden einzeln eingestuft.
+HOST_EXPOSURE = {
+    1: ("Aus dem Internet erreichbar", "eigene öffentliche IP oder Portfreigaben, z. B. ein VPS"),
+    4: ("Nur im Heimnetz", "keine Portfreigabe – erreichbar höchstens über Pangolin-Ressourcen"),
 }
 STAGE_BADGE = {1: "crit", 2: "med", 3: "info", 4: "neutral"}
 URGENCY_LABEL = {"high": "hoch", "medium": "mittel", "low": "niedrig", "unimportant": "unwichtig",
@@ -73,6 +79,7 @@ def install_command(moni_url: str, token: str, interval: int) -> str:
 def _ctx(request: Request, user: dict, **extra) -> dict:
     return {
         "user": user, "active": "systems", "stage_short": STAGE_SHORT, "stage_long": STAGE_LONG,
+        "host_exposure": HOST_EXPOSURE,
         "stage_badge": STAGE_BADGE, "urgency_label": URGENCY_LABEL, "urgency_badge": URGENCY_BADGE,
         **extra,
     }
@@ -215,7 +222,7 @@ def _default_url(request: Request, cfg: Config) -> str:
 def host_new(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session),
              cfg: Config = Depends(get_config)):
     settings = load_settings(db)
-    form = {"name": "", "stage": 3, "interval": settings.schedule.host_interval_hours,
+    form = {"name": "", "stage": 4, "interval": settings.schedule.host_interval_hours,
             "moni_url": _default_url(request, cfg)}
     return _render(request, "host_new.html", _ctx(request, user, page_title="Host hinzufügen",
                                                    form=form, errors={}, host=None))

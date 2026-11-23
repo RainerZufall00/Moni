@@ -46,7 +46,7 @@
     {% call step(3, "Erste Meldung abwarten", upcoming=True) %}<p class="muted small">Moni zeigt live an, wenn sich der Host meldet.</p>{% endcall %}
     {% else %}
     {% call step(1, "Host benennen", done=True) %}
-    <p><strong>{{ host.name }}</strong> <span class="muted">· {{ stage_long[host.stage] }} · meldet alle {{ interval }} h an {{ host.moni_url }}</span></p>
+    <p><strong>{{ host.name }}</strong> <span class="muted">· {{ host_exposure[1 if host.stage <= 2 else 4][0] }} · meldet alle {{ interval }} h an {{ host.moni_url }}</span></p>
     {% endcall %}
     {% call step(2, "Push-Script installieren") %}
     <p>Auf <strong>{{ host.name }}</strong> ausführen. Der Token steckt im Befehl und wird <strong>nur jetzt</strong> angezeigt – gespeichert wird nur sein Hash.</p>

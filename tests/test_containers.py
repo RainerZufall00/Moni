@@ -24,6 +24,7 @@ CONTAINERS = {
     ],
     "2": [],
 }
+CONTAINERS_DEFAULT = list(CONTAINERS["1"])
 PENDING = {
     "1": [{"containerId": "abc123", "containerName": "web", "image": "alpine:3.20", "hasImageUpdate": True,
            "currentDigest": f"alpine@{OLD_DIGEST}", "newDigest": NEW_DIGEST}],
@@ -216,3 +217,76 @@ def test_critical_fix_triggers_image_push(dh, cfg, ntfy_calls):
     pushes = [json.loads(c.content) for c in ntfy_calls]
     image = [p for p in pushes if "neues Image behebt" in p["title"]]
     assert len(image) == 1 and image[0]["priority"] == 4 and "CVE-2026-31789" in image[0]["message"]
+
+
+def test_digest_learned_by_tag_scan_when_dockhand_has_no_image_id(dh, cfg):
+    """Wie Dockhand 1.x: Container-Liste ohne Image-ID/Digest, Image-Liste ohne Treffer."""
+    fake, scans = dh
+    keys = {"command": "", "created": 0, "health": "", "mounts": [], "networks": {}, "ports": [],
+            "restartCount": 0, "status": "Up", "systemContainer": False}
+    CONTAINERS["1"] = [{**keys, "id": "abc123", "name": "web", "image": "alpine:3.20", "state": "running",
+                        "labels": {"pangolin.public-resources.web.full-domain": "web.example.org",
+                                   "pangolin.public-resources.web.auth.sso-enabled": "true"}}]
+    saved_pending, saved_images = PENDING["1"], IMAGES["1"]
+    PENDING["1"], IMAGES["1"] = [], []
+
+    def runner(_cfg, ref):
+        scans.append(ref)
+        return OLD if ref in ("alpine:3.20", f"alpine@{OLD_DIGEST}") else NEW
+
+    trivy.runner = runner
+    try:
+        with session_factory()() as s:
+            assert dockhand.poll(s, cfg) == []
+            web = s.query(Container).filter_by(name="web").one()
+            assert scans == ["alpine:3.20"]  # laufendes Image über den Tag gescannt
+            assert web.current_digest == OLD_DIGEST and web.digest_source == "tag" and not web.scan_error
+            assert web.stage == 2 and web.stage_source == "labels"  # öffentlich mit SSO
+            assert "images: leer" in web.raw_keys and "labels" in web.raw_keys
+
+        # Dockhand meldet ein neues Image → Vergleich alt (gelernter Digest) gegen neu
+        PENDING["1"] = [{"containerId": "abc123", "hasImageUpdate": True, "newDigest": NEW_DIGEST}]
+        with session_factory()() as s:
+            s.query(Container).update({"scanned_at": None})
+            s.commit()
+            dockhand.poll(s, cfg)
+            web = s.query(Container).filter_by(name="web").one()
+            assert web.has_update and web.current_digest == OLD_DIGEST and not web.scan_error
+            assert {v.status for v in web.cves} >= {"fixed"}
+        assert f"alpine@{NEW_DIGEST}" in scans
+
+        # Update eingespielt (kein Pending mehr) → gelernter Digest verworfen, neu lernen
+        PENDING["1"] = []
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            web = s.query(Container).filter_by(name="web").one()
+            assert not web.has_update
+    finally:
+        CONTAINERS["1"] = CONTAINERS_DEFAULT
+        PENDING["1"], IMAGES["1"] = saved_pending, saved_images
+
+
+def test_stage_from_labels():
+    assert dockhand.stage_from_labels({"pangolin.public-resources.a.full-domain": "a.example.org"}) == 1
+    assert dockhand.stage_from_labels(["pangolin.public-resources.a.auth.pincode=1234"]) == 2
+    assert dockhand.stage_from_labels({"pangolin.public-resources.a.auth.sso-enabled": "false"}) == 1
+    assert dockhand.stage_from_labels({"pangolin.private-resources.a.mode": "host"}) == 3
+    assert dockhand.stage_from_labels({"com.docker.compose.service": "web"}) is None
+    assert dockhand.canonical_ref("nginx") == "docker.io/library/nginx:latest"
+    assert dockhand.canonical_ref("ghcr.io/a/b:1") == "ghcr.io/a/b:1"
+    assert dockhand.canonical_ref("index.docker.io/library/nginx:1.27") == "docker.io/library/nginx:1.27"
+
+
+def test_inline_stage_marks_container_as_rated(dh, cfg, client):
+    with session_factory()() as s:
+        dockhand.poll(s, cfg)
+        cid = s.query(Container).filter_by(name="db").one().id
+    page = client.get("/container").text
+    assert "noch nicht eingestuft" in page and "einstufen …" in page
+    r = client.post(f"/container/{cid}/stufe", data={"stage": "1"})
+    assert 'value="1" selected' in r.text and "✓" in r.text
+    with session_factory()() as s:
+        c = s.get(Container, cid)
+        assert c.stage == 1 and c.stage_source == "user"
+        dockhand.poll(s, cfg)  # erneute Abfrage überschreibt die Handeinstufung nicht
+        assert s.get(Container, cid).stage == 1
