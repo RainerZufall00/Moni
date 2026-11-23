@@ -47,6 +47,8 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    cap_add:          # Cache-Ordner beschreiben, auch wenn er nicht root gehört (z. B. Bind-Mount)
+      - DAC_OVERRIDE
 
 secrets:
   moni_session_secret:

@@ -125,6 +125,10 @@ def explain_error(cfg: Config, ref: str, last: str) -> str:
         return f"Image nicht in der Registry gefunden – nur lokal gebaut?{detail}"
     if "TOOMANYREQUESTS" in last or "rate limit" in last.lower():
         return f"Limit der Registry erreicht – wird bei einer späteren Abfrage erneut gescannt.{detail}"
+    if cfg.trivy_server and (cfg.trivy_server.split("//", 1)[-1] in last or "connection refused" in last.lower()
+                             or "no such host" in last.lower()):
+        return (f"Trivy-Server {cfg.trivy_server} nicht erreichbar – läuft der Container moni-trivy? "
+                f"(Log prüfen, z. B. Rechte am Cache-Ordner){detail}")
     if "permission denied" in last.lower():
         return f"Trivy darf eine Datei im Moni-Container nicht lesen oder schreiben.{detail}"
     if "pkg-containers.githubusercontent.com" in last or "Forbidden" in last:

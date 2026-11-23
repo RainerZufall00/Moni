@@ -22,7 +22,9 @@ Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
 - [ ] In Dockhand die Registry `ghcr.io` mit GitHub-Token (`read:packages`) hinterlegen
 - [ ] Pocket ID: OIDC-Client „Moni“, Callback `<MONI_BASE_URL>/auth/callback`,
       optional Gruppe in `MONI_OIDC_ALLOWED_GROUPS`
-- [ ] Stack starten (bzw. `docker compose up -d --build`) → Container `moni` healthy
+- [ ] Stack starten (bzw. `docker compose up -d --build`) → Container `moni` healthy und `moni-trivy`
+      läuft (Log endet mit „Listening 0.0.0.0:4954“; „mkdir /cache/fanal: permission denied“ →
+      `cap_add: DAC_OVERRIDE` beim Trivy-Dienst fehlt)
 - [ ] Anmelden, **Einstellungen → Einrichtung → ntfy**: Server, Topic (ggf. Token) eintragen,
       *Speichern & Test-Push senden* → kommt auf dem iPhone an
 - [ ] **Systeme → Datenquellen**: Tracker, KEV geladen (beim ersten Start nach ~1 min)
