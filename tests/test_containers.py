@@ -339,6 +339,7 @@ def test_trivy_errors_are_not_misread_as_private(cfg):
     msg = trivy.explain_error(cfg, ref, 'Get "https://pkg-containers.githubusercontent.com/ghcr1/blobs/sha256:1?hmac=REDACTED&se=REDACTED": Forbidden')
     assert "pkg-containers.githubusercontent.com" in msg and "REDACTED" not in msg
     assert "lokal gebaut" in trivy.explain_error(cfg, ref, "MANIFEST_UNKNOWN: manifest unknown")
+    cfg.trivy_server = "http://trivy:4954"  # alte Compose mit Trivy-Server
     msg = trivy.explain_error(cfg, ref, 'Post "http://trivy:4954/twirp/trivy.cache.v1.Cache/MissingBlobs": dial tcp: '
                                         "lookup trivy on 127.0.0.11:53: no such host")
     assert "moni-trivy" in msg

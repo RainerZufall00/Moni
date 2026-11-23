@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "shellcheck-py>=0.10"]
 
 [build-system]
 requires = ["setuptools>=69"]

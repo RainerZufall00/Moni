@@ -71,7 +71,8 @@ Der Container läuft read-only, ohne Capabilities und als unprivilegierter Benut
 `python -m app.scanner`) – ohne Zugangsdaten, ohne Datenverzeichnis, ohne Port nach außen. Moni
 schickt ihm Scan-Aufträge im Compose-Netz; Registry-Zugänge nur für den jeweiligen Aufruf. So
 wertet Trivy fremde Image-Schichten nie dort aus, wo die Tokens liegen. Die Trivy-Datenbank liegt
-im Volume `trivy-cache`. (Ältere Compose mit Trivy-Server funktioniert weiter.)
+im Volume `trivy-cache`. Moni selbst führt Trivy nie aus – ist der Scanner nicht erreichbar, schlagen
+Scans fehl, statt auf Moni auszuweichen (nur alte Compose mit `MONI_TRIVY_SERVER` nutzen noch den alten Weg).
 
 **HTTPS** ist für die PWA (Service Worker) und sichere Cookies nötig, z. B. als Pangolin-Ressource.
 `FORWARDED_ALLOW_IPS` auf die Adresse des Proxys setzen.
@@ -100,10 +101,15 @@ zu tun ist, mit Befehlen zum Kopieren und einem Verbindungstest. Hier dasselbe z
    Internet erreichbar ist (VPS) oder nur im Heimnetz, und die Adresse, unter der der Host Moni
    erreicht (bei den VPS: durch den Pangolin-CLI-Tunnel).
 2. Den angezeigten Befehl auf dem Host ausführen (root/sudo). Der Token erscheint nur einmal.
+   Der Befehl lädt das Script, prüft es gegen die in Moni angezeigte Prüfsumme und startet es erst
+   dann als root – auch über `http://` im LAN kann so niemand ein anderes Script unterschieben.
+   Über `http://` gehen Token und Paketliste allerdings im Klartext übers Netz: nur im Heimnetz
+   oder durch einen Tunnel, sonst eine `https://`-Adresse nehmen.
 3. Der Host meldet sich sofort – die Seite zeigt das live an – und danach im eingestellten Intervall.
 
 Das Script legt `/usr/local/sbin/moni-agent`, `/etc/moni-agent.conf` (nur root lesbar) und
 `moni-agent.timer` an; außer `curl` keine Zusatzsoftware. Entfernen: `sudo moni-agent uninstall`.
+Aktualisieren: `sudo moni-agent update <sha256>` – die Prüfsumme steht in Moni beim Host.
 
 ### Proxmox VE
 
@@ -188,7 +194,7 @@ in der GitHub Advisory Database dünn vertreten; Lücken in Apples Frameworks be
 **Sicherung** (konsistent, auch im laufenden Betrieb; die letzten 7 bleiben im Volume):
 
 ```sh
-docker exec moni python -m app.backup
+docker exec -u 10001 moni python -m app.backup   # als Moni-Benutzer (Container ohne Root-Rechte)
 docker cp moni:/data/backup/ ./moni-backup/
 ```
 
@@ -209,11 +215,15 @@ weiterhin selbst (`build: .`).
 ## Entwicklung
 
 ```sh
-python3 -m venv .venv && . .venv/bin/activate
-pip install -e '.[dev]'
-pytest
-MONI_AUTH_DISABLED=true uvicorn app.main:create_app --factory --reload
+uv sync --extra dev          # genau die Versionen aus uv.lock (mit Prüfsummen)
+uv run pytest
+MONI_AUTH_DISABLED=true uv run uvicorn app.main:create_app --factory --reload
 ```
+
+Abhängigkeiten ändern: in `pyproject.toml` eintragen, dann `uv lock` und `uv.lock` mit committen.
+Alle Versionen sind fest gepinnt – Python-Pakete in `uv.lock` (mit Hashes, im Image per
+`pip --require-hashes` geprüft), Basis-Images im `Dockerfile` per Digest, GitHub Actions per
+Commit. Updates schlägt Dependabot wöchentlich als Pull-Request vor (`.github/dependabot.yml`).
 
 `MONI_AUTH_DISABLED=true` schaltet den Login ab – nur lokal verwenden.
 Die PWA-Icons werden aus `app/static/icons/icon.svg` erzeugt: `node scripts/make_icons.mjs`

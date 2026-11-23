@@ -58,7 +58,7 @@ Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
 
 - [ ] Sicherung einplanen (Cron auf der Docker-VM, z. B. täglich):
       ```sh
-      docker exec moni python -m app.backup && docker cp moni:/data/backup/ /root/moni-backup/
+      docker exec -u 10001 moni python -m app.backup && docker cp moni:/data/backup/ /root/moni-backup/
       ```
 - [ ] Updates von Moni selbst: `git pull && docker compose up -d --build`
       (Datenbank-Spalten werden automatisch ergänzt)

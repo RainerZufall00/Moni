@@ -43,7 +43,8 @@ Neu gegenüber vorhandenen Tools (Dockhand, PatchMon usw.) ist vor allem:
 - Host wird **in der UI angelegt** → Token pro Host + Install-Befehl für Script und Timer
 
 **Umsetzung (Schritt 2):**
-- Install-Befehl: `curl -fsSL '<Moni-URL>/agent/install.sh?interval=6' | sudo MONI_TOKEN=mn_… sh`
+- Install-Befehl: Script mit `curl` laden, gegen die in Moni angezeigte SHA-256 prüfen, dann
+  `sudo MONI_URL=… MONI_TOKEN=mn_… sh` (Agent-Update ebenso: `moni-agent update <sha256>`)
   → legt `/usr/local/sbin/moni-agent`, `/etc/moni-agent.conf` (0600) und `moni-agent.timer` an; Entfernen mit `moni-agent uninstall`
 - Der Agent schickt nur Rohdaten (`/etc/os-release`, `apt list --upgradable`, `dpkg-query` mit Quellpaket,
   Reboot-Datei) per `curl -F` an `POST /api/v1/ingest`; ausgewertet wird auf dem Server
