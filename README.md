@@ -175,7 +175,9 @@ und Moni merkt sich den Digest für den Vergleich alt gegen neu beim nächsten U
 **Eigene Images:** Selbst gebaute Images (oder solche, die nie eine neue Version bekommen) auf
 der Container-Seite als *Eigenes Image* markieren. Dann meldet Moni jede kritische oder hohe Lücke
 im laufenden Image, für die es in einer Abhängigkeit einen Fix gibt (Regel „Lücke in eigenem
-Image“, wahlweise nur kritische), scannt täglich und listet sie im Sammelbericht.
+Image“, wahlweise nur kritische), scannt bei jeder Abfrage (Standard alle 6 h) und sofort nach einem
+neuen Build, und listet sie im Sammelbericht. Fremde Images ohne Update prüft Moni wöchentlich –
+neue Lücken darin zählen erst, wenn ein neues Image sie behebt; das wird sofort gescannt.
 
 **Private Registries:** Trivy lädt die Images direkt aus der Registry. Für private Images unter
 *Einrichtung → Private Registries* einen Lese-Zugang hinterlegen (ghcr.io: Token mit
