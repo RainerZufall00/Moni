@@ -7,6 +7,9 @@ DATA=/data
 APP_UID=10001
 
 if [ "$(id -u)" = "0" ]; then
+    # setpriv übernimmt HOME=/root, das UID 10001 nicht lesen darf (Trivy bricht sonst mit
+    # „lstat /root/.trivy/modules: permission denied“ ab) – /tmp ist ein beschreibbares tmpfs
+    export HOME=/tmp
     if [ "$(stat -c %u "$DATA")" != "$APP_UID" ]; then
         if chown "$APP_UID:$APP_UID" "$DATA" 2>/dev/null; then
             echo "moni: $DATA an UID $APP_UID übergeben" >&2

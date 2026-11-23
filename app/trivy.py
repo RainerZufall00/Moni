@@ -46,7 +46,7 @@ def _docker_config(cfg: Config):
     (DOCKER_CONFIG); das Verzeichnis wird danach gelöscht."""
     creds = cfg.registry_credentials()
     if not creds:
-        yield None
+        yield _base_env()
         return
     auths = {}
     for host, auth in creds.items():
@@ -59,7 +59,16 @@ def _docker_config(cfg: Config):
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w") as fh:
             json.dump({"auths": auths}, fh)
-        yield {**os.environ, "DOCKER_CONFIG": tmp}
+        yield {**_base_env(), "DOCKER_CONFIG": tmp}
+
+
+def _base_env() -> dict[str, str]:
+    """Umgebung für Trivy mit beschreibbarem HOME (Trivy legt dort ~/.trivy an)."""
+    env = dict(os.environ)
+    home = env.get("HOME", "")
+    if not home or not os.access(home, os.W_OK | os.X_OK):
+        env["HOME"] = tempfile.gettempdir()
+    return env
 
 
 REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]{0,511}$")
@@ -92,25 +101,36 @@ def run_trivy(cfg: Config, ref: str) -> dict:
         raise TrivyError(f"Trivy-Scan von {ref} dauerte zu lange") from exc
     if proc.returncode != 0:
         msg = (proc.stderr or proc.stdout).strip().splitlines()
-        last = msg[-1] if msg else str(proc.returncode)
-        upper = last.upper()
-        if any(s in upper for s in ("DENIED", "UNAUTHORIZED", "AUTHENTICATION REQUIRED")):
-            host = registry_host(ref)
-            if host in cfg.registry_credentials():
-                raise TrivyError(f"Die Registry {host} lehnt den hinterlegten Zugang ab ({ref}) – Token und "
-                                 "Rechte unter Einrichtung → Private Registries prüfen.")
-            raise TrivyError(f"Privates Image – für {host} ist kein Zugang hinterlegt ({ref}). "
-                             "Unter Einrichtung → Private Registries eintragen.")
-        if any(s in upper for s in ("MANIFEST_UNKNOWN", "NAME_UNKNOWN", "NOT FOUND")):
-            raise TrivyError(f"Image nicht in der Registry gefunden ({ref}) – nur lokal gebaut? Trivy braucht das "
-                             "Image in einer Registry, z. B. ghcr.io.")
-        if "TOOMANYREQUESTS" in last.upper() or "RATE LIMIT" in last.upper():
-            raise TrivyError(f"Docker-Hub-Limit erreicht – {ref} wird bei einer späteren Abfrage gescannt.")
-        raise TrivyError(f"Trivy-Fehler bei {ref}: {last}"[:500])
+        raise TrivyError(explain_error(cfg, ref, msg[-1] if msg else f"Exit-Code {proc.returncode}"))
     try:
         return json.loads(proc.stdout)
     except ValueError as exc:
         raise TrivyError(f"Trivy lieferte kein JSON für {ref}") from exc
+
+
+def explain_error(cfg: Config, ref: str, last: str) -> str:
+    """Trivy-Fehler verständlich machen – die Originalmeldung (gekürzt) bleibt immer dabei."""
+    raw = re.sub(r"^\S+\s+FATAL\s+(Fatal error\s+)?", "", last.strip())
+    raw = re.sub(r"\?[^\s\"]*REDACTED[^\s\"]*", "?…", raw)  # signierte Download-URLs kürzen
+    detail = f" (Trivy: {raw[-300:]})"
+    host = registry_host(ref)
+    # Registry-Fehlercodes stehen groß mit Doppelpunkt („DENIED: …“) – nicht „permission denied“
+    if re.search(r"\b(DENIED|UNAUTHORIZED):", last) or "authentication required" in last.lower():
+        if host in cfg.registry_credentials():
+            return (f"Die Registry {host} lehnt den hinterlegten Zugang ab – Token und Rechte unter "
+                    f"Einrichtung → Private Registries prüfen.{detail}")
+        return (f"Die Registry {host} verweigert den Zugriff – privates Image? Dann unter Einrichtung → "
+                f"Private Registries einen Lese-Zugang eintragen.{detail}")
+    if re.search(r"\b(MANIFEST_UNKNOWN|NAME_UNKNOWN)\b", last):
+        return f"Image nicht in der Registry gefunden – nur lokal gebaut?{detail}"
+    if "TOOMANYREQUESTS" in last or "rate limit" in last.lower():
+        return f"Limit der Registry erreicht – wird bei einer späteren Abfrage erneut gescannt.{detail}"
+    if "permission denied" in last.lower():
+        return f"Trivy darf eine Datei im Moni-Container nicht lesen oder schreiben.{detail}"
+    if "pkg-containers.githubusercontent.com" in last or "Forbidden" in last:
+        return (f"Download der Image-Schichten blockiert – Moni muss die Registry und bei ghcr.io auch "
+                f"pkg-containers.githubusercontent.com erreichen (Firewall/Proxy?).{detail}")
+    return f"Trivy-Fehler{detail}"
 
 
 # In Tests ersetzbar

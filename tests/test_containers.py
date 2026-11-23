@@ -324,3 +324,27 @@ def test_own_image_reports_all_open_vulns(dh, cfg, client, ntfy_calls):
     assert "neu bauen" in pushes[0]["message"]
     page = client.get(f"/container/{db_id}").text
     assert "Lücken im eigenen Image" in page and "eigenes Image" in client.get("/container").text
+
+
+def test_trivy_errors_are_not_misread_as_private(cfg):
+    """„permission denied“ aus dem Dateisystem ist kein privates Image (Fehler bei mealie)."""
+    ref = "ghcr.io/mealie-recipes/mealie@sha256:" + "9" * 64
+    msg = trivy.explain_error(cfg, ref, "2026-11-23T14:12:39Z\tFATAL\tFatal error\trun error: init error: WASM module "
+                                        "error: module load error: module walk error: lstat /root/.trivy/modules: permission denied")
+    assert "privat" not in msg.lower() and "/root/.trivy/modules" in msg
+    msg = trivy.explain_error(cfg, ref, "remote error: GET https://ghcr.io/token?scope=x: DENIED: denied")
+    assert "verweigert" in msg and "Private Registries" in msg
+    msg = trivy.explain_error(cfg, ref, 'Get "https://pkg-containers.githubusercontent.com/ghcr1/blobs/sha256:1?hmac=REDACTED&se=REDACTED": Forbidden')
+    assert "pkg-containers.githubusercontent.com" in msg and "REDACTED" not in msg
+    assert "lokal gebaut" in trivy.explain_error(cfg, ref, "MANIFEST_UNKNOWN: manifest unknown")
+
+
+def test_trivy_gets_writable_home(monkeypatch, tmp_path):
+    import os
+    locked = tmp_path / "root"
+    locked.mkdir(mode=0o000)
+    monkeypatch.setenv("HOME", str(locked))
+    if os.access(locked, os.W_OK):  # als root greift die Sperre nicht – dann nur den Normalfall prüfen
+        monkeypatch.setenv("HOME", "")
+    env = trivy._base_env()
+    assert os.access(env["HOME"], os.W_OK)
