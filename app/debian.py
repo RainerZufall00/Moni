@@ -40,7 +40,9 @@ DESCRIPTION_MAX = 600
 # In Tests ersetzbar
 transport: httpx.BaseTransport | None = None
 
-URGENCY_RANK = {"high": 0, "medium": 1, "low": 2, "not yet assigned": 3, "unimportant": 4, "end-of-life": 5}
+# Debian-Dringlichkeit und Ubuntu-Priorität (critical … negligible) in einer Rangfolge
+URGENCY_RANK = {"critical": -1, "high": 0, "medium": 1, "low": 2, "not yet assigned": 3, "unimportant": 4,
+                "negligible": 4, "end-of-life": 5}
 
 
 def vercmp(a: str, b: str) -> int:
@@ -284,13 +286,24 @@ def fixed_cves(session: Session, release: str, packages: list[HostPackage]) -> l
 
 def update_host_cves(session: Session, host: Host, now: datetime | None = None) -> int:
     """HostCVE-Einträge an den aktuellen Paketstand anpassen. Gibt die Zahl offener CVEs zurück."""
+    from app import ubuntu
+
+    open_now = sum(1 for c in host.cves if c.resolved_at is None)
     if host.kind == "homeassistant":  # eigene Quelle (Advisories), nicht Debian
-        return sum(1 for c in host.cves if c.resolved_at is None)
-    if not tracker_ready(session):
-        return sum(1 for c in host.cves if c.resolved_at is None)
-    now = now or utcnow()
-    current = {(f.cve, f.source): f for f in fixed_cves(session, host.os_codename, host.packages)}
+        return open_now
     existing = {(c.cve, c.source): c for c in host.cves}
+    if ubuntu.is_ubuntu(host):  # Ubuntu: Daten von Canonical über OSV.dev
+        try:
+            fixes = ubuntu.fixed_cves(host, existing)
+        except ubuntu.OsvError as exc:  # Stand behalten, beim nächsten Push/Lauf erneut
+            log.warning("Ubuntu-CVEs für %s nicht berechnet: %s", host.name, exc)
+            return open_now
+    elif not tracker_ready(session):
+        return open_now
+    else:
+        fixes = fixed_cves(session, host.os_codename, host.packages)
+    now = now or utcnow()
+    current = {(f.cve, f.source): f for f in fixes}
 
     for key, fix in current.items():
         row = existing.get(key)

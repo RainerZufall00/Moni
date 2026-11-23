@@ -1,7 +1,7 @@
 # Moni
 
 Selbst gehostetes Update-Dashboard fürs Homelab. Moni sammelt ausstehende Updates von
-Debian-Hosts, Proxmox, Home Assistant, Synology DSM und Dockhand-Containern. Es bewertet,
+Debian- und Ubuntu-Hosts, Proxmox, Home Assistant, Synology DSM und Dockhand-Containern. Es bewertet,
 welche Sicherheitslücken ein Update wirklich behebt (CISA KEV, EPSS, CVSS), und meldet sich
 per [ntfy](https://ntfy.sh). **Moni ist rein lesend und führt keine Updates aus.**
 
@@ -12,7 +12,8 @@ per [ntfy](https://ntfy.sh). **Moni ist rein lesend und führt keine Updates aus
 
 | Quelle | Wie | Sicherheitsbewertung |
 |---|---|---|
-| Debian-Hosts (VMs, VPS) | Push-Script mit systemd-Timer, nur ausgehend | Debian Security Tracker: CVEs, die das ausstehende Update behebt |
+| Debian-Hosts (VMs, VPS, LXC) | Push-Script mit systemd-Timer, nur ausgehend | Debian Security Tracker: CVEs, die das ausstehende Update behebt |
+| Ubuntu-Hosts | dasselbe Push-Script | Sicherheitsdaten von Canonical über OSV.dev (auch Ubuntu Pro/ESM) |
 | Proxmox VE | API, Token mit `PVEAuditor` | wie Debian; Proxmox-eigene Pakete ohne Feed |
 | Home Assistant OS | REST-API, Long-Lived Token | Core über OSV.dev, Supervisor/OS über GitHub Advisories |
 | Synology DSM | Web-API, eigener Benutzer | Synology-Security-RSS (Hinweise zu DSM/installierten Paketen) |
@@ -95,7 +96,12 @@ einen eigenen Speicher; man meldet sich dort einmal separat an (Sitzung hält 30
 Am einfachsten über **Einstellungen → Einrichtung** in Moni: Dort steht für jede Quelle genau, was
 zu tun ist, mit Befehlen zum Kopieren und einem Verbindungstest. Hier dasselbe zum Nachlesen.
 
-### Debian-Hosts
+### Debian- und Ubuntu-Hosts
+
+Ubuntu-Hosts richtest du genauso ein. Statt des Debian Security Trackers nutzt Moni dort die
+Sicherheitsdaten von Canonical über OSV.dev (`api.osv.dev`): Behoben ist, was in der installierten
+Version als Lücke gilt und in der neuen nicht mehr. Neue Ubuntu-Hinweise erscheinen dort meist
+innerhalb eines Tages; Moni rechnet bei jeder Meldung und täglich neu.
 
 1. *Einrichtung → Debian-Hosts* (oder *Systeme → Debian-Host*): Name, ob der Host selbst aus dem
    Internet erreichbar ist (VPS) oder nur im Heimnetz, und die Adresse, unter der der Host Moni
