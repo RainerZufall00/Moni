@@ -6,15 +6,20 @@
 #   moni-agent            einmal melden (läuft sonst über moni-agent.timer)
 #   moni-agent update <sha256>  neueste Version von Moni holen (Konfiguration bleibt);
 #                         die Prüfsumme steht in der Moni-Oberfläche beim Host
-#   moni-agent uninstall  Agent, Timer und Konfiguration entfernen
+#   moni-agent uninstall  Agent, Timer, apt-Hook und Konfiguration entfernen
+#
+# Nach jedem apt-/dpkg-Lauf (auch unattended-upgrades) meldet sich der Agent über einen
+# apt-Hook zwei Minuten später von selbst, damit eingespielte Updates in Moni gleich als
+# erledigt erscheinen. Abschalten: MONI_APT_HOOK=0 in /etc/moni-agent.conf.
 set -eu
 
-AGENT_VERSION=3
+AGENT_VERSION=4
 CONF=/etc/moni-agent.conf
+APT_HOOK=/etc/apt/apt.conf.d/99moni-agent
 
 if [ "${1:-}" = "uninstall" ]; then
     systemctl disable --now moni-agent.timer 2>/dev/null || true
-    rm -f /etc/systemd/system/moni-agent.service /etc/systemd/system/moni-agent.timer "$CONF"
+    rm -f /etc/systemd/system/moni-agent.service /etc/systemd/system/moni-agent.timer "$CONF" "$APT_HOOK"
     systemctl daemon-reload 2>/dev/null || true
     rm -f /usr/local/sbin/moni-agent
     echo "moni-agent entfernt."
@@ -26,6 +31,19 @@ fi
 . "$CONF"
 : "${MONI_URL:?MONI_URL fehlt in $CONF}"
 : "${MONI_TOKEN:?MONI_TOKEN fehlt in $CONF}"
+
+# apt-Hook anlegen (einmalig). Klappt nur bei Aufruf von Hand bzw. bei Installation und
+# Update – der Timer-Dienst läuft mit ProtectSystem=full und darf /etc nicht ändern.
+if [ "${MONI_APT_HOOK:-1}" = "1" ] && [ ! -e "$APT_HOOK" ] && [ -w /etc/apt/apt.conf.d ] \
+        && command -v systemd-run >/dev/null 2>&1; then
+    printf '%s\n' \
+        '// moni-agent: nach apt-/dpkg-Läufen den neuen Stand an Moni melden (2 min später, im Hintergrund)' \
+        'DPkg::Post-Invoke { "if [ -x /usr/local/sbin/moni-agent ] && command -v systemd-run >/dev/null 2>&1; then systemd-run --quiet --no-block --unit=moni-agent-after-apt --on-active=120 --timer-property=RemainAfterElapse=no /bin/systemctl start --no-block moni-agent.service >/dev/null 2>&1 || true; fi"; };' \
+        >"$APT_HOOK"
+    chmod 0644 "$APT_HOOK"
+elif [ "${MONI_APT_HOOK:-1}" = "0" ] && [ -w /etc/apt/apt.conf.d ]; then
+    rm -f "$APT_HOOK"
+fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM

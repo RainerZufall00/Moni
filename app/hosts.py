@@ -201,7 +201,7 @@ def apply_report(session: Session, host: Host, report: Report, now: datetime | N
 # Status
 # ---------------------------------------------------------------------------
 
-AGENT_VERSION = "3"
+AGENT_VERSION = "4"
 UNATTENDED_MAX_AGE = timedelta(days=3)
 
 

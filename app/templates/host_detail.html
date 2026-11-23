@@ -73,6 +73,9 @@
       {% endif %}
     {% elif host.packages %}
     {% set pkgs = host.packages | sort(attribute="name") %}
+    {% if host.kind == "agent" %}
+    <p class="muted small card-pad">Stand der letzten Meldung ({{ host.last_seen_at | ago }}). Eingespielte Updates verschwinden mit der nächsten Meldung{% if host.agent_version and host.agent_version >= "4" %} – nach einem <code>apt upgrade</code> meldet sich der Host nach etwa 2 Minuten von selbst{% else %}; sofort: <code>sudo moni-agent</code> auf dem Host (ab Agent v4 automatisch nach jedem apt-Lauf){% endif %}.</p>
+    {% endif %}
     <div class="table-wrap">
       <table class="data data-cards">
         <thead>

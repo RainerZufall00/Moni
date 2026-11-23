@@ -232,7 +232,7 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
             session.add(row)
         cid = str(pick(raw, "id", "Id", "containerId"))
         p = pend_by_id.get(cid) or pend_by_name.get(name)
-        prev_image, was_update = row.image, bool(row.has_update)
+        prev_image, was_update, prev_digest = row.image, bool(row.has_update), row.current_digest
         row.env_name = env_name
         row.image = str(pick(raw, "image", "Image", "imageName", "imageRef") or (pick(p, "image", "imageName") if p else ""))
         if prev_image and row.image != prev_image:
@@ -259,6 +259,10 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
             current = row.current_digest  # per Tag-Scan gelernt, Image unverändert
         else:  # unbekannt – oder das Update wurde eingespielt: beim nächsten Scan neu lernen
             row.current_digest, row.digest_source = "", ""
+        if (prev_digest and current and current != prev_digest) or (was_update and not p):
+            # Anderes Image läuft (Update eingespielt, eigenes Image neu gebaut): sofort neu scannen,
+            # statt die Lücken des alten Images bis zum nächsten regulären Scan stehen zu lassen
+            row.scanned_at = None
         if p:
             new = digest_from(pick(p, "newDigest", "latestDigest", "newImageDigest", "remoteDigest", "newerVersion",
                                    "registryDigest", default=""), repo)

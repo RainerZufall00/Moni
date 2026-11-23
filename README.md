@@ -115,6 +115,10 @@ innerhalb eines Tages; Moni rechnet bei jeder Meldung und täglich neu.
 
 Das Script legt `/usr/local/sbin/moni-agent`, `/etc/moni-agent.conf` (nur root lesbar) und
 `moni-agent.timer` an; außer `curl` keine Zusatzsoftware. Entfernen: `sudo moni-agent uninstall`.
+Ab Agent v4 kommt ein apt-Hook dazu (`/etc/apt/apt.conf.d/99moni-agent`): Nach jedem apt-/dpkg-Lauf,
+auch durch unattended-upgrades, meldet sich der Agent zwei Minuten später – eingespielte Updates und
+ihre CVEs verschwinden so gleich aus Moni statt erst bei der nächsten regulären Meldung. Abschalten
+mit `MONI_APT_HOOK=0` in `/etc/moni-agent.conf`.
 Aktualisieren: `sudo moni-agent update <sha256>` – die Prüfsumme steht in Moni beim Host.
 
 ### Proxmox VE

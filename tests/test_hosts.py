@@ -238,7 +238,8 @@ def test_install_script_rendering_and_syntax(client, tmp_path):
     assert "__" not in script.replace("__name__", "")  # alle Platzhalter ersetzt
     assert 'MONI_URL="${MONI_URL:-}"' in script  # Adresse kommt aus dem Befehl, nicht aus der Anfrage
     assert 'MONI_INTERVAL="${MONI_INTERVAL:-12}"' in script
-    assert "AGENT_VERSION=3" in script
+    assert "AGENT_VERSION=4" in script
+    assert "99moni-agent" in script and "DPkg::Post-Invoke" in script  # apt-Hook: Meldung nach Updates
     assert client.get("/agent/install.sh?interval=12", headers={"host": "evil.example"}).text == script
     path = tmp_path / "install.sh"
     path.write_text(script)
