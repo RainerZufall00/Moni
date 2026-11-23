@@ -141,3 +141,31 @@ def test_pages(ha_cfg, client):
     page = client.get(f"/systeme/{hid}").text
     assert "Home Assistant-API" in page and "kein Feed" in page and "CVE-2023-27482" in page
     assert "MONI_TOKEN" not in page and 'name="moni_url"' not in page
+
+
+def test_github_504_is_retried_and_reported_briefly(ha_cfg, monkeypatch):
+    """GitHub antwortet zeitweise mit 504: zweimal wiederholen, sonst kurze Meldung, alte Daten bleiben."""
+    from app.models import FeedStatus, HaAdvisory
+
+    monkeypatch.setattr(ha, "RETRY_DELAYS", (0, 0))
+    calls = {"os": 0}
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.github.com" and "operating-system" in request.url.path:
+            calls["os"] += 1
+            return httpx.Response(504) if calls["os"] <= 2 else httpx.Response(200, json=[])
+        return handler(request)
+
+    ha.transport = httpx.MockTransport(flaky)
+    with session_factory()() as s:
+        status = ha.refresh_advisories(s)
+        assert status.error is None and calls["os"] == 3  # beim dritten Versuch geklappt
+        before = s.query(HaAdvisory).count()
+
+    calls["os"] = -10  # dauerhaft 504
+    with session_factory()() as s:
+        status = ha.refresh_advisories(s)
+        assert "os (GitHub): Dienst antwortet gerade nicht (HTTP 504)" in status.error
+        assert "https://" not in status.error  # keine lange URL mehr
+        assert s.query(HaAdvisory).count() == before  # vorhandene Hinweise bleiben
+        assert isinstance(s.get(FeedStatus, ha.FEED_NAME).checked_at, type(status.checked_at))

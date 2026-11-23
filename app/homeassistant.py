@@ -16,6 +16,7 @@ Updates erscheinen als Pakete, Funde als HostCVE (gleiche Regeln wie bei den Hos
 import logging
 import re
 import secrets
+import time
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -97,8 +98,39 @@ def _client(cfg: Config | None = None, timeout: float = 30) -> httpx.Client:
                         headers={"User-Agent": "moni-homelab-dashboard"})
 
 
+RETRY_DELAYS = (3, 10)  # Sekunden; in Tests auf 0 gesetzt
+
+
+def _request(c: httpx.Client, method: str, url: str, **kw) -> httpx.Response:
+    """Anfrage mit zwei Wiederholungen bei vorübergehenden Fehlern (502/503/504, Zeitüberschreitung)."""
+    for attempt in range(len(RETRY_DELAYS) + 1):
+        try:
+            resp = c.request(method, url, **kw)
+            if resp.status_code not in (502, 503, 504) or attempt == len(RETRY_DELAYS):
+                resp.raise_for_status()
+                return resp
+        except (httpx.TimeoutException, httpx.NetworkError):
+            if attempt == len(RETRY_DELAYS):
+                raise
+        time.sleep(RETRY_DELAYS[attempt])
+    raise AssertionError("unreachable")
+
+
+def _short_error(exc: Exception) -> str:
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code >= 500:
+            return f"Dienst antwortet gerade nicht (HTTP {code}) – vorhandene Hinweise bleiben, neuer Versuch bei der nächsten Abfrage"
+        if code in (403, 429):
+            return f"Abfragelimit erreicht (HTTP {code}) – neuer Versuch bei der nächsten Abfrage"
+        return f"HTTP {code}"
+    if isinstance(exc, httpx.TimeoutException):
+        return "Zeitüberschreitung – neuer Versuch bei der nächsten Abfrage"
+    return str(exc)[:200]
+
+
 def fetch_core_advisories(c: httpx.Client) -> list[dict]:
-    resp = c.post(OSV_URL, json={"package": {"name": "homeassistant", "ecosystem": "PyPI"}})
+    resp = _request(c, "POST", OSV_URL, json={"package": {"name": "homeassistant", "ecosystem": "PyPI"}})
     resp.raise_for_status()
     out = []
     for v in resp.json().get("vulns", []):
@@ -125,10 +157,9 @@ def fetch_core_advisories(c: httpx.Client) -> list[dict]:
 
 
 def fetch_github_advisories(c: httpx.Client, component: str) -> list[dict]:
-    resp = c.get(GITHUB_ADVISORIES.format(repo=REPOS[component]),
-                 params={"state": "published", "per_page": 100},
-                 headers={"Accept": "application/vnd.github+json"})
-    resp.raise_for_status()
+    resp = _request(c, "GET", GITHUB_ADVISORIES.format(repo=REPOS[component]),
+                    params={"state": "published", "per_page": 100},
+                    headers={"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
     out = []
     for a in resp.json():
         ranges = []
@@ -157,12 +188,12 @@ def refresh_advisories(session: Session) -> FeedStatus:
         try:
             collected += fetch_core_advisories(c)
         except (httpx.HTTPError, ValueError) as exc:
-            errors.append(f"Core (OSV): {exc}")
+            errors.append(f"Core (OSV): {_short_error(exc)}")
         for component in REPOS:
             try:
                 collected += fetch_github_advisories(c, component)
             except (httpx.HTTPError, ValueError) as exc:
-                errors.append(f"{component} (GitHub): {exc}")
+                errors.append(f"{component} (GitHub): {_short_error(exc)}")
     components = {a["component"] for a in collected}
     if components:
         session.execute(delete(HaAdvisory).where(HaAdvisory.component.in_(components)))
@@ -310,7 +341,9 @@ def poll(session: Session, cfg: Config) -> list[str]:
     if not cfg.ha_configured:
         return ["Home Assistant ist nicht konfiguriert"]
     status = session.get(FeedStatus, FEED_NAME)
-    if status is None or status.updated_at is None or utcnow() - status.updated_at > timedelta(hours=20):
+    now = utcnow()
+    retry = status is not None and status.error and status.checked_at and now - status.checked_at > timedelta(hours=1)
+    if status is None or status.updated_at is None or now - status.updated_at > timedelta(hours=20) or retry:
         refresh_advisories(session)
     try:
         state = fetch(cfg)
