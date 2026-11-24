@@ -10,7 +10,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/dashboard.webp" alt="Moni: risk overview with prioritized CVEs">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
+    <img src="docs/images/dashboard.webp" alt="Moni: risk overview with prioritized CVEs">
+  </picture>
 </p>
 
 ## 💡 Why Moni
