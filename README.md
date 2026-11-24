@@ -308,7 +308,7 @@ MONI_AUTH_DISABLED=true uv run uvicorn app.main:create_app --factory --reload
 - `MONI_AUTH_DISABLED=true` turns off sign-in – local development only.
 - PWA icons are generated from `app/static/icons/icon.svg`: `node scripts/make_icons.mjs` (needs Playwright).
 
-Plan and design decisions (German): [docs/PLAN.md](docs/PLAN.md) · go-live checklist: [docs/DEPLOY.md](docs/DEPLOY.md)
+Plan and design decisions: [docs/PLAN.md](docs/PLAN.md) · go-live checklist: [docs/DEPLOY.md](docs/DEPLOY.md)
 
 ## ☕ Support
 
@@ -318,6 +318,11 @@ buy me a coffee:
 <a href="https://buymeacoffee.com/rainerzufall00">
   <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="50" alt="Buy Me a Coffee">
 </a>
+
+## License
+
+Code: [MIT License](LICENSE). The name **Moni** and the app icon are not covered – if you publish your own
+build, please use a different name and icon.
 
 ---
 
