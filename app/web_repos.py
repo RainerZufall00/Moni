@@ -13,6 +13,7 @@ from app.config import Config, get_config
 from app.db import get_session
 from app.models import FeedStatus, NotificationState, Repo
 from app.settings import load_settings
+from app.i18n import _
 from app.templating import templates
 
 router = APIRouter(include_in_schema=False)
@@ -31,7 +32,7 @@ def repo_list(request: Request, user: dict = Depends(current_user), db: Session 
               cfg: Config = Depends(get_config)):
     rows = db.scalars(select(Repo).options(selectinload(Repo.cves)).order_by(Repo.full_name)).all()
     return templates.TemplateResponse(request, "repos.html", {
-        "user": user, "active": "containers", "page_title": "Repositories", "rows": [(r, counts(r)) for r in rows],
+        "user": user, "active": "containers", "page_title": _("Repositories"), "rows": [(r, counts(r)) for r in rows],
         "configured": bool(cfg.github_token.get_secret_value()), "status": db.get(FeedStatus, repos.FEED_NAME),
         "labels": repos.ECOSYSTEM_LABEL, "no_advisories": repos.NO_ADVISORIES,
     })
@@ -43,8 +44,8 @@ def repo_check_now(request: Request, user: dict = Depends(current_user)):
 
     started = trigger_poll("github", request.app.state.cfg)
     return templates.TemplateResponse(request, "_toast.html", {
-        "ok": started, "text": "Prüfung läuft im Hintergrund – Seite gleich neu laden." if started
-        else "Scheduler läuft nicht"})
+        "ok": started, "text": _("Prüfung läuft im Hintergrund – Seite gleich neu laden.") if started
+        else _("Scheduler läuft nicht")})
 
 
 @router.get("/repos/{rid}", response_class=HTMLResponse)

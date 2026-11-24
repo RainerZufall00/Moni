@@ -4,15 +4,15 @@
     <div class="stack-xs">
       <h2>Dockhand &amp; Trivy</h2>
       {% if dh_configured %}
-        <span class="muted small">{{ dh_url }} · Scanner {{ scanner_url or ('Trivy-Server ' ~ trivy_server) }}{% if dh_status and dh_status.checked_at %} · abgefragt {{ dh_status.checked_at | local_dt }}{% endif %}</span>
+        <span class="muted small">{{ dh_url }} · Scanner {{ scanner_url or ('Trivy-Server ' ~ trivy_server) }}{% if dh_status and dh_status.checked_at %} · {{ _('abgefragt %(when)s', when=dh_status.checked_at | local_dt) }}{% endif %}</span>
         {% if dh_status and dh_status.error %}<span class="text-crit small">{{ dh_status.error }}</span>{% endif %}
       {% else %}
-        <span class="muted small">Nicht eingerichtet · <a href="/einrichtung/dockhand">Jetzt einrichten – mit Anleitung</a></span>
+        <span class="muted small">{{ _("Nicht eingerichtet") }} · <a href="/einrichtung/dockhand">{{ _("Jetzt einrichten – mit Anleitung") }}</a></span>
       {% endif %}
     </div>
     {% if dh_configured %}
     <button type="button" class="btn" hx-post="/container/abfragen" hx-target="#toast" hx-swap="innerHTML" hx-disabled-elt="this">
-      {{ icon("refresh", 16) }} Jetzt abfragen
+      {{ icon("refresh", 16) }} {{ _("Jetzt abfragen") }}
     </button>
     {% endif %}
   </div>

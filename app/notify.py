@@ -7,6 +7,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.config import Config
+from app.i18n import _
 from app.models import NotificationLog
 from app.settings import AppSettings
 
@@ -77,9 +78,9 @@ async def send(
             if resp.is_success:
                 result = SendResult(True)
             else:
-                result = SendResult(False, f"ntfy antwortet mit HTTP {resp.status_code}: {resp.text[:200]}")
+                result = SendResult(False, _("ntfy antwortet mit HTTP {code}: {text}").format(code=resp.status_code, text=resp.text[:200]))
         except httpx.HTTPError as exc:
-            result = SendResult(False, f"ntfy nicht erreichbar: {exc}")
+            result = SendResult(False, _("ntfy nicht erreichbar: {error}").format(error=exc))
 
     entry.ok = result.ok
     entry.error = result.error

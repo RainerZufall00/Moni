@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from app import trivy
 from app.config import Config
 from app.models import Container, ContainerCVE, FeedStatus, utcnow
+from app.i18n import _
 
 FEED_NAME = "dockhand"
 
@@ -90,7 +91,7 @@ def digest_from(value: Any, repo: str = "") -> str:
     for v in values:
         if not isinstance(v, str) or "sha256:" not in v:
             continue
-        ref, _, digest = v.rpartition("@")
+        ref, _sep, digest = v.rpartition("@")
         digest = digest if digest.startswith("sha256:") else v[v.index("sha256:"):]
         if not repo or not ref or ref == repo or ref.endswith("/" + repo) or repo.endswith("/" + ref):
             return digest
@@ -103,10 +104,10 @@ def canonical_ref(ref: str) -> str:
     ref = ref.split("@", 1)[0].strip()
     if not ref or ref.startswith("sha256:"):
         return ""
-    first, _, rest = ref.partition("/")
+    first, _sep, rest = ref.partition("/")
     if not rest or ("." not in first and ":" not in first and first != "localhost"):
         ref = f"docker.io/{ref}"
-        first, _, rest = ref.partition("/")
+        first, _sep, rest = ref.partition("/")
     if first in ("index.docker.io", "registry-1.docker.io"):
         first, ref = "docker.io", f"docker.io/{rest}"
     if first == "docker.io" and "/" not in rest:
@@ -158,15 +159,15 @@ def _get(c: httpx.Client, path: str, params: dict | None = None) -> Any:
     try:
         resp = c.get(path, params=params)
     except httpx.HTTPError as exc:
-        raise DockhandError(f"Dockhand nicht erreichbar: {exc}") from exc
+        raise DockhandError(_("Dockhand nicht erreichbar: {error}").format(error=exc)) from exc
     if resp.status_code in (401, 403):
-        raise DockhandError(f"HTTP {resp.status_code} bei {path}: Token ungültig oder ohne Rechte")
+        raise DockhandError(_("HTTP {code} bei {path}: Token ungültig oder ohne Rechte").format(code=resp.status_code, path=path))
     if not resp.is_success:
-        raise DockhandError(f"HTTP {resp.status_code} bei {path}: {resp.text[:200]}")
+        raise DockhandError(_("HTTP {code} bei {path}: {text}").format(code=resp.status_code, path=path, text=resp.text[:200]))
     try:
         return resp.json()
     except ValueError as exc:
-        raise DockhandError(f"Keine JSON-Antwort von {path} – stimmt MONI_DOCKHAND_URL?") from exc
+        raise DockhandError(_("Keine JSON-Antwort von {path} – stimmt MONI_DOCKHAND_URL?").format(path=path)) from exc
 
 
 def fetch_env(c: httpx.Client, env_id: str) -> tuple[list[dict], list[dict], list[dict], str]:
@@ -324,8 +325,8 @@ def scan_container(session: Session, cfg: Config, container: Container, own_age:
         new_ref = f"{repo}@{container.new_digest}" if container.new_digest else container.image
         new = trivy.scan(session, cfg, new_ref, timedelta(days=30) if container.new_digest else timedelta(hours=20))
         if not container.current_digest:
-            container.scan_error = ("Digest des laufenden Images unbekannt – Vergleich nicht möglich. "
-                                    "Angezeigt wird nur, was im neuen Image offen bleibt.")
+            container.scan_error = _("Digest des laufenden Images unbekannt – Vergleich nicht möglich. "
+                                     "Angezeigt wird nur, was im neuen Image offen bleibt.")
             _store_cves(container, [], [], new.vulns if not new.error else [])
         else:
             old = trivy.scan(session, cfg, f"{repo}@{container.current_digest}", timedelta(days=30))
@@ -356,7 +357,7 @@ def scan_container(session: Session, cfg: Config, container: Container, own_age:
                 container.current_digest, container.digest_source = cur.digest, "tag"
             _store_cves(container, [], [], cur.vulns)
     else:
-        container.scan_error = "Weder Digest noch Tag des laufenden Images bekannt – kein Scan."
+        container.scan_error = _("Weder Digest noch Tag des laufenden Images bekannt – kein Scan.")
         return False
     container.scanned_at = utcnow()
     session.commit()
@@ -366,7 +367,7 @@ def scan_container(session: Session, cfg: Config, container: Container, own_age:
 def poll(session: Session, cfg: Config) -> list[str]:
     """Dockhand abfragen und fällige Images scannen. Gibt Fehlermeldungen zurück."""
     if not cfg.dockhand_configured:
-        return ["Dockhand ist nicht konfiguriert"]
+        return [_("Dockhand ist nicht konfiguriert")]
     errors = _poll(session, cfg)
     status = session.get(FeedStatus, FEED_NAME) or FeedStatus(name=FEED_NAME)
     session.add(status)
@@ -414,7 +415,7 @@ def _poll(session: Session, cfg: Config) -> list[str]:
         fresh = container.scanned_at and utcnow() - container.scanned_at < window
         # Fehler (z. B. fehlender Registry-Zugang) beim nächsten Lauf neu – außer bei nur lokal
         # gebauten Images: die bleiben unauffindbar, bis sich das Image ändert
-        retry = container.scan_error and not container.scan_error.startswith(trivy.LOCAL_ONLY)
+        retry = container.scan_error and not container.scan_error.startswith(trivy.LOCAL_ONLY_MARKERS)
         if fresh and not retry:
             continue
         if scan_container(session, cfg, container, own_age):

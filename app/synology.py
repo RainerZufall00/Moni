@@ -39,6 +39,7 @@ from app.config import Config
 from app.hosts import Upgradable, hash_token, replace_packages
 from app.models import FeedStatus, Host, SynologyAdvisory, utcnow
 from app.rules import Finding
+from app.i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -237,9 +238,10 @@ def assess(advisory: SynologyAdvisory, host: Host) -> Assessment:
     installed = set(host.installed_names or [])
     hits = matches(advisory, installed)
     if not advisory.affected and advisory.details_at is None:
-        return Assessment("pending", [f"{', '.join(hits)}: Detailseite wird noch gelesen"])
+        return Assessment("pending", [_("{products}: Detailseite wird noch gelesen").format(products=", ".join(hits))])
     if not advisory.affected:
-        return Assessment("unknown", [", ".join(hits)], f"{', '.join(hits)} – Version nicht prüfbar, Hinweis lesen")
+        return Assessment("unknown", [", ".join(hits)],
+                          _("{products} – Version nicht prüfbar, Hinweis lesen").format(products=", ".join(hits)))
     versions = host.installed_versions or {}
     results: list[tuple[str, str, str]] = []
     for row in advisory.affected:
@@ -255,32 +257,37 @@ def assess(advisory: SynologyAdvisory, host: Host) -> Assessment:
         inst = parse_version(text, installed=is_dsm)
         if inst is None:
             if not branch:
-                results.append(("unknown", f"{row['product']}: installierte Version unbekannt", ""))
+                results.append(("unknown", _("{product}: installierte Version unbekannt").format(product=row["product"]), ""))
             continue
         if branch and inst[:len(branch)] != branch:
             continue  # anderer Zweig, z. B. Zeile „DSM 7.3“ bei DSM 7.2
         shown = text.removeprefix("DSM ").strip()
         if row["status"] == "not_affected":
-            results.append(("ok", f"{row['product']}: nicht betroffen", ""))
+            results.append(("ok", _("{product}: nicht betroffen").format(product=row["product"]), ""))
         elif row["status"] == "ongoing":
             rec = row["fixed"][0] if row["fixed"] else ""
-            line = f"{row['product']}: noch kein Patch" + (f" – Synology empfiehlt {rec}" if rec else "")
-            results.append(("ongoing", line, f"Wechsel auf {rec} empfohlen (kein Patch für {row['product']})" if rec else ""))
+            line = _("{product}: noch kein Patch").format(product=row["product"])
+            if rec:
+                line += " – " + _("Synology empfiehlt {version}").format(version=rec)
+            results.append(("ongoing", line, _("Wechsel auf {version} empfohlen (kein Patch für {product})").format(
+                version=rec, product=row["product"]) if rec else ""))
         elif row["status"] == "fixed":
             fixes = [v for v in (parse_version(f) for f in row["fixed"]) if v]
             if _is_fixed(inst, fixes):
-                results.append(("ok", f"{row['product']}: {shown} ist aktuell (behoben ab {', '.join(row['fixed'])})", ""))
+                results.append(("ok", _("{product}: {version} ist aktuell (behoben ab {fixed})").format(
+                    product=row["product"], version=shown, fixed=", ".join(row["fixed"])), ""))
             else:
                 target = next((f for f, p in zip(row["fixed"], fixes) if p[:3] == inst[:3]), row["fixed"][-1])
-                results.append(("affected", f"{row['product']}: {shown} betroffen – behoben ab {target}",
-                                f"{row['product']} auf {target} aktualisieren"))
+                results.append(("affected", _("{product}: {version} betroffen – behoben ab {fixed}").format(
+                                    product=row["product"], version=shown, fixed=target),
+                                _("{product} auf {version} aktualisieren").format(product=row["product"], version=target)))
         else:
-            results.append(("unknown", f"{row['product']}: {row['note'] or 'unklar'}", ""))
+            results.append(("unknown", f"{row['product']}: {row['note'] or _('unklar')}", ""))
     if not results:
-        return Assessment("ok", [f"{', '.join(hits)}: deine Version ist nicht aufgeführt"])
+        return Assessment("ok", [_("{products}: deine Version ist nicht aufgeführt").format(products=", ".join(hits))])
     state = min((r[0] for r in results), key=STATE_RANK.get)
     fixes = [r[2] for r in results if r[0] == state and r[2]]
-    fix = "; ".join(fixes) or (f"{', '.join(hits)} – Hinweis lesen" if state == "unknown" else "")
+    fix = "; ".join(fixes) or (_("{products} – Hinweis lesen").format(products=", ".join(hits)) if state == "unknown" else "")
     return Assessment(state, [r[1] for r in results], fix)
 
 
@@ -298,13 +305,13 @@ def _call(c: httpx.Client, api: str, method: str, version: int, sid: str | None 
         resp.raise_for_status()
         body = resp.json()
     except (httpx.HTTPError, ValueError) as exc:
-        raise DsmError(f"DSM nicht erreichbar ({api}): {exc}") from exc
+        raise DsmError(_("DSM nicht erreichbar ({api}): {error}").format(api=api, error=exc)) from exc
     if not body.get("success"):
         code = (body.get("error") or {}).get("code")
-        hint = {400: "Benutzer oder Passwort falsch", 401: "Konto deaktiviert", 402: "Keine Berechtigung",
-                403: "2-Faktor-Anmeldung aktiv – für das Moni-Konto abschalten", 105: "Keine Berechtigung (Admin nötig)",
-                119: "Sitzung ungültig"}.get(code, "")
-        raise DsmError(f"DSM-Fehler {code} bei {api}.{method}" + (f": {hint}" if hint else ""))
+        hint = {400: _("Benutzer oder Passwort falsch"), 401: _("Konto deaktiviert"), 402: _("Keine Berechtigung"),
+                403: _("2-Faktor-Anmeldung aktiv – für das Moni-Konto abschalten"), 105: _("Keine Berechtigung (Admin nötig)"),
+                119: _("Sitzung ungültig")}.get(code, "")
+        raise DsmError(_("DSM-Fehler {code} bei {call}").format(code=code, call=f"{api}.{method}") + (f": {hint}" if hint else ""))
     return body.get("data") or {}
 
 
@@ -319,7 +326,7 @@ def fetch(cfg: Config, timeout: float = 60) -> dict:
                       passwd=cfg.synology_password.get_secret_value(), session="Moni", format="sid")
         sid = login.get("sid")
         if not sid:
-            raise DsmError("DSM-Anmeldung ohne Sitzungs-ID")
+            raise DsmError(_("DSM-Anmeldung ohne Sitzungs-ID"))
         try:
             info = _call(c, "SYNO.DSM.Info", "getinfo", 2, sid)
             try:
@@ -421,7 +428,7 @@ def poll(session: Session, cfg: Config) -> list[str]:
     if status is None or status.updated_at is None or utcnow() - status.updated_at > timedelta(hours=6):
         refresh_rss(session)
     if not cfg.synology_configured:
-        return ["Synology ist nicht konfiguriert"]
+        return [_("Synology ist nicht konfiguriert")]
     try:
         apply(session, fetch(cfg))
     except DsmError as exc:
@@ -469,12 +476,12 @@ def dsm_findings(session: Session) -> list[Finding]:
 def report_sections(session: Session, s) -> list:
     from app.report import ReportSection
 
-    section = ReportSection(f"Synology-Sicherheitshinweise (letzte {RECENT_DAYS} Tage)")
+    section = ReportSection(_("Synology-Sicherheitshinweise (letzte {n} Tage)").format(n=RECENT_DAYS))
     for host in session.scalars(select(Host).where(Host.kind == "synology", Host.last_seen_at.is_not(None))):
         for a, res in relevant(session, host):
             if res.state in ("ok", "pending"):
                 continue
-            prefix = {"ongoing": "noch kein Patch – ", "unknown": "Version nicht prüfbar – "}.get(res.state, "")
+            prefix = {"ongoing": _("noch kein Patch") + " – ", "unknown": _("Version nicht prüfbar") + " – "}.get(res.state, "")
             section.lines.append(f"{host.name}: {a.id} – {prefix}{'; '.join(res.lines)}")
     return [section]
 

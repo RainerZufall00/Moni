@@ -2,7 +2,7 @@
 {% from "_macros.html" import icon, page_head, priority_badge, empty_state, cvss_badge, epss_bar, kev_badge %}
 {% macro count(value) %}{{ "–" if value is none else value }}{% endmacro %}
 {% block content %}
-{{ page_head("Risikoübersicht", "Nur CVEs mit verfügbarem Fix · " ~ stand) }}
+{{ page_head(_("Risikoübersicht"), _("Nur CVEs mit verfügbarem Fix") ~ " · " ~ stand) }}
 
 {% if first_run %}
 {% set it = setup_items %}
@@ -10,122 +10,122 @@
   <div class="welcome-head">
     <span class="brand-logo">{{ icon("shield-check", 20) }}</span>
     <div>
-      <h2 id="welcome-title">Willkommen bei Moni</h2>
-      <p class="muted small">Noch ist nichts verbunden. Die Einrichtung führt dich Schritt für Schritt durch jede Quelle – Moni liest überall nur.</p>
+      <h2 id="welcome-title">{{ _("Willkommen bei Moni") }}</h2>
+      <p class="muted small">{{ _("Noch ist nichts verbunden. Die Einrichtung führt dich Schritt für Schritt durch jede Quelle – Moni liest überall nur.") }}</p>
     </div>
   </div>
   <ul class="checklist">
     <li class="{{ 'is-done' if it.ntfy.status.state == 'ok' else '' }}">
       <span class="check-mark">{{ icon("check", 14) }}</span>
-      <a href="/einrichtung/ntfy">Benachrichtigungen einrichten</a><span class="muted small">ntfy aufs iPhone</span>
+      <a href="/einrichtung/ntfy">{{ _("Benachrichtigungen einrichten") }}</a><span class="muted small">{{ _("ntfy aufs iPhone") }}</span>
     </li>
     <li>
       <span class="check-mark">{{ icon("check", 14) }}</span>
-      <a href="/einrichtung">Erste Quelle verbinden</a><span class="muted small">Debian-Host, Proxmox, Home Assistant, Synology oder Dockhand</span>
+      <a href="/einrichtung">{{ _("Erste Quelle verbinden") }}</a><span class="muted small">{{ _("Debian-/Ubuntu-Host, Proxmox, Home Assistant, Synology oder Dockhand") }}</span>
     </li>
     <li class="{{ 'is-done' if it.nvd.status.state == 'ok' else '' }}">
       <span class="check-mark">{{ icon("check", 14) }}</span>
-      <a href="/einrichtung/nvd">NVD-API-Key hinterlegen</a><span class="muted small">optional, schnellere Bewertung</span>
+      <a href="/einrichtung/nvd">{{ _("NVD-API-Key hinterlegen") }}</a><span class="muted small">{{ _("optional, schnellere Bewertung") }}</span>
     </li>
   </ul>
-  <div class="btn-row"><a class="btn btn-primary" href="/einrichtung">Einrichtung starten</a></div>
+  <div class="btn-row"><a class="btn btn-primary" href="/einrichtung">{{ _("Einrichtung starten") }}</a></div>
 </section>
 {% endif %}
 
-<section class="tiles" aria-label="Risikostufen">
+<section class="tiles" aria-label="{{ _('Risikostufen') }}">
   <div class="tile tile-crit">
-    <span class="tile-label">Sofort · KEV</span>
+    <span class="tile-label">{{ _("Sofort · KEV") }}</span>
     <span class="tile-value">{{ count(counts.kev) }}</span>
-    <span class="tile-sub">{% if settings.rules.kev.enabled %}Sofort-Push mit Priorität {{ settings.rules.kev.priority }}{% else %}Sofort-Push abgeschaltet{% endif %}</span>
+    <span class="tile-sub">{% if settings.rules.kev.enabled %}{{ _("Sofort-Push mit Priorität %(p)s", p=settings.rules.kev.priority) }}{% else %}{{ _("Sofort-Push abgeschaltet") }}{% endif %}</span>
   </div>
   <div class="tile tile-high">
-    <span class="tile-label">Sofort · weitere Regeln</span>
+    <span class="tile-label">{{ _("Sofort · weitere Regeln") }}</span>
     <span class="tile-value">{{ count(counts.high + counts.instant) }}</span>
-    {% set names = {"high": "hohes Risiko", "own": "eigene Images", "image": "neue Images", "repo": "Repositories", "dsm": "DSM"} %}
-    <span class="tile-sub">{% if counts.levels %}{% for k, v in counts.levels.items() %}{{ v }} {{ names.get(k, k) }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}CVSS ≥ {{ settings.rules.high_risk.cvss_min | de_number }} oder EPSS ≥ {{ settings.rules.high_risk.epss_min_percent | de_number }} % in Stufe {{ settings.rules.high_risk.stages | join("–") or "–" }}, eigene Images, DSM{% endif %}</span>
+    {% set names = {"high": _("hohes Risiko"), "own": _("eigene Images"), "image": _("neue Images"), "repo": _("Repositories"), "dsm": "DSM"} %}
+    <span class="tile-sub">{% if counts.levels %}{% for k, v in counts.levels.items() %}{{ names.get(k, k) }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}{{ _("CVSS ≥ %(cvss)s oder EPSS ≥ %(epss)s %% in Stufe %(stages)s, eigene Images, DSM", cvss=settings.rules.high_risk.cvss_min | de_number, epss=settings.rules.high_risk.epss_min_percent | de_number, stages=settings.rules.high_risk.stages | join("–") or "–") }}{% endif %}</span>
   </div>
   <div class="tile tile-info">
-    <span class="tile-label">Sammelbericht</span>
+    <span class="tile-label">{{ _("Sammelbericht") }}</span>
     <span class="tile-value">{{ count(counts.report) }}</span>
-    <span class="tile-sub">{{ next_report or "abgeschaltet" }}</span>
+    <span class="tile-sub">{{ next_report or _("abgeschaltet") }}</span>
   </div>
   <div class="tile">
-    <span class="tile-label">Ohne Fix</span>
+    <span class="tile-label">{{ _("Ohne Fix") }}</span>
     <span class="tile-value">{{ count(counts.unfixed) }}</span>
-    <span class="tile-sub">{% if counts.unfixed is none %}Container folgen{% else %}nur Anzeige · kein Push{% endif %}</span>
+    <span class="tile-sub">{% if counts.unfixed is none %}{{ _("Container folgen") }}{% else %}{{ _("nur Anzeige · kein Push") }}{% endif %}</span>
   </div>
 </section>
 
 <div class="split">
   <section class="card split-main split-main-wide">
     <div class="card-head">
-      <h2>Priorisierte CVEs</h2>
-      <span class="muted">KEV zuerst, dann CVSS/EPSS und Erreichbarkeit</span>
+      <h2>{{ _("Priorisierte CVEs") }}</h2>
+      <span class="muted">{{ _("KEV zuerst, dann CVSS/EPSS und Erreichbarkeit") }}</span>
     </div>
     {% if findings %}
     <div class="table-wrap">
       <table class="data data-cards">
         <thead>
-          <tr><th scope="col">CVE</th><th scope="col">Betroffen</th><th scope="col">Fix über</th><th scope="col">CVSS</th><th scope="col">EPSS</th><th scope="col">Offen seit</th><th scope="col">Push</th></tr>
+          <tr><th scope="col">CVE</th><th scope="col">{{ _("Betroffen") }}</th><th scope="col">{{ _("Fix über") }}</th><th scope="col">CVSS</th><th scope="col">EPSS</th><th scope="col">{{ _("Offen seit") }}</th><th scope="col">{{ _("Push") }}</th></tr>
         </thead>
         <tbody>
           {% for f in findings %}
           {% set st = states.get((f.subject, f.cve)) %}
           <tr>
             <td data-label="CVE"><span class="cve-cell">{{ kev_badge(f) }} {% if f.cve.startswith("CVE-") %}<a class="mono cve" href="/cve/{{ f.cve }}"{% if f.description %} title="{{ f.description[:300] }}"{% endif %}>{{ f.cve }}</a>{% elif f.extra.get("link") %}<a class="mono cve" href="{{ f.extra.link | safe_url }}" target="_blank" rel="noopener noreferrer" title="{{ f.description[:300] }}">{{ f.cve }}</a>{% else %}<span class="mono cve">{{ f.cve }}</span>{% endif %}</span></td>
-            <td data-label="Betroffen" class="nowrap"><a href="{{ f.url }}">{{ f.subject_name }}</a> <span class="badge badge-{{ stage_badge[f.stage] }}" title="Pangolin-Stufe">{{ f.stage }}</span></td>
-            <td data-label="Fix über" class="small mono">{{ f.fix }}</td>
+            <td data-label="{{ _('Betroffen') }}" class="nowrap"><a href="{{ f.url }}">{{ f.subject_name }}</a> <span class="badge badge-{{ stage_badge[f.stage] }}" title="{{ _('Pangolin-Stufe') }}">{{ f.stage }}</span></td>
+            <td data-label="{{ _('Fix über') }}" class="small mono">{{ f.fix }}</td>
             <td data-label="CVSS">{{ cvss_badge(f.cvss) }}</td>
             <td data-label="EPSS">{{ epss_bar(f.epss) }}</td>
-            <td data-label="Offen seit" class="nowrap">{{ f.first_seen | ago }}</td>
-            <td data-label="Push" class="push-state">{% if st %}<span class="text-{{ 'crit' if st.level == 'kev' else 'high' }}">gesendet {{ st.notified_at | local_dt }}</span>{% elif not instant(f) %}{% set why = report_reason(f) %}<span class="muted"{% if why %} title="{{ why }}"{% endif %}>Bericht</span>{% if why %}<span class="muted small push-why"><a href="/einstellungen#settings-form">{{ why }}</a></span>{% endif %}{% else %}<span class="text-med">ausstehend</span>{% endif %}</td>
+            <td data-label="{{ _('Offen seit') }}" class="nowrap">{{ f.first_seen | ago }}</td>
+            <td data-label="{{ _('Push') }}" class="push-state">{% if st %}<span class="text-{{ 'crit' if st.level == 'kev' else 'high' }}">{{ _("gesendet %(when)s", when=st.notified_at | local_dt) }}</span>{% elif not instant(f) %}{% set why = report_reason(f) %}<span class="muted"{% if why %} title="{{ why }}"{% endif %}>{{ _("Bericht") }}</span>{% if why %}<span class="muted small push-why"><a href="/einstellungen#settings-form">{{ why }}</a></span>{% endif %}{% else %}<span class="text-med">{{ _("ausstehend") }}</span>{% endif %}</td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
-    {% if more %}<p class="muted small card-foot">+ {{ more }} weitere – siehe die einzelnen Systeme</p>{% endif %}
+    {% if more %}<p class="muted small card-foot">{{ _("+ %(n)s weitere – siehe die einzelnen Systeme", n=more) }}</p>{% endif %}
     {% elif views %}
-    {{ empty_state("shield-check", "Keine offenen CVEs mit Fix", "Die ausstehenden Updates beheben keine bekannten Sicherheitslücken – oder die Tracker-Daten fehlen noch.") }}
+    {{ empty_state("shield-check", _("Keine offenen CVEs mit Fix"), _("Die ausstehenden Updates beheben keine bekannten Sicherheitslücken – oder die Tracker-Daten fehlen noch.")) }}
     {% else %}
-    {{ empty_state("shield-alert", "Noch keine Daten", "Sobald die erste Quelle verbunden ist, stehen hier die CVEs mit verfügbarem Fix.") }}
+    {{ empty_state("shield-alert", _("Noch keine Daten"), _("Sobald die erste Quelle verbunden ist, stehen hier die CVEs mit verfügbarem Fix.")) }}
     {% endif %}
   </section>
 
   <div class="split-side">
     <section class="card">
-      <div class="card-head"><h2>Systemstatus</h2><a href="/systeme">Alle</a></div>
+      <div class="card-head"><h2>{{ _("Systemstatus") }}</h2><a href="/systeme">{{ _("Alle") }}</a></div>
       {% if views %}
       <ul class="status-list">
         {% for v in views %}
         <li class="{{ 'is-warn' if v.status == 'still' else '' }}">
           <span class="dot dot-{{ v.status }}" aria-hidden="true"></span>
-          <a href="/systeme/{{ v.host.id }}" class="status-name">{{ v.host.name }}{% if v.host.reboot_required %} <span class="text-med small">· Reboot</span>{% endif %}</a>
-          <span class="muted small">{% if v.status == "wartet" %}wartet{% elif v.status == "still" %}<span class="text-med">still · {{ v.host.last_seen_at | ago }}</span>{% else %}{{ v.host.last_seen_at | ago }}{% endif %}</span>
+          <a href="/systeme/{{ v.host.id }}" class="status-name">{{ v.host.name }}{% if v.host.reboot_required %} <span class="text-med small">· {{ _("Reboot") }}</span>{% endif %}</a>
+          <span class="muted small">{% if v.status == "wartet" %}{{ _("wartet") }}{% elif v.status == "still" %}<span class="text-med">{{ _("still") }} · {{ v.host.last_seen_at | ago }}</span>{% else %}{{ v.host.last_seen_at | ago }}{% endif %}</span>
         </li>
         {% endfor %}
       </ul>
       {% else %}
-      {{ empty_state("server", "Noch keine Systeme", "Quellen verbindest du unter Einstellungen → Einrichtung.") }}
+      {{ empty_state("server", _("Noch keine Systeme"), _("Quellen verbindest du unter Einstellungen → Einrichtung.")) }}
       {% endif %}
     </section>
 
     <section class="card">
       <div class="card-head">
-        <h2>Letzte Pushes</h2>
-        <a href="/pushes">Alle</a>
+        <h2>{{ _("Letzte Pushes") }}</h2>
+        <a href="/pushes">{{ _("Alle") }}</a>
       </div>
       {% if pushes %}
       <ol class="feed">
         {% for p in pushes %}
         <li>
-          <span>{{ priority_badge(p.priority) }} {{ p.title }}{% if not p.ok %} <span class="badge badge-crit">fehlgeschlagen</span>{% endif %}</span>
+          <span>{{ priority_badge(p.priority) }} {{ p.title }}{% if not p.ok %} <span class="badge badge-crit">{{ _("fehlgeschlagen") }}</span>{% endif %}</span>
           <span class="muted">{{ p.created_at | local_dt }}</span>
         </li>
         {% endfor %}
       </ol>
       {% else %}
-      {{ empty_state("bell", "Noch nichts gesendet", "ntfy richtest du unter Einrichtung → Benachrichtigungen ein.") }}
+      {{ empty_state("bell", _("Noch nichts gesendet"), _("ntfy richtest du unter Einrichtung → Benachrichtigungen ein.")) }}
       {% endif %}
     </section>
   </div>

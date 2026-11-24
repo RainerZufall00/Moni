@@ -14,12 +14,13 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.config import Config
 from app.debian import URGENCY_RANK, cves_by_source
+from app.i18n import N_, _, ngettext
 from app.hosts import auto_updates, default_interval, is_stale
 from app.models import Host, utcnow
 from app.rules import classify, summary
 from app.settings import load_settings
 
-URGENCY_DE = {"critical": "kritisch", "high": "hoch", "medium": "mittel", "low": "niedrig"}
+URGENCY_DE = {"critical": N_("kritisch"), "high": N_("hoch"), "medium": N_("mittel"), "low": N_("niedrig")}
 
 
 @dataclass
@@ -39,7 +40,7 @@ class Report:
 
     def to_markdown(self) -> str:
         if self.empty:
-            return "Keine neuen Einträge. Alle Systeme ohne offene Security-Updates oder neue Images."
+            return _("Keine neuen Einträge. Alle Systeme ohne offene Security-Updates oder neue Images.")
         parts: list[str] = []
         for section in self.sections:
             if section.lines:
@@ -51,7 +52,7 @@ class Report:
 
 def _days(since: datetime, now: datetime) -> str:
     days = (now - since).days
-    return "heute" if days < 1 else ("1 Tag" if days == 1 else f"{days} Tagen")
+    return _("heute") if days < 1 else ngettext("{n} Tag", "{n} Tagen", days).format(n=days)
 
 
 def build_daily_report(session: Session, cfg: Config) -> Report:
@@ -61,12 +62,12 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
     hosts = session.scalars(select(Host).order_by(Host.stage, Host.name)
                             .options(selectinload(Host.packages), selectinload(Host.cves))).all()
 
-    critical = ReportSection("Offen und kritisch (KEV, CVSS/EPSS über Schwelle)")
-    security = ReportSection("Security-Updates")
-    other = ReportSection("Sonstige Updates")
-    reboot = ReportSection("Reboot nötig")
-    stale = ReportSection("Melden sich nicht")
-    no_auto = ReportSection("Ohne automatische Sicherheitsupdates")
+    critical = ReportSection(_("Offen und kritisch (KEV, CVSS/EPSS über Schwelle)"))
+    security = ReportSection(_("Security-Updates"))
+    other = ReportSection(_("Sonstige Updates"))
+    reboot = ReportSection(_("Reboot nötig"))
+    stale = ReportSection(_("Melden sich nicht"))
+    no_auto = ReportSection(_("Ohne automatische Sicherheitsupdates"))
 
     data = summary(session, settings)
     crit = [f for f in data["findings"] if classify(f, settings) != "report"]
@@ -76,9 +77,10 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
             f"CVSS {f.cvss:.1f}" if f.cvss is not None else "",
             f"EPSS {f.epss * 100:.1f} %" if f.epss is not None else "",
         ] if x)
-        critical.lines.append(f"**{f.subject_name}** {f.cve} ({scores}) – {f.fix}, offen seit {_days(f.first_seen, now)}")
+        critical.lines.append(f"**{f.subject_name}** {f.cve} ({scores}) – {f.fix}, "
+                              + _("offen seit {since}").format(since=_days(f.first_seen, now)))
     if len(crit) > 15:
-        critical.lines.append(f"… und {len(crit) - 15} weitere")
+        critical.lines.append(_("… und {n} weitere").format(n=len(crit) - 15))
 
     for host in hosts:
         if host.last_seen_at is None:
@@ -87,7 +89,7 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
         if auto and auto.state in ("missing", "off", "stale"):
             no_auto.lines.append(f"{host.name}: {auto.text}")
         if is_stale(host, default_interval(host, settings), settings.rules.host_stale.factor, now):
-            stale.lines.append(f"{host.name}: letzte Meldung vor {_days(host.last_seen_at, now)}")
+            stale.lines.append(f"{host.name}: " + _("letzte Meldung vor {since}").format(since=_days(host.last_seen_at, now)))
         by_source = cves_by_source(host)
         if by_source:
             cves = [c for lst in by_source.values() for c in lst]
@@ -97,21 +99,22 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
                 urg = URGENCY_DE.get(lst[0].urgency)
                 parts.append(f"{source} ({len(lst)}{', ' + urg if urg else ''})")
             security.lines.append(
-                f"**{host.name}** (Stufe {host.stage}): {len(cves)} CVEs, offen seit {_days(oldest, now)} – "
-                + ", ".join(parts)
+                _("**{name}** (Stufe {stage}): {n} CVEs, offen seit {since}").format(
+                    name=host.name, stage=host.stage, n=len(cves), since=_days(oldest, now))
+                + " – " + ", ".join(parts)
             )
         else:
             tracked = [p for p in host.packages if p.tracked]
             if tracked:
-                other.lines.append(f"{host.name}: {len(tracked)} Updates ohne bekannte CVE")
+                other.lines.append(f"{host.name}: " + _("{n} Updates ohne bekannte CVE").format(n=len(tracked)))
         untracked = [p.name for p in host.packages if not p.tracked]
         if untracked:
             kernel = any("kernel" in n for n in untracked)
             names = ", ".join(sorted(untracked)[:4]) + (" …" if len(untracked) > 4 else "")
-            label = {"proxmox": "Proxmox-Pakete", "homeassistant": "Updates (Add-ons/HACS)",
-                     "synology": "Updates"}.get(host.kind, "Pakete")
-            other.lines.append(f"{host.name}: {len(untracked)} {label} ohne Security-Feed"
-                               f"{' (inkl. Kernel)' if kernel else ''}: {names}")
+            label = {"proxmox": _("Proxmox-Pakete"), "homeassistant": _("Updates (Add-ons/HACS)"),
+                     "synology": _("Updates")}.get(host.kind, _("Pakete"))
+            other.lines.append(f"{host.name}: " + _("{n} {label} ohne Security-Feed").format(n=len(untracked), label=label)
+                               + (" " + _("(inkl. Kernel)") if kernel else "") + f": {names}")
         if host.reboot_required:
             reboot.lines.append(host.name)
 
@@ -119,7 +122,7 @@ def build_daily_report(session: Session, cfg: Config) -> Report:
         reboot.lines = [", ".join(reboot.lines)]
     sections = [critical, security, stale, reboot, no_auto, other]
     sections.extend(extra for provider in REPORT_PROVIDERS for extra in provider(session, settings))
-    return Report(title=f"Sammelbericht {today}", sections=sections)
+    return Report(title=_("Sammelbericht {date}").format(date=today), sections=sections)
 
 
 # Weitere Quellen (Container, Home Assistant, DSM) liefern eigene Abschnitte.

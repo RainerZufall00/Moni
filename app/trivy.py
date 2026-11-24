@@ -25,6 +25,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.config import Config
+from app.i18n import N_, _
 from app.models import ImageScan, utcnow
 
 log = logging.getLogger(__name__)
@@ -39,7 +40,7 @@ class TrivyError(Exception):
 
 def registry_host(ref: str) -> str:
     """Registry eines Image-Namens: nginx → docker.io, ghcr.io/a/b → ghcr.io."""
-    first, _, rest = ref.partition("/")
+    first, _sep, rest = ref.partition("/")
     if rest and ("." in first or ":" in first or first == "localhost"):
         return {"index.docker.io": "docker.io", "registry-1.docker.io": "docker.io"}.get(first.lower(), first.lower())
     return "docker.io"
@@ -101,16 +102,16 @@ def execute(trivy_bin: str, kind: str, target: str, cache_dir: str, server: str 
         with _docker_config(creds or {}) as env:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=SCAN_TIMEOUT, check=False, env=env)
     except FileNotFoundError as exc:
-        raise ScanFailed(f"Trivy nicht gefunden ({trivy_bin})") from exc
+        raise ScanFailed(_("Trivy nicht gefunden ({path})").format(path=trivy_bin)) from exc
     except subprocess.TimeoutExpired as exc:
-        raise ScanFailed("Scan dauerte zu lange (über 20 Minuten)") from exc
+        raise ScanFailed(_("Scan dauerte zu lange (über 20 Minuten)")) from exc
     if proc.returncode != 0:
         msg = (proc.stderr or proc.stdout).strip().splitlines()
         raise ScanFailed(msg[-1] if msg else f"Exit-Code {proc.returncode}")
     try:
         return json.loads(proc.stdout)
     except ValueError as exc:
-        raise ScanFailed("Trivy lieferte kein JSON") from exc
+        raise ScanFailed(_("Trivy lieferte kein JSON")) from exc
 
 
 def _scanner(cfg: Config, path: str, payload: dict) -> dict | None:
@@ -124,7 +125,7 @@ def _scanner(cfg: Config, path: str, payload: dict) -> dict | None:
         if cfg.trivy_server:
             log.info("Scanner %s nicht erreichbar (%s) – Trivy-Client in Moni", cfg.scanner_url, exc)
             return None
-        raise ScanFailed(f"Scanner {cfg.scanner_url} nicht erreichbar – läuft der Container moni-scanner?") from exc
+        raise ScanFailed(_("Scanner {url} nicht erreichbar – läuft der Container moni-scanner?").format(url=cfg.scanner_url)) from exc
     except httpx.HTTPError as exc:
         raise ScanFailed(f"Scanner: {exc}") from exc
     data = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
@@ -136,7 +137,7 @@ def _scanner(cfg: Config, path: str, payload: dict) -> dict | None:
 def run_trivy(cfg: Config, ref: str) -> dict:
     """Image scannen – im Scanner-Container, sonst mit dem Trivy-Client in Moni."""
     if not REF_RE.match(ref):  # Werte aus Dockhand nie als Option interpretieren lassen
-        raise TrivyError(f"Ungültige Image-Referenz: {ref[:80]!r}")
+        raise TrivyError(_("Ungültige Image-Referenz: {ref}").format(ref=repr(ref[:80])))
     try:
         report = _scanner(cfg, "/scan/image", {"ref": ref, "registries": cfg.registry_credentials()})
         if report is None:
@@ -174,11 +175,12 @@ def run_trivy_files(cfg: Config, files: dict[str, str]) -> dict:
                 report = execute(cfg.trivy_bin, "fs", tmp, cfg.trivy_cache_dir, cfg.trivy_server)
         return report
     except ScanFailed as exc:
-        raise TrivyError(f"Trivy-Fehler bei der Prüfung der Abhängigkeiten: {exc.line[-300:]}") from exc
+        raise TrivyError(_("Trivy-Fehler bei der Prüfung der Abhängigkeiten: {error}").format(error=exc.line[-300:])) from exc
 
 
 # Anfang der Meldung für Images, die es in keiner Registry gibt (nur lokal gebaut)
-LOCAL_ONLY = "Nur lokal gebaut"
+LOCAL_ONLY = N_("Nur lokal gebaut")
+LOCAL_ONLY_MARKERS = ("Nur lokal gebaut", "Only built locally")  # Erkennung unabhängig von der Sprache
 
 
 def _docker_library_name(ref: str) -> str:
@@ -203,30 +205,30 @@ def explain_error(cfg: Config, ref: str, last: str) -> str:
         if name:
             # Offizielle Docker-Hub-Images (library/…) sind immer öffentlich. „Anmeldung nötig“
             # heißt hier: Docker Hub kennt das Image nicht – es wurde nur lokal gebaut.
-            return (f"{LOCAL_ONLY}: „{name}“ gibt es in keiner Registry (Docker Hub kennt es nicht), daher "
-                    f"kann Moni es nicht laden. Abhilfe: das Image in eine Registry pushen, z. B. per GitHub "
-                    f"Actions nach ghcr.io/<benutzer>/{name}, den Container mit diesem Namen starten und unter "
-                    f"Einrichtung → Private Registries einen Lese-Zugang eintragen.{detail}")
+            return (f"{LOCAL_ONLY}: " + _("„{name}“ gibt es in keiner Registry (Docker Hub kennt es nicht), daher "
+                    "kann Moni es nicht laden. Abhilfe: das Image in eine Registry pushen, z. B. per GitHub "
+                    "Actions nach ghcr.io/<benutzer>/{name}, den Container mit diesem Namen starten und unter "
+                    "Einrichtung → Private Registries einen Lese-Zugang eintragen.").format(name=name) + detail)
         if host in cfg.registry_credentials():
-            return (f"Die Registry {host} lehnt den hinterlegten Zugang ab – Token und Rechte unter "
-                    f"Einrichtung → Private Registries prüfen.{detail}")
-        return (f"Die Registry {host} verweigert den Zugriff – privates Image? Dann unter Einrichtung → "
-                f"Private Registries einen Lese-Zugang eintragen. (Bei Docker Hub kommt dieselbe Meldung "
-                f"auch, wenn es das Image dort gar nicht gibt.){detail}")
+            return _("Die Registry {host} lehnt den hinterlegten Zugang ab – Token und Rechte unter "
+                     "Einrichtung → Private Registries prüfen.").format(host=host) + detail
+        return _("Die Registry {host} verweigert den Zugriff – privates Image? Dann unter Einrichtung → "
+                 "Private Registries einen Lese-Zugang eintragen. (Bei Docker Hub kommt dieselbe Meldung "
+                 "auch, wenn es das Image dort gar nicht gibt.)").format(host=host) + detail
     if re.search(r"\b(MANIFEST_UNKNOWN|NAME_UNKNOWN)\b", last):
-        return f"Image nicht in der Registry gefunden – nur lokal gebaut?{detail}"
+        return _("Image nicht in der Registry gefunden – nur lokal gebaut?") + detail
     if "TOOMANYREQUESTS" in last or "rate limit" in last.lower():
-        return f"Limit der Registry erreicht – wird bei einer späteren Abfrage erneut gescannt.{detail}"
+        return _("Limit der Registry erreicht – wird bei einer späteren Abfrage erneut gescannt.") + detail
     if cfg.trivy_server and (cfg.trivy_server.split("//", 1)[-1] in last or "connection refused" in last.lower()
                              or "no such host" in last.lower()):
-        return (f"Trivy-Server {cfg.trivy_server} nicht erreichbar – läuft der Container moni-trivy? "
-                f"(Log prüfen, z. B. Rechte am Cache-Ordner){detail}")
+        return _("Trivy-Server {url} nicht erreichbar – läuft der Container moni-trivy? "
+                 "(Log prüfen, z. B. Rechte am Cache-Ordner)").format(url=cfg.trivy_server) + detail
     if "permission denied" in last.lower():
-        return f"Trivy darf eine Datei im Moni-Container nicht lesen oder schreiben.{detail}"
+        return _("Trivy darf eine Datei im Moni-Container nicht lesen oder schreiben.") + detail
     if "pkg-containers.githubusercontent.com" in last or "Forbidden" in last:
-        return (f"Download der Image-Schichten blockiert – Moni muss die Registry und bei ghcr.io auch "
-                f"pkg-containers.githubusercontent.com erreichen (Firewall/Proxy?).{detail}")
-    return f"Trivy-Fehler{detail}"
+        return _("Download der Image-Schichten blockiert – Moni muss die Registry und bei ghcr.io auch "
+                 "pkg-containers.githubusercontent.com erreichen (Firewall/Proxy?).") + detail
+    return _("Trivy-Fehler") + detail
 
 
 # In Tests ersetzbar

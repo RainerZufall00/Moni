@@ -4,18 +4,18 @@
     <div class="stack-xs">
       <h2>Proxmox VE</h2>
       {% if pve_configured %}
-        <span class="muted small">{{ pve_url }} · {% if pve_nodes %}{{ pve_nodes | length }} Knoten{% for n in pve_nodes %}{% if n.last_seen_at %} · {{ n.name }} {{ n.last_seen_at | ago }}{% endif %}{% endfor %}{% else %}noch nicht abgefragt{% endif %}</span>
+        <span class="muted small">{{ pve_url }} · {% if pve_nodes %}{{ ngettext('%(num)s Knoten', '%(num)s Knoten', pve_nodes | length) }}{% for n in pve_nodes %}{% if n.last_seen_at %} · {{ n.name }} {{ n.last_seen_at | ago }}{% endif %}{% endfor %}{% else %}{{ _('noch nicht abgefragt') }}{% endif %}</span>
         {% for n in pve_nodes %}{% if n.poll_error %}<span class="text-crit small">{{ n.name }}: {{ n.poll_error }}</span>{% endif %}{% endfor %}
-        {% if polled and not poll_errors %}<span class="text-ok small" role="status">Abfrage erfolgreich</span>{% endif %}
+        {% if polled and not poll_errors %}<span class="text-ok small" role="status">{{ _("Abfrage erfolgreich") }}</span>{% endif %}
         {% if polled and poll_errors and not pve_nodes %}{% for e in poll_errors %}<span class="text-crit small">{{ e }}</span>{% endfor %}{% endif %}
-        {% if pve_insecure %}<span class="text-med small">TLS-Prüfung ist abgeschaltet – besser die Proxmox-CA unter Einstellungen → Verbindungen hinterlegen.</span>{% endif %}
+        {% if pve_insecure %}<span class="text-med small">{{ _("TLS-Prüfung ist abgeschaltet – besser die Proxmox-CA unter Einstellungen → Verbindungen hinterlegen.") }}</span>{% endif %}
       {% else %}
-        <span class="muted small">Nicht eingerichtet · <a href="/einrichtung/proxmox">Jetzt einrichten – mit Anleitung</a></span>
+        <span class="muted small">{{ _("Nicht eingerichtet") }} · <a href="/einrichtung/proxmox">{{ _("Jetzt einrichten – mit Anleitung") }}</a></span>
       {% endif %}
     </div>
     {% if pve_configured %}
     <button type="button" class="btn" hx-post="/systeme/proxmox" hx-target="#proxmox-card" hx-swap="outerHTML" hx-disabled-elt="this">
-      {{ icon("refresh", 16) }} Jetzt abfragen
+      {{ icon("refresh", 16) }} {{ _("Jetzt abfragen") }}
     </button>
     {% endif %}
   </div>

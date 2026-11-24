@@ -1,22 +1,23 @@
-# Moni als Stack in Dockhand – fertiges Image von ghcr.io.
+# Moni as a Dockhand stack – ready-made image from ghcr.io.
 #
-# In Dockhand beim Stack nur die Anmeldung als Umgebungsvariablen eintragen:
-#   MONI_BASE_URL            https://moni.deine-domain.de        (Pflicht)
-#   MONI_OIDC_ISSUER         https://id.deine-domain.de          (Pflicht, Pocket ID)
-#   MONI_OIDC_CLIENT_ID      Client-ID aus Pocket ID              (Pflicht)
-#   MONI_OIDC_CLIENT_SECRET  Client-Secret, falls der Client eins hat
-#   MONI_OIDC_ALLOWED_GROUPS optional: nur diese Pocket-ID-Gruppen dürfen rein
-#   FORWARDED_ALLOW_IPS      optional: IP des Reverse Proxys (Pangolin/Newt)
-# Callback-URL im Pocket-ID-Client: <MONI_BASE_URL>/auth/callback
+# In Dockhand, only the sign-in settings are needed as stack environment variables:
+#   MONI_BASE_URL            https://moni.your-domain.com        (required)
+#   MONI_OIDC_ISSUER         https://id.your-domain.com          (required, e.g. Pocket ID)
+#   MONI_OIDC_CLIENT_ID      client ID from your OIDC provider   (required)
+#   MONI_OIDC_CLIENT_SECRET  client secret, if the client has one
+#   MONI_OIDC_ALLOWED_GROUPS recommended: only these groups may sign in
+#   MONI_TIMEZONE            optional, default Europe/Berlin
+#   FORWARDED_ALLOW_IPS      optional: IP of the reverse proxy (Pangolin/Newt)
+# Callback URL for the OIDC client: <MONI_BASE_URL>/auth/callback
 #
-# Alles andere (ntfy, Proxmox, Home Assistant, Synology, Dockhand, NVD-Key) danach in Moni
-# unter Einstellungen → Verbindungen. Zugangsdaten werden dort verschlüsselt gespeichert.
+# Everything else (ntfy, Proxmox, Home Assistant, Synology, Dockhand, GitHub, NVD key) is set up
+# afterwards in Moni under Settings → Setup. Credentials are stored there encrypted.
 #
-# Image-Tag: :latest bekommt jedes Update (Dockhand zeigt es an). Wer Updates bewusst einspielen
-# will, nimmt stattdessen den unveränderlichen Tag eines Builds, z. B. :sha-1a2b3c4 (siehe ghcr.io).
+# Image tag: :latest gets every update (Dockhand shows it). To install updates deliberately,
+# use the immutable tag of a build instead, e.g. :sha-1a2b3c4 (see ghcr.io).
 #
-# Das Image ist privat (wie das Repository): In Dockhand die Registry ghcr.io mit deinem
-# GitHub-Benutzer und einem Token mit Recht "read:packages" hinterlegen.
+# If the image is private (like a private repository): add the registry ghcr.io in Dockhand
+# with your GitHub user and a token with the "read:packages" scope.
 
 services:
   moni:
@@ -26,9 +27,9 @@ services:
     ports:
       - "8000:8000"
     environment:
-      MONI_BASE_URL: ${MONI_BASE_URL:?MONI_BASE_URL fehlt}
-      MONI_OIDC_ISSUER: ${MONI_OIDC_ISSUER:?MONI_OIDC_ISSUER fehlt}
-      MONI_OIDC_CLIENT_ID: ${MONI_OIDC_CLIENT_ID:?MONI_OIDC_CLIENT_ID fehlt}
+      MONI_BASE_URL: ${MONI_BASE_URL:?MONI_BASE_URL is missing}
+      MONI_OIDC_ISSUER: ${MONI_OIDC_ISSUER:?MONI_OIDC_ISSUER is missing}
+      MONI_OIDC_CLIENT_ID: ${MONI_OIDC_CLIENT_ID:?MONI_OIDC_CLIENT_ID is missing}
       MONI_OIDC_CLIENT_SECRET: ${MONI_OIDC_CLIENT_SECRET:-}
       MONI_OIDC_ALLOWED_GROUPS: ${MONI_OIDC_ALLOWED_GROUPS:-}
       MONI_TIMEZONE: ${MONI_TIMEZONE:-Europe/Berlin}
@@ -44,14 +45,14 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:          # nur für den Start: /data übernehmen, dann zu UID 10001 wechseln
+    cap_add:          # only at startup: take over /data, then switch to UID 10001
       - CHOWN
       - SETUID
       - SETGID
 
   scanner:
-    # Trivy läuft hier, getrennt von Moni: keine Zugangsdaten, kein Datenverzeichnis, kein Port
-    # nach außen. Gleiches Image wie Moni, anderer Startbefehl.
+    # Trivy runs here, separate from Moni: no credentials, no data directory, no published
+    # port. Same image as Moni, different command.
     image: ghcr.io/rainerzufall00/moni:latest
     container_name: moni-scanner
     restart: unless-stopped
@@ -67,7 +68,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:          # nur für den Start: /cache übernehmen, dann zu UID 10001 wechseln
+    cap_add:          # only at startup: take over /cache, then switch to UID 10001
       - CHOWN
       - SETUID
       - SETGID

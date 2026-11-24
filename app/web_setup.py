@@ -14,6 +14,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import connections, dockhand, notify
+from app.i18n import N_, _, ngettext
 from app.auth import current_user
 from app.config import Config
 from app.db import get_session
@@ -26,38 +27,38 @@ router = APIRouter(include_in_schema=False)
 
 SETUP: dict[str, dict] = {
     "ntfy": {"title": "ntfy", "icon": "bell", "group": "notify",
-             "desc": "Pushes aufs iPhone oder iPad", "minutes": 3},
-    "debian": {"title": "Debian-Hosts", "icon": "terminal", "group": "sources",
-               "desc": "VMs und VPS melden ihre Updates per Push-Script", "minutes": 2},
+             "desc": N_("Pushes aufs iPhone oder iPad"), "minutes": 3},
+    "debian": {"title": N_("Debian- und Ubuntu-Hosts"), "icon": "terminal", "group": "sources",
+               "desc": N_("VMs, LXCs und VPS melden ihre Updates per Push-Script"), "minutes": 2},
     "proxmox": {"title": "Proxmox VE", "icon": "server", "group": "sources",
-                "desc": "Updates der Proxmox-Knoten, nur lesend", "minutes": 3},
+                "desc": N_("Updates der Proxmox-Knoten, nur lesend"), "minutes": 3},
     "homeassistant": {"title": "Home Assistant", "icon": "home", "group": "sources",
-                      "desc": "Core, Supervisor, OS und Add-ons", "minutes": 3},
+                      "desc": N_("Core, Supervisor, OS und Add-ons"), "minutes": 3},
     "synology": {"title": "Synology DSM", "icon": "hard-drive", "group": "sources",
-                 "desc": "DSM- und Paket-Updates, Sicherheitshinweise", "minutes": 3},
+                 "desc": N_("DSM- und Paket-Updates, Sicherheitshinweise"), "minutes": 3},
     "dockhand": {"title": "Dockhand", "icon": "box", "group": "sources",
-                 "desc": "Container-Updates mit Trivy-Vergleich", "minutes": 3},
-    "github": {"title": "GitHub-Repositories", "icon": "code", "group": "sources",
-               "desc": "Abhängigkeiten eigener Apps, z. B. iOS-Apps", "minutes": 4},
-    "nvd": {"title": "NVD-API-Key", "icon": "key", "group": "extras",
-            "desc": "Schnellere CVSS-Bewertung", "minutes": 2},
-    "registries": {"title": "Private Registries", "icon": "lock", "group": "extras",
-                   "desc": "Damit Trivy private und selbst gebaute Images scannen kann", "minutes": 3},
+                 "desc": N_("Container-Updates mit Trivy-Vergleich"), "minutes": 3},
+    "github": {"title": N_("GitHub-Repositories"), "icon": "code", "group": "sources",
+               "desc": N_("Abhängigkeiten eigener Apps, z. B. iOS-Apps"), "minutes": 4},
+    "nvd": {"title": N_("NVD-API-Key"), "icon": "key", "group": "extras",
+            "desc": N_("Schnellere CVSS-Bewertung"), "minutes": 2},
+    "registries": {"title": N_("Private Registries"), "icon": "lock", "group": "extras",
+                   "desc": N_("Damit Trivy private und selbst gebaute Images scannen kann"), "minutes": 3},
 }
-GROUPS = [("notify", "Benachrichtigungen"), ("sources", "Quellen"), ("extras", "Optional")]
+GROUPS = [("notify", N_("Benachrichtigungen")), ("sources", N_("Quellen")), ("extras", N_("Optional"))]
 API_SOURCES = ("proxmox", "homeassistant", "synology", "dockhand")
 HOST_KIND = {"proxmox": "proxmox", "homeassistant": "homeassistant", "synology": "synology"}
 URL_ATTR = {"proxmox": "proxmox_url", "homeassistant": "ha_url", "synology": "synology_url",
             "dockhand": "dockhand_url"}
 NEXT = {  # Weiter-Knopf nach erfolgreicher Prüfung
-    "ntfy": ("/einrichtung", "Weiter: Quellen verbinden"),
-    "proxmox": ("/systeme", "Zu den Systemen"),
-    "homeassistant": ("/systeme", "Zu den Systemen"),
-    "synology": ("/systeme", "Zu den Systemen"),
-    "dockhand": ("/container", "Zu den Containern"),
-    "nvd": ("/einrichtung", "Zur Einrichtung"),
-    "registries": ("/container", "Zu den Containern"),
-    "github": ("/repos", "Zu den Repositories"),
+    "ntfy": ("/einrichtung", N_("Weiter: Quellen verbinden")),
+    "proxmox": ("/systeme", N_("Zu den Systemen")),
+    "homeassistant": ("/systeme", N_("Zu den Systemen")),
+    "synology": ("/systeme", N_("Zu den Systemen")),
+    "dockhand": ("/container", N_("Zu den Containern")),
+    "nvd": ("/einrichtung", N_("Zur Einrichtung")),
+    "registries": ("/container", N_("Zu den Containern")),
+    "github": ("/repos", N_("Zu den Repositories")),
 }
 PVE_TOKEN_ID = "moni@pve!moni"
 
@@ -111,29 +112,29 @@ def _short_url(url: str) -> str:
 
 def _api_status(db: Session, key: str, eff: Config, conn: connections.Connections) -> Status:
     if not _configured(key, eff):
-        return Status("off", "Einrichten")
+        return Status("off", _("Einrichten"))
     via_env = not getattr(conn, key).url
     url = _short_url(getattr(eff, URL_ATTR[key]))
     if key == "dockhand":
         st = db.get(FeedStatus, dockhand.FEED_NAME)
         if st is None or st.checked_at is None:
-            return Status("pending", "Wartet", f"{url} · noch nicht abgefragt", via_env=via_env)
+            return Status("pending", _("Wartet"), _("{url} · noch nicht abgefragt").format(url=url), via_env=via_env)
         if st.error:
-            return Status("error", "Fehler", st.error, st.checked_at, via_env)
+            return Status("error", _("Fehler"), st.error, st.checked_at, via_env)
         n = st.entries or 0
-        return Status("ok", "Verbunden", f"{url} · {n} Container", st.checked_at, via_env)
+        return Status("ok", _("Verbunden"), _("{url} · {n} Container").format(url=url, n=n), st.checked_at, via_env)
     hosts = db.scalars(select(Host).where(Host.kind == HOST_KIND[key])).all()
     errors = [h.poll_error for h in hosts if h.poll_error]
     last = max((h.last_seen_at for h in hosts if h.last_seen_at), default=None)
     if errors:
-        return Status("error", "Fehler", errors[0], last, via_env)
+        return Status("error", _("Fehler"), errors[0], last, via_env)
     if not hosts or last is None:
-        return Status("pending", "Wartet", f"{url} · noch nicht abgefragt", via_env=via_env)
+        return Status("pending", _("Wartet"), _("{url} · noch nicht abgefragt").format(url=url), via_env=via_env)
     if key == "proxmox":
-        what = "1 Knoten" if len(hosts) == 1 else f"{len(hosts)} Knoten"
+        what = ngettext("{n} Knoten", "{n} Knoten", len(hosts)).format(n=len(hosts))
     else:
-        what = hosts[0].os_pretty or "verbunden"
-    return Status("ok", "Verbunden", f"{url} · {what}", last, via_env)
+        what = hosts[0].os_pretty or _("verbunden")
+    return Status("ok", _("Verbunden"), f"{url} · {what}", last, via_env)
 
 
 def source_status(db: Session, key: str, base: Config, eff: Config, conn: connections.Connections,
@@ -143,51 +144,54 @@ def source_status(db: Session, key: str, base: Config, eff: Config, conn: connec
     if key == "ntfy":
         target = notify.resolve_target(eff, settings)
         if not target.topic:
-            return Status("off", "Einrichten")
+            return Status("off", _("Einrichten"))
         via_env = not settings.ntfy.topic
         where = f"{_short_url(target.url)} · {target.topic}"
         last = db.scalars(select(NotificationLog).order_by(NotificationLog.created_at.desc()).limit(1)).first()
         if last is None:
-            return Status("pending", "Ungetestet", f"{where} · noch kein Push gesendet", via_env=via_env)
+            return Status("pending", _("Ungetestet"), _("{where} · noch kein Push gesendet").format(where=where),
+                          via_env=via_env)
         if not last.ok:
-            return Status("error", "Fehler", last.error or "Senden fehlgeschlagen", last.created_at, via_env)
-        return Status("ok", "Verbunden", where, last.created_at, via_env)
+            return Status("error", _("Fehler"), last.error or _("Senden fehlgeschlagen"), last.created_at, via_env)
+        return Status("ok", _("Verbunden"), where, last.created_at, via_env)
     if key == "debian":
         hosts = db.scalars(select(Host).where(Host.kind == "agent")).all()
         if not hosts:
-            return Status("off", "Einrichten")
-        n = f"{len(hosts)} Host" + ("s" if len(hosts) != 1 else "")
+            return Status("off", _("Einrichten"))
+        n = ngettext("{n} Host", "{n} Hosts", len(hosts)).format(n=len(hosts))
         stale = [h for h in hosts if is_stale(h, default_interval(h, settings), settings.rules.host_stale.factor)]
         waiting = [h for h in hosts if h.last_seen_at is None]
         last = max((h.last_seen_at for h in hosts if h.last_seen_at), default=None)
         if stale:
-            return Status("warn", f"{len(stale)} still", f"{n} · {', '.join(h.name for h in stale[:3])} meldet sich nicht", last)
+            return Status("warn", _("{n} still").format(n=len(stale)),
+                          _("{hosts} · {names} meldet sich nicht").format(hosts=n, names=", ".join(h.name for h in stale[:3])),
+                          last)
         if len(waiting) == len(hosts):
-            return Status("pending", "Wartet", f"{n} · noch keine Meldung")
-        extra = f" · {len(waiting)} wartet" if waiting else ""
-        return Status("ok", "Aktiv", n + extra, last)
+            return Status("pending", _("Wartet"), _("{hosts} · noch keine Meldung").format(hosts=n))
+        extra = " · " + _("{n} wartet").format(n=len(waiting)) if waiting else ""
+        return Status("ok", _("Aktiv"), n + extra, last)
     if key == "github":
         if not eff.github_token.get_secret_value():
-            return Status("off", "Einrichten")
+            return Status("off", _("Einrichten"))
         if not conn.github.repos:
-            return Status("pending", "Auswählen", "Token gespeichert – noch keine Repositories ausgewählt")
+            return Status("pending", _("Auswählen"), _("Token gespeichert – noch keine Repositories ausgewählt"))
         st = db.get(FeedStatus, "github-repos")
         n = len(conn.github.repos)
-        what = f"{n} Repositor{'ies' if n != 1 else 'y'}"
+        what = ngettext("{n} Repository", "{n} Repositories", n).format(n=n)
         if st is None or st.checked_at is None:
-            return Status("pending", "Wartet", f"{what} · noch nicht geprüft")
+            return Status("pending", _("Wartet"), _("{what} · noch nicht geprüft").format(what=what))
         if st.error:
-            return Status("error", "Fehler", st.error, st.checked_at)
-        return Status("ok", "Verbunden", what, st.checked_at)
+            return Status("error", _("Fehler"), st.error, st.checked_at)
+        return Status("ok", _("Verbunden"), what, st.checked_at)
     if key == "registries":
         hosts = sorted(eff.registry_credentials())
         if not hosts:
-            return Status("off", "Optional", "nur nötig für private Images, z. B. auf ghcr.io")
-        return Status("ok", "Hinterlegt", ", ".join(hosts), via_env=not conn.registries)
+            return Status("off", _("Optional"), _("nur nötig für private Images, z. B. auf ghcr.io"))
+        return Status("ok", _("Hinterlegt"), ", ".join(hosts), via_env=not conn.registries)
     if key == "nvd":
         if not eff.nvd_api_key.get_secret_value():
-            return Status("off", "Optional", "ohne Key: 5 Abfragen je 30 Sekunden")
-        return Status("ok", "Hinterlegt", "CVSS-Abfragen mit erhöhtem Limit",
+            return Status("off", _("Optional"), _("ohne Key: 5 Abfragen je 30 Sekunden"))
+        return Status("ok", _("Hinterlegt"), _("CVSS-Abfragen mit erhöhtem Limit"),
                       via_env=not conn.nvd_api_key)
     raise KeyError(key)
 
@@ -220,29 +224,29 @@ def hints(key: str, msg: str) -> list[str]:
     m = msg.lower()
     out: list[str] = []
     if "certificate" in m or "ssl" in m:
-        out.append({"proxmox": "Das Zertifikat ist selbst signiert: die CA aus Schritt 3 eintragen oder "
-                               "„TLS-Zertifikat prüfen“ abwählen."}
-                   .get(key, "Selbst signiertes Zertifikat? Dann „TLS-Zertifikat prüfen“ abwählen."))
+        out.append({"proxmox": _("Das Zertifikat ist selbst signiert: die CA aus Schritt 3 eintragen oder "
+                                 "„TLS-Zertifikat prüfen“ abwählen.")}
+                   .get(key, _("Selbst signiertes Zertifikat? Dann „TLS-Zertifikat prüfen“ abwählen.")))
     elif any(s in m for s in ("timed out", "timeout", "refused", "name or service", "nodename", "no route",
-                              "all connection attempts failed", "nicht erreichbar", "connecterror")):
-        out.append("Moni erreicht die Adresse nicht. Stimmen IP, Port und http/https? Die Adresse muss von der "
-                   "Docker-VM aus erreichbar sein – testen mit curl -k <Adresse> auf der VM.")
-    if any(s in m for s in ("401", "403", "ungültig", "lehnt", "unauthorized", "forbidden")):
+                              "all connection attempts failed", "nicht erreichbar", "unreachable", "connecterror")):
+        out.append(_("Moni erreicht die Adresse nicht. Stimmen IP, Port und http/https? Die Adresse muss von der "
+                     "Docker-VM aus erreichbar sein – testen mit curl -k <Adresse> auf der VM."))
+    if any(s in m for s in ("401", "403", "ungültig", "lehnt", "invalid", "rejects", "unauthorized", "forbidden")):
         out.append({
-            "proxmox": "Token-ID und Geheimnis prüfen. Fehlt die Rolle, die Befehle aus Schritt 1 einfach noch "
-                       "einmal ausführen (bis auf „token add“).",
-            "homeassistant": "Den Token neu erzeugen und vollständig einfügen – er ist sehr lang und beginnt mit eyJ.",
-            "dockhand": "Token prüfen. Erwartet Dockhand ihn in einem anderen Header, unter „Erweitert“ anpassen.",
-            "ntfy": "Das Topic ist geschützt: einen Token mit Schreibrecht eintragen (Schritt 3).",
-            "registries": "Das Token braucht das Recht read:packages (GitHub) bzw. Read-only (Docker Hub); "
-                          "Benutzer ist dein Benutzername bei der Registry.",
-            "github": "Token prüfen: Feingranularer Token mit Recht „Contents: Read-only“ und den gewünschten "
-                      "Repositories freigegeben – oder abgelaufen?",
-            "nvd": "Den Key aus der Bestätigungs-Mail noch einmal kopieren – er wird erst nach dem Klick auf "
-                   "den Link in der Mail aktiv.",
-        }.get(key, "Zugangsdaten prüfen."))
-    if key == "homeassistant" and "nicht sichtbar" in m:
-        out.append("Für Supervisor- und OS-Updates braucht der Moni-Benutzer Administratorrechte (Schritt 1).")
+            "proxmox": _("Token-ID und Geheimnis prüfen. Fehlt die Rolle, die Befehle aus Schritt 1 einfach noch "
+                         "einmal ausführen (bis auf „token add“)."),
+            "homeassistant": _("Den Token neu erzeugen und vollständig einfügen – er ist sehr lang und beginnt mit eyJ."),
+            "dockhand": _("Token prüfen. Erwartet Dockhand ihn in einem anderen Header, unter „Erweitert“ anpassen."),
+            "ntfy": _("Das Topic ist geschützt: einen Token mit Schreibrecht eintragen (Schritt 3)."),
+            "registries": _("Das Token braucht das Recht read:packages (GitHub) bzw. Read-only (Docker Hub); "
+                            "Benutzer ist dein Benutzername bei der Registry."),
+            "github": _("Token prüfen: Feingranularer Token mit Recht „Contents: Read-only“ und den gewünschten "
+                        "Repositories freigegeben – oder abgelaufen?"),
+            "nvd": _("Den Key aus der Bestätigungs-Mail noch einmal kopieren – er wird erst nach dem Klick auf "
+                     "den Link in der Mail aktiv."),
+        }.get(key, _("Zugangsdaten prüfen.")))
+    if key == "homeassistant" and ("nicht sichtbar" in m or "not visible" in m):
+        out.append(_("Für Supervisor- und OS-Updates braucht der Moni-Benutzer Administratorrechte (Schritt 1)."))
     return out
 
 
@@ -259,9 +263,9 @@ def _check_key(key: str) -> None:
 @router.get("/einrichtung", response_class=HTMLResponse)
 def setup_page(request: Request, entfernt: str | None = None, user: dict = Depends(current_user),
                db: Session = Depends(get_session)):
-    ctx = {"user": user, "active": "settings", "page_title": "Einrichtung", **overview(request, db)}
+    ctx = {"user": user, "active": "settings", "page_title": _("Einrichtung"), **overview(request, db)}
     if entfernt in SETUP:
-        ctx["notice"] = f"{SETUP[entfernt]['title']} wurde entfernt."
+        ctx["notice"] = _("{name} wurde entfernt.").format(name=SETUP[entfernt]["title"])
     return _render(request, "setup.html", ctx)
 
 
@@ -341,13 +345,13 @@ async def _save_and_check(request: Request, db: Session, key: str) -> tuple[bool
         eff = connections.effective_config(db, base)
         target = notify.resolve_target(eff, settings)
         if not target.topic:
-            return False, "Bitte ein Topic eintragen."
-        result = await notify.send(db, target, kind="test", title="Moni: Test-Push",
-                                   message="Die Verbindung zu ntfy funktioniert.", priority=3,
+            return False, _("Bitte ein Topic eintragen.")
+        result = await notify.send(db, target, kind="test", title=_("Moni: Test-Push"),
+                                   message=_("Die Verbindung zu ntfy funktioniert."), priority=3,
                                    tags=["white_check_mark"], click=eff.base_url or None)
         if result.ok:
-            return True, "Test-Push gesendet – ist er auf deinem Gerät angekommen? Wenn nicht: Topic in der App prüfen."
-        return False, result.error or "Senden fehlgeschlagen"
+            return True, _("Test-Push gesendet – ist er auf deinem Gerät angekommen? Wenn nicht: Topic in der App prüfen.")
+        return False, result.error or _("Senden fehlgeschlagen")
 
     if key == "github":
         raw = await request.form()
@@ -368,9 +372,9 @@ async def _save_and_check(request: Request, db: Session, key: str) -> tuple[bool
         ok, msg = await run_in_threadpool(connections.check, "github", eff)
         if ok and updated.github.repos:
             trigger_poll("github", base)
-            msg += f" – {len(updated.github.repos)} ausgewählt, die Prüfung läuft im Hintergrund."
+            msg += " – " + _("{n} ausgewählt, die Prüfung läuft im Hintergrund.").format(n=len(updated.github.repos))
         elif ok:
-            msg += " – jetzt in Schritt 3 die Repositories auswählen."
+            msg += " – " + _("jetzt in Schritt 3 die Repositories auswählen.")
         return ok, msg
 
     if key == "registries":
@@ -406,12 +410,13 @@ async def _save_and_check(request: Request, db: Session, key: str) -> tuple[bool
     eff = connections.effective_config(db, base)
     ok, msg = await run_in_threadpool(connections.check, key, eff)
     if moved and not ok and not _configured(key, eff):
-        what = "das Passwort" if key == "synology" else "den Token"
-        msg = (f"Adresse geändert – aus Sicherheitsgründen gelten gespeicherte Zugangsdaten nur für die "
-               f"bisherige Adresse. Bitte {what} für die neue Adresse eintragen.")
+        msg = (_("Adresse geändert – aus Sicherheitsgründen gelten gespeicherte Zugangsdaten nur für die "
+                 "bisherige Adresse. Bitte das Passwort für die neue Adresse eintragen.") if key == "synology" else
+               _("Adresse geändert – aus Sicherheitsgründen gelten gespeicherte Zugangsdaten nur für die "
+                 "bisherige Adresse. Bitte den Token für die neue Adresse eintragen."))
     if ok and key in API_SOURCES:
         trigger_poll(key, base)
-        msg = msg.removeprefix("Verbunden – ") + " – die erste Abfrage läuft im Hintergrund."
+        msg = msg.removeprefix(_("Verbunden") + " – ") + " – " + _("die erste Abfrage läuft im Hintergrund.")
     return ok, msg
 
 
@@ -427,7 +432,7 @@ def _apply_registries(current: connections.Connections, form: dict) -> connectio
         if old and not token:
             new.token = old.token  # nur Benutzer geändert
         if not new.user or not new.token:
-            raise ValueError("Für eine Registry Benutzer und Token eintragen.")
+            raise ValueError(_("Für eine Registry Benutzer und Token eintragen."))
         regs = [r for r in regs if r.host != new.host] + [new]
     return current.model_copy(update={"registries": regs})
 

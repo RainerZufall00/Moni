@@ -1,14 +1,14 @@
 <form id="container-stage" class="card card-pad" hx-post="/container/{{ c.id }}" hx-target="this" hx-swap="outerHTML">
   <fieldset class="field">
-    <legend>Erreichbarkeit über Pangolin</legend>
-    {% if c.stage_source == "labels" %}<span class="muted small">Aus den Pangolin-Labels des Containers übernommen.</span>
-    {% elif not c.stage_source %}<span class="text-med small">Noch nicht eingestuft – bis dahin gilt Stufe 3.</span>{% endif %}
+    <legend>{{ _("Erreichbarkeit über Pangolin") }}</legend>
+    {% if c.stage_source == "labels" %}<span class="muted small">{{ _("Aus den Pangolin-Labels des Containers übernommen.") }}</span>
+    {% elif not c.stage_source %}<span class="text-med small">{{ _("Noch nicht eingestuft – bis dahin gilt Stufe 3.") }}</span>{% endif %}
     {% for stage, label in stage_long.items() %}
     <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if c.stage_source and c.stage == stage %} checked{% endif %}> {{ label }}</label>
     {% endfor %}
   </fieldset>
   <div class="btn-row">
-    <button type="submit" class="btn btn-primary">Speichern</button>
-    {% if saved %}<span class="text-ok" role="status">Gespeichert</span>{% endif %}
+    <button type="submit" class="btn btn-primary">{{ _("Speichern") }}</button>
+    {% if saved %}<span class="text-ok" role="status">{{ _("Gespeichert") }}</span>{% endif %}
   </div>
 </form>

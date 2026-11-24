@@ -15,6 +15,7 @@ from app.db import get_session, session_factory
 from app.models import Container, FeedStatus, NotificationState
 from app.scheduler import poll_dockhand
 from app.settings import load_settings
+from app.i18n import _
 from app.templating import templates
 from app.web_hosts import STAGE_BADGE, STAGE_LONG, STAGE_SHORT
 
@@ -51,7 +52,7 @@ def container_list(request: Request, user: dict = Depends(current_user), db: Ses
     for c in rows:
         envs[c.env_name or c.env_id].append((c, counts(c)))
     return _render(request, "containers.html", {
-        "user": user, "active": "containers", "page_title": "Container", "envs": dict(envs),
+        "user": user, "active": "containers", "page_title": _("Container"), "envs": dict(envs),
         "total": len(rows), "updates": sum(1 for c in rows if c.has_update),
         "unrated": sum(1 for c in rows if not c.stage_source),
         "stage_short": STAGE_SHORT, "stage_long": STAGE_LONG, "stage_badge": STAGE_BADGE, **dockhand_ctx(db, cfg),
@@ -71,21 +72,21 @@ async def container_poll(request: Request, user: dict = Depends(current_user), c
 
         sched.add_job(poll_dockhand, DateTrigger(run_date=datetime.now(sched.timezone)), args=[cfg],
                       id="dockhand_manual", replace_existing=True)
-        text, ok = "Abfrage gestartet – Scans laufen im Hintergrund, Seite in ein paar Minuten neu laden.", True
+        text, ok = _("Abfrage gestartet – Scans laufen im Hintergrund, Seite in ein paar Minuten neu laden."), True
     else:
         def run():
             with session_factory()() as s:
                 return dockhand.poll(s, cfg)
 
         errors = await run_in_threadpool(run)
-        text, ok = ("Abfrage abgeschlossen." if not errors else "; ".join(errors)), not errors
+        text, ok = (_("Abfrage abgeschlossen.") if not errors else "; ".join(errors)), not errors
     return templates.TemplateResponse(request, "_toast.html", {"ok": ok, "text": text})
 
 
 def _load(db: Session, cid: int) -> Container:
     c = db.scalar(select(Container).where(Container.id == cid).options(selectinload(Container.cves)))
     if c is None:
-        raise HTTPException(status_code=404, detail="Container nicht gefunden")
+        raise HTTPException(status_code=404, detail=_("Container nicht gefunden"))
     return c
 
 

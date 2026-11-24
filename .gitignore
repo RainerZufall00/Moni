@@ -6,3 +6,5 @@ __pycache__/
 data/
 secrets/
 .env
+# Erzeugt mit pybabel extract (siehe app/i18n.py), nicht einchecken
+app/locale/*.pot

@@ -8,13 +8,13 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import __version__, api, auth, ingest, pwa, repos, secretbox, web, web_containers, web_hosts, web_repos, web_setup
+from app import __version__, api, auth, i18n, ingest, pwa, repos, secretbox, web, web_containers, web_hosts, web_repos, web_setup
 from app.auth import NotAuthenticated, not_authenticated_response
 from app.config import Config, get_config
 from app.connections import effective_config
 from app.db import get_session, init_engine, session_factory
 from app.scheduler import apply_schedule, create_scheduler, schedule_startup_jobs
-from app.settings import load_settings
+from app.settings import load_settings, request_language
 from app.templating import STATIC_DIR
 
 log = logging.getLogger("moni")
@@ -106,6 +106,22 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
             response.headers.setdefault("Cache-Control", "public, max-age=604800")
         elif "Cache-Control" not in response.headers:
             response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.middleware("http")
+    async def language(request: Request, call_next):
+        # Sprache der Oberfläche: Einstellung, bei „automatisch“ der Browser (Accept-Language)
+        if request.url.path.startswith("/static/") or request.url.path == "/api/v1/ingest":
+            return await call_next(request)
+        with session_factory()() as session:
+            lang = request_language(session, request.headers.get("accept-language"))
+        token = i18n.set_language(lang)
+        try:
+            response = await call_next(request)
+        finally:
+            i18n.reset(token)
+        response.headers.setdefault("Content-Language", lang)
+        response.headers.setdefault("Vary", "Accept-Language")
         return response
 
     # Ganz außen: Push-Endpunkt prüft Token und Größe, bevor irgendetwas den Body liest

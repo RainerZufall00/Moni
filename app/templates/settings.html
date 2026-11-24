@@ -1,37 +1,37 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, page_head %}
 {% block content %}
-{{ page_head("Einstellungen", "Verbindungen, Pushes, Sammelbericht und Zeitplan") }}
+{{ page_head(_("Einstellungen"), _("Verbindungen, Pushes, Sammelbericht und Zeitplan")) }}
 
 <section class="stack-sm" aria-labelledby="conn-title">
   <div class="row-between">
-    <h2 id="conn-title" class="section-title">Verbindungen</h2>
-    <a href="/einrichtung">Einrichtung öffnen</a>
+    <h2 id="conn-title" class="section-title">{{ _("Verbindungen") }}</h2>
+    <a href="/einrichtung">{{ _("Einrichtung öffnen") }}</a>
   </div>
   {% include "_setup_list.html" %}
 </section>
 
-<h2 class="section-title">Pushes &amp; Zeitplan</h2>
+<h2 class="section-title">{{ _("Pushes &amp; Zeitplan") }}</h2>
 {% include "_settings_form.html" %}
 
 
 <div class="settings-grid">
   <section class="card card-pad">
-    <h2>Darstellung</h2>
+    <h2>{{ _("Darstellung") }}</h2>
     <fieldset class="segmented" data-theme-choice>
-      <legend class="sr-only">Farbschema</legend>
-      <label><input type="radio" name="theme" value="auto"> Automatisch</label>
-      <label><input type="radio" name="theme" value="light"> Hell</label>
-      <label><input type="radio" name="theme" value="dark"> Dunkel</label>
+      <legend class="sr-only">{{ _("Farbschema") }}</legend>
+      <label><input type="radio" name="theme" value="auto"> {{ _("Automatisch") }}</label>
+      <label><input type="radio" name="theme" value="light"> {{ _("Hell") }}</label>
+      <label><input type="radio" name="theme" value="dark"> {{ _("Dunkel") }}</label>
     </fieldset>
-    <p class="muted small">Automatisch folgt der Einstellung von iOS bzw. dem Betriebssystem. Die Wahl gilt für dieses Gerät.</p>
+    <p class="muted small">{{ _("Automatisch folgt der Einstellung von iOS bzw. dem Betriebssystem. Die Wahl gilt für dieses Gerät.") }}</p>
   </section>
 
   <section class="card card-pad">
-    <h2>Konto</h2>
+    <h2>{{ _("Konto") }}</h2>
     <p>{{ user.name }}{% if user.email %} <span class="muted">· {{ user.email }}</span>{% endif %}</p>
     <form method="post" action="/logout">
-      <button type="submit" class="btn">{{ icon("log-out", 16) }} Abmelden</button>
+      <button type="submit" class="btn">{{ icon("log-out", 16) }} {{ _("Abmelden") }}</button>
     </form>
   </section>
 </div>

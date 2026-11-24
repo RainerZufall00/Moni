@@ -18,6 +18,7 @@ import time
 import httpx
 
 from app.models import Host, HostCVE
+from app.i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -60,10 +61,10 @@ def _client(timeout: float = 30) -> httpx.Client:
 
 def _batch(c: httpx.Client, queries: list[dict]) -> list[set[str]]:
     """IDs der Lücken je Anfrage (mit Folgeseiten)."""
-    out: list[set[str]] = [set() for _ in queries]
+    out: list[set[str]] = [set() for _q in queries]
     pending = list(range(len(queries)))
     tokens: dict[int, str] = {}
-    for _ in range(20):  # Schutz vor endlosen Folgeseiten
+    for _round in range(20):  # Schutz vor endlosen Folgeseiten
         if not pending:
             break
         nxt: list[int] = []
@@ -75,9 +76,9 @@ def _batch(c: httpx.Client, queries: list[dict]) -> list[set[str]]:
                 resp.raise_for_status()
                 results = resp.json().get("results") or []
             except (httpx.HTTPError, ValueError) as exc:
-                raise OsvError(f"OSV.dev nicht erreichbar: {exc}") from exc
+                raise OsvError(_("OSV.dev nicht erreichbar: {error}").format(error=exc)) from exc
             if len(results) != len(idx):
-                raise OsvError("OSV.dev: unerwartete Antwort")
+                raise OsvError(_("OSV.dev: unerwartete Antwort"))
             for i, res in zip(idx, results):
                 out[i].update(v["id"] for v in res.get("vulns") or [] if v.get("id"))
                 if res.get("next_page_token"):
@@ -126,7 +127,7 @@ def fixed_cves(host: Host, existing: dict[tuple[str, str], HostCVE] | None = Non
                     if p.tracked and p.installed and p.candidate})
     if not eco or not items:
         return []
-    ecos = [_pro(eco) if "+esm" in cand else eco for _, _, cand in items]
+    ecos = [_pro(eco) if "+esm" in cand else eco for _s, _i, cand in items]
     queries: list[dict] = []
     for (src, inst, cand), e in zip(items, ecos):
         queries.append({"package": {"name": src, "ecosystem": e}, "version": inst})

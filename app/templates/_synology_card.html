@@ -4,17 +4,17 @@
     <div class="stack-xs">
       <h2>Synology DSM</h2>
       {% if syno_configured %}
-        <span class="muted small">{{ syno_url }}{% if syno_host and syno_host.last_seen_at %} · abgefragt {{ syno_host.last_seen_at | ago }}{% endif %}{% if syno_feed and syno_feed.entries %} · Security-RSS {{ syno_feed.entries }} Einträge (Stand {{ syno_feed.updated_at | local_dt }}){% endif %}</span>
+        <span class="muted small">{{ syno_url }}{% if syno_host and syno_host.last_seen_at %} · {{ _('abgefragt %(when)s', when=syno_host.last_seen_at | ago) }}{% endif %}{% if syno_feed and syno_feed.entries %} · {{ _('Security-RSS %(n)s Einträge (Stand %(when)s)', n=syno_feed.entries, when=syno_feed.updated_at | local_dt) }}{% endif %}</span>
         {% if syno_host and syno_host.poll_error %}<span class="text-crit small">{{ syno_host.poll_error }}</span>{% endif %}
         {% if syno_feed and syno_feed.error %}<span class="text-med small">RSS: {{ syno_feed.error }}</span>{% endif %}
-        {% if polled and not poll_errors %}<span class="text-ok small" role="status">Abfrage erfolgreich</span>{% endif %}
+        {% if polled and not poll_errors %}<span class="text-ok small" role="status">{{ _("Abfrage erfolgreich") }}</span>{% endif %}
       {% else %}
-        <span class="muted small">Nicht eingerichtet · <a href="/einrichtung/synology">Jetzt einrichten – mit Anleitung</a></span>
+        <span class="muted small">{{ _("Nicht eingerichtet") }} · <a href="/einrichtung/synology">{{ _("Jetzt einrichten – mit Anleitung") }}</a></span>
       {% endif %}
     </div>
     {% if syno_configured %}
     <button type="button" class="btn" hx-post="/systeme/synology" hx-target="#synology-card" hx-swap="outerHTML" hx-disabled-elt="this">
-      {{ icon("refresh", 16) }} Jetzt abfragen
+      {{ icon("refresh", 16) }} {{ _("Jetzt abfragen") }}
     </button>
     {% endif %}
   </div>

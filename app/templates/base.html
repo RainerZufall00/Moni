@@ -1,5 +1,5 @@
 {% from "_macros.html" import icon %}<!doctype html>
-<html lang="de">
+<html lang="{{ lang() }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,7 @@
 <body>
 {% block body %}
 <div class="app">
-  <nav class="sidebar" aria-label="Hauptnavigation">
+  <nav class="sidebar" aria-label="{{ _('Hauptnavigation') }}">
     <a class="brand" href="/">
       <span class="brand-logo">{{ icon("shield-check", 20) }}</span>
       <span class="brand-text">Moni</span>
@@ -37,11 +37,11 @@
       {% endfor %}
     </ul>
     <div class="sidebar-foot">
-      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Darstellung wechseln">
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="{{ _('Darstellung wechseln') }}">
         <span data-theme-icon="auto">{{ icon("contrast", 18) }}</span>
         <span data-theme-icon="light">{{ icon("sun", 18) }}</span>
         <span data-theme-icon="dark">{{ icon("moon", 18) }}</span>
-        <span class="nav-label" data-theme-label>Automatisch</span>
+        <span class="nav-label" data-theme-label>{{ _("Automatisch") }}</span>
       </button>
       {% if user %}<span class="sidebar-user nav-label">{{ user.name }}</span>{% endif %}
     </div>

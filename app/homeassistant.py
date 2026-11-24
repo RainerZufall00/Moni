@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from app.config import Config
 from app.hosts import Upgradable, hash_token, replace_packages
 from app.models import FeedStatus, HaAdvisory, Host, HostCVE, utcnow
+from app.i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -120,12 +121,13 @@ def _short_error(exc: Exception) -> str:
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
         if code >= 500:
-            return f"Dienst antwortet gerade nicht (HTTP {code}) – vorhandene Hinweise bleiben, neuer Versuch bei der nächsten Abfrage"
+            return _("Dienst antwortet gerade nicht (HTTP {code}) – vorhandene Hinweise bleiben, neuer Versuch bei der "
+                     "nächsten Abfrage").format(code=code)
         if code in (403, 429):
-            return f"Abfragelimit erreicht (HTTP {code}) – neuer Versuch bei der nächsten Abfrage"
+            return _("Abfragelimit erreicht (HTTP {code}) – neuer Versuch bei der nächsten Abfrage").format(code=code)
         return f"HTTP {code}"
     if isinstance(exc, httpx.TimeoutException):
-        return "Zeitüberschreitung – neuer Versuch bei der nächsten Abfrage"
+        return _("Zeitüberschreitung – neuer Versuch bei der nächsten Abfrage")
     return str(exc)[:200]
 
 
@@ -237,12 +239,12 @@ def fetch(cfg: Config, timeout: float = 30) -> HaState:
                           timeout=timeout, transport=transport) as c:
             conf = c.get("/api/config")
             if conf.status_code in (401, 403):
-                raise HaError(f"HTTP {conf.status_code}: Token ungültig")
+                raise HaError(_("HTTP {code}: Token ungültig").format(code=conf.status_code))
             conf.raise_for_status()
             states = c.get("/api/states")
             states.raise_for_status()
     except httpx.HTTPError as exc:
-        raise HaError(f"Home Assistant nicht erreichbar: {exc}") from exc
+        raise HaError(_("Home Assistant nicht erreichbar: {error}").format(error=exc)) from exc
     updates = []
     for st in states.json():
         eid = st.get("entity_id", "")
@@ -339,7 +341,7 @@ def apply(session: Session, state: HaState) -> int:
 
 def poll(session: Session, cfg: Config) -> list[str]:
     if not cfg.ha_configured:
-        return ["Home Assistant ist nicht konfiguriert"]
+        return [_("Home Assistant ist nicht konfiguriert")]
     status = session.get(FeedStatus, FEED_NAME)
     now = utcnow()
     retry = status is not None and status.error and status.checked_at and now - status.checked_at > timedelta(hours=1)
