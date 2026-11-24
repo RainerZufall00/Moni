@@ -119,3 +119,24 @@ def test_catalog_complete_and_compiled(tmp_path):
     mo = gettext.GNUTranslations((ROOT / "app/locale/en/LC_MESSAGES/messages.mo").open("rb"))
     stale = [k for k, v in translated.items() if not isinstance(k, tuple) and mo.gettext(k) != v]
     assert not stale, f".mo veraltet – pybabel compile -d app/locale: {stale[:5]}"
+
+
+def test_demo_data_renders(tmp_path):
+    """scripts/demo_data.py (Screenshots) baut eine Datenbank, auf der alle Hauptseiten laufen."""
+    import importlib.util
+
+    from fastapi.testclient import TestClient
+
+    from app.config import Config
+    from app.main import create_app
+
+    spec = importlib.util.spec_from_file_location("demo_data", ROOT / "scripts" / "demo_data.py")
+    demo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(demo)
+    db = demo.build(tmp_path / "demo")
+    cfg = Config(_env_file=None, database_url=f"sqlite:///{db}", session_secret="x", auth_disabled=True, scanner_url="")
+    with TestClient(create_app(cfg, start_scheduler=False)) as c:
+        for path in ("/", "/systeme", "/systeme/1", "/container", "/container/1", "/pushes", "/einstellungen"):
+            r = c.get(path, headers=EN)
+            assert r.status_code == 200, path
+        assert "CVE-2026-91001" in c.get("/", headers=EN).text

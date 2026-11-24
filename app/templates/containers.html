@@ -6,7 +6,7 @@
 
 {% if unrated %}
 <section class="card card-pad callout" aria-labelledby="unrated-title">
-  <h2 id="unrated-title">{{ _("%(n)s Container noch nicht eingestuft", n=unrated) }}</h2>
+  <h2 id="unrated-title">{{ ngettext("%(num)s Container noch nicht eingestuft", "%(num)s Container noch nicht eingestuft", unrated) }}</h2>
   <p class="small">{{ _("Wähle in der Spalte „Erreichbarkeit“, wie jeder Container über Pangolin erreichbar ist – davon hängt ab, welche Lücken sofort gepusht werden. Bis dahin rechnet Moni mit Stufe 3 (privat). Container mit Pangolin-Labels stuft Moni selbst ein.") }}</p>
   <ul class="small stage-legend">
     {% for stage, label in stage_long.items() %}<li>{{ label }}</li>{% endfor %}
@@ -16,7 +16,7 @@
 
 {% for env, items in envs.items() %}
 <section class="card">
-  <div class="card-head"><h2>{{ env }}</h2><span class="muted">{{ _("%(n)s Container", n=items | length) }}</span></div>
+  <div class="card-head"><h2>{{ env }}</h2><span class="muted">{{ ngettext("%(num)s Container", "%(num)s Container", items | length) }}</span></div>
   <div class="table-wrap">
     <table class="data data-cards">
       <thead>

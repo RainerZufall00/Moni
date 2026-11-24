@@ -22,7 +22,7 @@ def container_findings(session: Session) -> list[Finding]:
     ).all()
     out = [
         Finding(subject=f"ctr:{c.id}", subject_name=f"{c.name} ({c.env_name})", url=f"/container/{c.id}",
-                stage=c.stage, cve=v.cve, fix=f"neues Image ({v.pkg} {v.fixed_version})".strip(),
+                stage=c.stage, cve=v.cve, fix=_("neues Image ({pkg} {version})").format(pkg=v.pkg, version=v.fixed_version).strip(),
                 first_seen=c.update_seen_at or v.first_seen, kind="image", cvss=v.cvss, severity=v.severity,
                 description=v.title)
         for v, c in rows

@@ -8,7 +8,7 @@
 
 {% if unmonitored %}
 <section class="card card-pad callout" aria-labelledby="unmon-title">
-  <h2 id="unmon-title">{{ _("%(n)s Proxmox-Gäste werden nicht überwacht", n=unmonitored | length) }}</h2>
+  <h2 id="unmon-title">{{ ngettext("%(num)s Proxmox-Gast wird nicht überwacht", "%(num)s Proxmox-Gäste werden nicht überwacht", unmonitored | length) }}</h2>
   <p class="small">{% for pve, g in unmonitored[:8] %}<a href="/systeme/{{ pve.id }}#guests">{{ g.name }}</a> <span class="muted">({{ "VM" if g.kind == "vm" else "LXC" }})</span>{% if not loop.last %}, {% endif %}{% endfor %}{% if unmonitored | length > 8 %} …{% endif %}</p>
   <p class="muted small">{{ _("Proxmox meldet nur die Pakete des Knotens selbst. Debian- und Ubuntu-VMs und -LXCs bekommen das Push-Script; alles andere unter „Gäste“ zuordnen oder ausblenden.") }}</p>
 </section>

@@ -88,7 +88,7 @@ def dashboard(request: Request, user: dict = Depends(current_user), db: Session 
 
     settings = load_settings(db)
     pushes = db.scalars(select(NotificationLog).order_by(NotificationLog.created_at.desc()).limit(5)).all()
-    stand = datetime.now(ZoneInfo(cfg.timezone)).strftime("Stand %H:%M")
+    stand = _("Stand {time}").format(time=datetime.now(ZoneInfo(cfg.timezone)).strftime("%H:%M"))
     hosts = db.scalars(select(Host).order_by(Host.name)
                        .options(selectinload(Host.packages), selectinload(Host.cves))).all()
     views = sorted((host_view(h, settings) for h in hosts),

@@ -23,7 +23,7 @@ router = APIRouter()
 oauth = OAuth()
 _registered = False
 
-DEV_USER = {"sub": "dev", "name": "Entwicklung", "email": "", "groups": []}
+DEV_USER = {"sub": "dev", "name": "Admin", "email": "", "groups": []}
 
 
 class NotAuthenticated(Exception):

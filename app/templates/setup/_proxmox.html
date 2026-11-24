@@ -19,7 +19,7 @@
 <ol class="steps">
   {% call step(1, _("Benutzer und API-Token anlegen")) %}
   <p>{{ _("In die Shell des Proxmox-Hosts einfügen und ausführen:") }}</p>
-  {{ code("pve-cmd", 'pveum user add moni@pve --comment "Moni (nur lesend)"\npveum acl modify / --users moni@pve --roles PVEAuditor\npveum user token add moni@pve moni --privsep 0') }}
+  {{ code("pve-cmd", 'pveum user add moni@pve --comment "' ~ _("Moni (nur lesend)") ~ '"\npveum acl modify / --users moni@pve --roles PVEAuditor\npveum user token add moni@pve moni --privsep 0') }}
   <p>{% trans %}Der letzte Befehl zeigt eine Tabelle. Kopiere den Wert aus der Zeile <strong>value</strong> – er wird nur dieses eine Mal angezeigt:{% endtrans %}</p>
   <pre class="code code-sample" aria-label="{{ _('Beispielausgabe') }}">│ full-tokenid │ moni@pve!moni                        │
 │ value        │ <mark>1a2b3c4d-1234-5678-9abc-def012345678</mark> │</pre>

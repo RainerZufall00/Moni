@@ -4,7 +4,7 @@
     <div class="stack-xs">
       <h2>Proxmox VE</h2>
       {% if pve_configured %}
-        <span class="muted small">{{ pve_url }} · {% if pve_nodes %}{{ _('%(n)s Knoten', n=pve_nodes | length) }}{% for n in pve_nodes %}{% if n.last_seen_at %} · {{ n.name }} {{ n.last_seen_at | ago }}{% endif %}{% endfor %}{% else %}{{ _('noch nicht abgefragt') }}{% endif %}</span>
+        <span class="muted small">{{ pve_url }} · {% if pve_nodes %}{{ ngettext('%(num)s Knoten', '%(num)s Knoten', pve_nodes | length) }}{% for n in pve_nodes %}{% if n.last_seen_at %} · {{ n.name }} {{ n.last_seen_at | ago }}{% endif %}{% endfor %}{% else %}{{ _('noch nicht abgefragt') }}{% endif %}</span>
         {% for n in pve_nodes %}{% if n.poll_error %}<span class="text-crit small">{{ n.name }}: {{ n.poll_error }}</span>{% endif %}{% endfor %}
         {% if polled and not poll_errors %}<span class="text-ok small" role="status">{{ _("Abfrage erfolgreich") }}</span>{% endif %}
         {% if polled and poll_errors and not pve_nodes %}{% for e in poll_errors %}<span class="text-crit small">{{ e }}</span>{% endfor %}{% endif %}

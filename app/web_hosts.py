@@ -114,7 +114,7 @@ def tracker_ctx(db: Session, cfg: Config | None = None) -> dict:
     return {
         "tracker": db.get(FeedStatus, FEED_NAME),
         "feeds": [("Debian Security Tracker", db.get(FeedStatus, FEED_NAME)),
-                  ("Debian-Paketindizes (Proxmox)", db.get(FeedStatus, BINARIES_FEED)),
+                  (_("Debian-Paketindizes (Proxmox)"), db.get(FeedStatus, BINARIES_FEED)),
                   ("CISA KEV", db.get(FeedStatus, KEV_FEED))],
         "cve_total": len(cves),
         "scored": sum(1 for i in infos if i.cvss is not None),

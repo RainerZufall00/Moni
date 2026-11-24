@@ -52,7 +52,7 @@
       {% if repo.files %}<ul class="feed">{% for f in repo.files %}<li class="mono small break">{{ f }}</li>{% endfor %}</ul>
       {% else %}<p class="muted small">{% trans %}Keine Lockfiles auf dem Standard-Branch. Bei Xcode-Projekten liegt <code>Package.resolved</code> unter <code>*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/</code> – es muss eingecheckt sein.{% endtrans %}</p>{% endif %}
       {% for eco, count in repo.ecosystems.items() %}
-      <p class="small">{{ labels.get(eco, eco) }}: {{ _("%(n)s Pakete", n=count) }}{% if eco in no_advisories %} <span class="muted">– {{ _("für CocoaPods gibt es keine Lücken-Datenbank, Moni kann hier nichts melden") }}</span>{% endif %}</p>
+      <p class="small">{{ labels.get(eco, eco) }}: {{ ngettext("%(num)s Paket", "%(num)s Pakete", count) }}{% if eco in no_advisories %} <span class="muted">– {{ _("für CocoaPods gibt es keine Lücken-Datenbank, Moni kann hier nichts melden") }}</span>{% endif %}</p>
       {% endfor %}
     </section>
   </div>

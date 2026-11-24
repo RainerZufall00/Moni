@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Moni \n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-24 05:31+0000\n"
+"POT-Creation-Date: 2026-11-24 05:39+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -21,28 +21,8 @@ msgid "%(crit)s kritische, %(high)s hohe"
 msgstr "%(crit)s critical, %(high)s high"
 
 #, python-format
-msgid "%(n)s Container"
-msgstr "%(n)s containers"
-
-#, python-format
-msgid "%(n)s Container noch nicht eingestuft"
-msgstr "%(n)s containers not rated yet"
-
-#, python-format
 msgid "%(n)s Einträge · Stand %(when)s"
 msgstr "%(n)s entries · as of %(when)s"
-
-#, python-format
-msgid "%(n)s Knoten"
-msgstr "%(n)s nodes"
-
-#, python-format
-msgid "%(n)s Pakete"
-msgstr "%(n)s packages"
-
-#, python-format
-msgid "%(n)s Proxmox-Gäste werden nicht überwacht"
-msgstr "%(n)s Proxmox guests are not monitored"
 
 #, python-format
 msgid "%(n)s Sicherheitshinweise (Stand %(when)s)"
@@ -71,6 +51,36 @@ msgstr "%(name)s has reported in"
 #, python-format
 msgid "%(name)s wirklich aus Moni entfernen?"
 msgstr "Really remove %(name)s from Moni?"
+
+#, python-format
+msgid "%(num)s Container"
+msgid_plural "%(num)s Container"
+msgstr[0] "%(num)s container"
+msgstr[1] "%(num)s containers"
+
+#, python-format
+msgid "%(num)s Container noch nicht eingestuft"
+msgid_plural "%(num)s Container noch nicht eingestuft"
+msgstr[0] "%(num)s container not rated yet"
+msgstr[1] "%(num)s containers not rated yet"
+
+#, python-format
+msgid "%(num)s Knoten"
+msgid_plural "%(num)s Knoten"
+msgstr[0] "%(num)s node"
+msgstr[1] "%(num)s nodes"
+
+#, python-format
+msgid "%(num)s Paket"
+msgid_plural "%(num)s Pakete"
+msgstr[0] "%(num)s package"
+msgstr[1] "%(num)s packages"
+
+#, python-format
+msgid "%(num)s Proxmox-Gast wird nicht überwacht"
+msgid_plural "%(num)s Proxmox-Gäste werden nicht überwacht"
+msgstr[0] "%(num)s Proxmox guest is not monitored"
+msgstr[1] "%(num)s Proxmox guests are not monitored"
 
 #, python-format
 msgid "%(num)s ausstehendes Update"
@@ -590,6 +600,9 @@ msgstr "Add a Debian/Ubuntu host"
 
 msgid "Debian-/Ubuntu-Host, Proxmox, Home Assistant, Synology oder Dockhand"
 msgstr "Debian/Ubuntu host, Proxmox, Home Assistant, Synology or Dockhand"
+
+msgid "Debian-Paketindizes (Proxmox)"
+msgstr "Debian package indexes (Proxmox)"
 
 msgid "Debian-Release"
 msgstr "Debian release"
@@ -1335,6 +1348,9 @@ msgstr "Sign in with Pocket ID"
 msgid "Mo"
 msgstr "Mon"
 
+msgid "Moni (nur lesend)"
+msgstr "Moni (read-only)"
+
 msgid "Moni erreicht die Adresse nicht. Stimmen IP, Port und http/https? Die Adresse muss von der Docker-VM aus erreichbar sein – testen mit curl -k <Adresse> auf der VM."
 msgstr "Moni can't reach the address. Are IP, port and http/https correct? The address must be reachable from the Docker VM – test with curl -k <address> on the VM."
 
@@ -1891,6 +1907,10 @@ msgstr "As of"
 #, python-format
 msgid "Stand der letzten Meldung (%(when)s). Eingespielte Updates verschwinden mit der nächsten Meldung."
 msgstr "State of the last report (%(when)s). Installed updates disappear with the next report."
+
+#, python-brace-format
+msgid "Stand {time}"
+msgstr "as of {time}"
 
 msgid "Standardmäßig nur Pakete aus dem Security-Repo, ohne automatischen Neustart. Moni sieht die Änderung bei der nächsten Meldung – sofort mit <code>sudo moni-agent</code>."
 msgstr "By default only packages from the security repo, without automatic reboot. Moni sees the change with the next report – right away with <code>sudo moni-agent</code>."
@@ -2493,6 +2513,10 @@ msgstr "rebuild:"
 
 msgid "neue Images"
 msgstr "new images"
+
+#, python-brace-format
+msgid "neues Image ({pkg} {version})"
+msgstr "new image ({pkg} {version})"
 
 msgid "nicht bewertet"
 msgstr "not rated"
