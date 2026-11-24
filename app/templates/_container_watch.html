@@ -1,8 +1,8 @@
 <form id="container-watch" class="card card-pad" hx-post="/container/{{ c.id }}/eigenes-image" hx-trigger="change" hx-target="this" hx-swap="outerHTML">
   <div class="row-between">
-    <h2>Eigenes Image</h2>
-    <label class="switch"><input type="checkbox" name="watch_all"{% if c.watch_all %} checked{% endif %}><span class="switch-track" aria-hidden="true"></span><span class="sr-only">Alle Lücken im laufenden Image melden</span></label>
+    <h2>{{ _("Eigenes Image") }}</h2>
+    <label class="switch"><input type="checkbox" name="watch_all"{% if c.watch_all %} checked{% endif %}><span class="switch-track" aria-hidden="true"></span><span class="sr-only">{{ _("Alle Lücken im laufenden Image melden") }}</span></label>
   </div>
-  <p class="muted small">Für selbst gebaute Images oder solche ohne neue Versionen: Moni meldet jede kritische oder hohe Lücke im laufenden Image, für die es in einer Abhängigkeit einen Fix gibt – dann musst du das Image neu bauen. Gescannt wird bei jeder Abfrage (Abfrage-Intervall unter Einstellungen) und sofort, wenn ein neu gebautes Image läuft. Liegt das Image in einer privaten Registry, braucht Trivy einen <a href="/einrichtung/registries">Zugang</a>.</p>
-  {% if saved %}<p class="text-ok small" role="status">{{ "Eingeschaltet – der Scan läuft im Hintergrund." if c.watch_all else "Ausgeschaltet." }}</p>{% endif %}
+  <p class="muted small">{% trans %}Für selbst gebaute Images oder solche ohne neue Versionen: Moni meldet jede kritische oder hohe Lücke im laufenden Image, für die es in einer Abhängigkeit einen Fix gibt – dann musst du das Image neu bauen. Gescannt wird bei jeder Abfrage (Abfrage-Intervall unter Einstellungen) und sofort, wenn ein neu gebautes Image läuft. Liegt das Image in einer privaten Registry, braucht Trivy einen <a href="/einrichtung/registries">Zugang</a>.{% endtrans %}</p>
+  {% if saved %}<p class="text-ok small" role="status">{{ _("Eingeschaltet – der Scan läuft im Hintergrund.") if c.watch_all else _("Ausgeschaltet.") }}</p>{% endif %}
 </form>

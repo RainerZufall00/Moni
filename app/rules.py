@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app import notify
 from app.config import Config
 from app.hosts import default_interval, is_stale
+from app.i18n import _, ngettext
 from app.models import CveInfo, Host, HostCVE, KevEntry, NotificationState, utcnow
 from app.settings import AppSettings, load_settings
 
@@ -64,7 +65,7 @@ def host_findings(session: Session) -> list[Finding]:
         select(HostCVE, Host).join(Host).where(HostCVE.resolved_at.is_(None))
     ).all()
     ha_cvss = {}
-    if any(h.kind == "homeassistant" for _, h in rows):
+    if any(h.kind == "homeassistant" for _c, h in rows):
         from app.homeassistant import advisory_cvss
 
         ha_cvss = advisory_cvss(session)
@@ -117,9 +118,10 @@ def report_reason(f: Finding, s: AppSettings) -> str:
     scored = (f.cvss is not None and f.cvss >= rule.cvss_min) or (
         f.epss is not None and f.epss * 100 >= rule.epss_min_percent)
     if scored and rule.enabled and f.stage not in rule.stages:
-        return f"Stufe {f.stage} – Sofort-Push nur bei Stufe {'/'.join(map(str, rule.stages)) or '–'}"
+        return _("Stufe {stage} – Sofort-Push nur bei Stufe {stages}").format(
+            stage=f.stage, stages="/".join(map(str, rule.stages)) or "–")
     if scored and not rule.enabled:
-        return "Regel „Hohes Risiko“ ist aus"
+        return _("Regel „Hohes Risiko“ ist aus")
     return ""
 
 
@@ -162,21 +164,26 @@ def sort_key(f: Finding):
 def should_notify(f: Finding, level: str, state: NotificationState | None, s: AppSettings) -> str | None:
     """Gibt den Grund zurück, falls (erneut) gemeldet werden soll."""
     if state is None:
-        return "neu"
+        return "neu"  # interner Wert, wird nicht angezeigt
     esc = s.escalation
     threshold = s.rules.high_risk.epss_min_percent / 100
     if esc.new_kev and f.kev and not state.kev:
-        return "jetzt in KEV"
+        return _("jetzt in KEV")
     if esc.epss_threshold and f.epss is not None and f.epss >= threshold > (state.epss or 0):
-        return f"EPSS jetzt {f.epss * 100:.1f} %"
+        return _("EPSS jetzt {value} %").format(value=_pct(f.epss))
     if esc.stage_raised and f.stage < state.stage:
-        return f"jetzt Stufe {f.stage} (vorher {state.stage})"
+        return _("jetzt Stufe {stage} (vorher {before})").format(stage=f.stage, before=state.stage)
     return None
 
 
 # ---------------------------------------------------------------------------
 # Auswertung und Versand
 # ---------------------------------------------------------------------------
+
+
+def _pct(epss: float) -> str:
+    """0.1234 → „12.3“ (EPSS in Prozent, eine Nachkommastelle)."""
+    return f"{epss * 100:.1f}"
 
 
 def _fmt(f: Finding) -> str:
@@ -186,7 +193,7 @@ def _fmt(f: Finding) -> str:
     if f.cvss is not None:
         parts.append(f"CVSS {f.cvss:.1f}")
     if f.epss is not None:
-        parts.append(f"EPSS {f.epss * 100:.1f} %")
+        parts.append(f"EPSS {_pct(f.epss)} %")
     return " · ".join(parts) + f" – {f.fix}"
 
 
@@ -214,7 +221,7 @@ def plan_pushes(session: Session, s: AppSettings) -> list[PendingPush]:
         key = (f.subject, level)
         if key not in pushes:
             pushes[key] = PendingPush(level, f.subject, f.subject_name, f.url, f.stage)
-        if any(other.cve == f.cve for other, _ in pushes[key].items):
+        if any(other.cve == f.cve for other, _r in pushes[key].items):
             continue  # dieselbe CVE in einem weiteren Paket
         pushes[key].items.append((f, reason))
     order = {"kev": 0, "high": 1, "image": 2, "own": 3, "repo": 4, "dsm": 5}
@@ -246,48 +253,54 @@ async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
                 "own": s.rules.own_image, "repo": s.rules.repo_vuln, "dsm": s.rules.dsm_advisory}[push.level]
         n = len(push.items)
         if push.level == "kev":
-            title = f"KEV: {push.subject_name} – {n} ausgenutzte Lücke{'n' if n > 1 else ''} mit Fix"
+            title = ngettext("KEV: {name} – {n} ausgenutzte Lücke mit Fix", "KEV: {name} – {n} ausgenutzte Lücken mit Fix",
+                             n).format(name=push.subject_name, n=n)
             tags = ["rotating_light"]
         elif push.level == "dsm":
-            title = f"{push.subject_name}: neuer Synology-Sicherheitshinweis" + (f" ({n})" if n > 1 else "")
+            title = _("{name}: neuer Synology-Sicherheitshinweis").format(name=push.subject_name) + (f" ({n})" if n > 1 else "")
             tags = ["floppy_disk"]
         elif push.level == "image":
-            title = f"{push.subject_name}: neues Image behebt {n} kritische Lücke{'n' if n > 1 else ''}"
+            title = ngettext("{name}: neues Image behebt {n} kritische Lücke", "{name}: neues Image behebt {n} kritische Lücken",
+                             n).format(name=push.subject_name, n=n)
             tags = ["whale"]
         elif push.level == "repo":
-            title = f"{push.subject_name}: {n} Lücke{'n' if n > 1 else ''} in Abhängigkeiten"
+            title = ngettext("{name}: {n} Lücke in Abhängigkeiten", "{name}: {n} Lücken in Abhängigkeiten",
+                             n).format(name=push.subject_name, n=n)
             tags = ["package"]
         elif push.level == "own":
-            title = f"{push.subject_name}: {n} Lücke{'n' if n > 1 else ''} im eigenen Image"
+            title = ngettext("{name}: {n} Lücke im eigenen Image", "{name}: {n} Lücken im eigenen Image",
+                             n).format(name=push.subject_name, n=n)
             tags = ["hammer_and_wrench"]
         else:
-            title = f"{push.subject_name}: {n} kritische Lücke{'n' if n > 1 else ''} mit Fix (Stufe {push.stage})"
+            title = ngettext("{name}: {n} kritische Lücke mit Fix (Stufe {stage})",
+                             "{name}: {n} kritische Lücken mit Fix (Stufe {stage})", n).format(
+                name=push.subject_name, n=n, stage=push.stage)
             tags = ["warning"]
         if push.level == "dsm":
             lines = [f"- {f.cve}: {f.fix}" + (f" – {', '.join(f.extra.get('cves', [])[:5])}" if f.extra.get("cves") else "")
-                     + (f"\n  {f.extra['link']}" if f.extra.get("link") else "") for f, _ in push.items[:10]]
+                     + (f"\n  {f.extra['link']}" if f.extra.get("link") else "") for f, _r in push.items[:10]]
         else:
             lines = [f"- {_fmt(f)}" + ("" if reason == "neu" else f" (**{reason}**)") for f, reason in push.items[:10]]
         if n > 10:
-            lines.append(f"- … und {n - 10} weitere")
+            lines.append("- " + _("… und {n} weitere").format(n=n - 10))
         lines.append("")
         if push.level == "dsm":
-            lines.append("DSM bzw. Paket im Paket-Zentrum aktualisieren – Details in Moni.")
-        elif any(f.kind == "repo" for f, _ in push.items):
-            lines.append("Abhängigkeiten aktualisieren und die App neu bauen – Details in Moni.")
-        elif any(f.kind == "own" for f, _ in push.items):
-            lines.append("Abhängigkeiten aktualisieren und das Image neu bauen – Details in Moni.")
+            lines.append(_("DSM bzw. Paket im Paket-Zentrum aktualisieren – Details in Moni."))
+        elif any(f.kind == "repo" for f, _r in push.items):
+            lines.append(_("Abhängigkeiten aktualisieren und die App neu bauen – Details in Moni."))
+        elif any(f.kind == "own" for f, _r in push.items):
+            lines.append(_("Abhängigkeiten aktualisieren und das Image neu bauen – Details in Moni."))
         elif push.subject.startswith("ctr:"):
-            lines.append("Update in Dockhand einspielen – Details in Moni.")
+            lines.append(_("Update in Dockhand einspielen – Details in Moni."))
         else:
-            lines.append("Update einspielen – Details in Moni.")
+            lines.append(_("Update einspielen – Details in Moni."))
         result = await notify.send(
             session, target, kind=push.level, title=title, message="\n".join(lines),
             priority=rule.priority, tags=tags, click=f"{base}{push.url}" if base else None,
         )
         results.append(result)
         if result.ok:
-            for f, _ in push.items:
+            for f, _r in push.items:
                 _record(session, f, push.level)
             session.commit()
 
@@ -303,13 +316,14 @@ async def check_stale(session: Session, cfg: Config, s: AppSettings, target, bas
     for host in session.scalars(select(Host).where(Host.last_seen_at.is_not(None), Host.stale_notified_at.is_(None))):
         if not is_stale(host, default_interval(host, s), rule.factor):
             continue
-        what = "meldet sich nicht mehr" if host.kind == "agent" else "wird nicht mehr abgefragt"
+        title = (_("{name} meldet sich nicht mehr") if host.kind == "agent" else _("{name} wird nicht mehr abgefragt")
+                 ).format(name=host.name)
         since = host.last_seen_at.astimezone(ZoneInfo(cfg.timezone)).strftime("%d.%m. %H:%M")
-        msg = f"Letzte Meldung: {since}."
+        msg = _("Letzte Meldung: {when}.").format(when=since)
         if host.poll_error:
-            msg += f"\nFehler: {host.poll_error}"
+            msg += "\n" + _("Fehler: {error}").format(error=host.poll_error)
         result = await notify.send(
-            session, target, kind="stale", title=f"{host.name} {what}", message=msg,
+            session, target, kind="stale", title=title, message=msg,
             priority=rule.priority, tags=["zzz"], click=f"{base}/systeme/{host.id}" if base else None,
         )
         results.append(result)

@@ -27,6 +27,7 @@ from app import debian
 from app.config import Config
 from app.hosts import Upgradable, hash_token, replace_packages
 from app.models import DebianBinary, Host, utcnow
+from app.i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -61,14 +62,15 @@ def _get(c: httpx.Client, path: str):
     try:
         resp = c.get(path)
     except httpx.ConnectError as exc:
-        hint = " – Zertifikat prüfen (MONI_PROXMOX_CA oder MONI_PROXMOX_VERIFY_TLS)" if "CERTIFICATE" in str(exc).upper() else ""
-        raise ProxmoxError(f"Proxmox nicht erreichbar: {exc}{hint}") from exc
+        hint = (" – " + _("Zertifikat prüfen (MONI_PROXMOX_CA oder MONI_PROXMOX_VERIFY_TLS)")
+                if "CERTIFICATE" in str(exc).upper() else "")
+        raise ProxmoxError(_("Proxmox nicht erreichbar: {error}").format(error=exc) + hint) from exc
     except httpx.HTTPError as exc:
-        raise ProxmoxError(f"Proxmox nicht erreichbar: {exc}") from exc
+        raise ProxmoxError(_("Proxmox nicht erreichbar: {error}").format(error=exc)) from exc
     if resp.status_code in (401, 403):
-        raise ProxmoxError(f"HTTP {resp.status_code} bei {path}: Token ungültig oder ohne Sys.Audit")
+        raise ProxmoxError(_("HTTP {code} bei {path}: Token ungültig oder ohne Sys.Audit").format(code=resp.status_code, path=path))
     if not resp.is_success:
-        raise ProxmoxError(f"HTTP {resp.status_code} bei {path}: {resp.text[:200]}")
+        raise ProxmoxError(_("HTTP {code} bei {path}: {text}").format(code=resp.status_code, path=path, text=resp.text[:200]))
     return resp.json().get("data")
 
 
@@ -206,7 +208,7 @@ def apply_node(session: Session, host: Host, data: NodeData) -> int:
 def poll(session: Session, cfg: Config) -> list[str]:
     """Alle Knoten abfragen. Gibt Fehlermeldungen zurück (leer = alles gut)."""
     if not cfg.proxmox_configured:
-        return ["Proxmox ist nicht konfiguriert"]
+        return [_("Proxmox ist nicht konfiguriert")]
     errors: list[str] = []
     try:
         with client(cfg) as c:
@@ -217,7 +219,7 @@ def poll(session: Session, cfg: Config) -> list[str]:
                     continue
                 host = _host_for_node(session, node)
                 if entry.get("status") not in (None, "online"):
-                    host.poll_error = f"Knoten ist {entry.get('status')}"
+                    host.poll_error = _("Knoten ist {status}").format(status=entry.get("status"))
                     session.commit()
                     errors.append(f"{node}: {host.poll_error}")
                     continue

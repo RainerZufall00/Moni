@@ -48,7 +48,7 @@ def test_form_keeps_or_clears_secrets(cfg):
 
 def test_setup_overview_lists_all_sources(client, cfg):
     page = client.get("/einrichtung").text
-    for title in ("Benachrichtigungen", "Debian-Hosts", "Proxmox VE", "Home Assistant", "Synology DSM",
+    for title in ("Benachrichtigungen", "Debian- und Ubuntu-Hosts", "Proxmox VE", "Home Assistant", "Synology DSM",
                   "Dockhand", "NVD-API-Key", "Private Registries"):
         assert title in page
     assert "Willkommen bei Moni" in page  # noch keine Quelle

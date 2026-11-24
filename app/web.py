@@ -26,13 +26,15 @@ from app.settings import (
     merge_invalid,
     save_settings,
 )
+from app.i18n import N_, _
 from app.templating import local_dt, templates
 from app.web_setup import overview
 
 router = APIRouter(include_in_schema=False)
 
-KIND_LABELS = {"test": "Test", "report": "Sammelbericht", "kev": "KEV", "high_risk": "Hohes Risiko",
-               "image": "Neues Image", "own": "Eigenes Image", "repo": "Repository", "dsm": "DSM-Advisory", "stale": "Host still"}
+KIND_LABELS = {"test": N_("Test"), "report": N_("Sammelbericht"), "kev": "KEV", "high_risk": N_("Hohes Risiko"),
+               "image": N_("Neues Image"), "own": N_("Eigenes Image"), "repo": N_("Repository"),
+               "dsm": N_("DSM-Advisory"), "stale": N_("Host still")}
 
 
 def next_report_text(request: Request) -> str | None:
@@ -63,11 +65,11 @@ def login_page(request: Request, next: str | None = None, error: str | None = No
                user: dict | None = Depends(optional_user)):
     message, kind = None, "info"
     if error == "forbidden":
-        message, kind = "Dein Konto ist für Moni nicht freigegeben (Gruppe fehlt).", "crit"
+        message, kind = _("Dein Konto ist für Moni nicht freigegeben (Gruppe fehlt)."), "crit"
     elif error == "oidc":
-        message, kind = "Anmeldung bei Pocket ID fehlgeschlagen. Bitte erneut versuchen.", "crit"
+        message, kind = _("Anmeldung bei Pocket ID fehlgeschlagen. Bitte erneut versuchen."), "crit"
     elif logged_out:
-        message = "Du bist abgemeldet."
+        message = _("Du bist abgemeldet.")
     return render(request, "login.html", {
         "user": user, "next": safe_next(next) if next else None, "message": message,
         "message_kind": kind, "oidc_configured": cfg.oidc_configured,
@@ -96,7 +98,7 @@ def dashboard(request: Request, user: dict = Depends(current_user), db: Session 
     first_run = not hosts and db.scalar(select(Container.id).limit(1)) is None
     return render(request, "dashboard.html", {
         "first_run": first_run, **(overview(request, db) if first_run else {}),
-        "user": user, "active": "risk", "page_title": "Risiko", "settings": settings, "pushes": pushes,
+        "user": user, "active": "risk", "page_title": _("Risiko"), "settings": settings, "pushes": pushes,
         "counts": {"kev": data["counts"]["kev"], "high": data["counts"]["high"], "instant": data["counts"]["instant"],
                    "levels": {k.removeprefix("level_"): v for k, v in data["counts"].items() if k.startswith("level_")},
                    "report": data["counts"]["report"], "unfixed": unfixed_count(db)},
@@ -139,7 +141,7 @@ def cve_detail(cve_id: str, request: Request, user: dict = Depends(current_user)
 def pushes(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session)):
     rows = db.scalars(select(NotificationLog).order_by(NotificationLog.created_at.desc()).limit(200)).all()
     return render(request, "pushes.html", {
-        "user": user, "active": "pushes", "page_title": "Pushes", "pushes": rows, "kind_labels": KIND_LABELS,
+        "user": user, "active": "pushes", "page_title": _("Pushes"), "pushes": rows, "kind_labels": KIND_LABELS,
     })
 
 
@@ -163,7 +165,7 @@ def _settings_ctx(request: Request, cfg: Config, s: AppSettings, **extra) -> dic
 @router.get("/einstellungen", response_class=HTMLResponse)
 def settings_page(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session),
                   cfg: Config = Depends(get_config)):
-    ctx = _settings_ctx(request, cfg, load_settings(db), user=user, active="settings", page_title="Einstellungen")
+    ctx = _settings_ctx(request, cfg, load_settings(db), user=user, active="settings", page_title=_("Einstellungen"))
     ctx.update(overview(request, db))
     return render(request, "settings.html", ctx)
 
@@ -181,10 +183,13 @@ async def settings_save(request: Request, user: dict = Depends(current_user), db
         shown = merge_invalid(data, load_settings(db), [tuple(e["loc"]) for e in exc.errors()])
         return render(request, "_settings_form.html", _settings_ctx(request, cfg, shown, errors=errors,
                                                                     **overview(request, db)))
+    language_changed = load_settings(db).language != new.language
     save_settings(db, new)
     scheduler = getattr(request.app.state, "scheduler", None)
     if scheduler is not None:
         apply_schedule(scheduler, cfg, new)
+    if language_changed:  # ganze Seite in der neuen Sprache laden
+        return HTMLResponse("", headers={"HX-Refresh": "true"})
     return render(request, "_settings_form.html", _settings_ctx(request, cfg, new, saved=True, **overview(request, db)))
 
 
@@ -197,11 +202,11 @@ async def settings_test_push(request: Request, user: dict = Depends(current_user
                              db: Session = Depends(get_session), cfg: Config = Depends(get_config)):
     settings = load_settings(db)
     result = await notify.send(
-        db, notify.resolve_target(cfg, settings), kind="test", title="Moni: Test-Push",
-        message="Die Verbindung zu ntfy funktioniert.", priority=3, tags=["white_check_mark"],
+        db, notify.resolve_target(cfg, settings), kind="test", title=_("Moni: Test-Push"),
+        message=_("Die Verbindung zu ntfy funktioniert."), priority=3, tags=["white_check_mark"],
         click=cfg.base_url or None,
     )
-    return _toast(request, result.ok, "Test-Push gesendet." if result.ok else result.error or "Fehler")
+    return _toast(request, result.ok, _("Test-Push gesendet.") if result.ok else result.error or _("Fehler"))
 
 
 @router.post("/einstellungen/bericht-senden", response_class=HTMLResponse)
@@ -209,4 +214,4 @@ async def settings_send_report(request: Request, user: dict = Depends(current_us
                                cfg: Config = Depends(get_config)):
     result = await run_daily_report(cfg, force=True)
     ok = bool(result and result.ok)
-    return _toast(request, ok, "Sammelbericht gesendet." if ok else (result.error if result else "Fehler"))
+    return _toast(request, ok, _("Sammelbericht gesendet.") if ok else (result.error if result else _("Fehler")))

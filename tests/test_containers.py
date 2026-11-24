@@ -288,7 +288,7 @@ def test_local_only_image_is_not_retried_until_image_changes(dh, cfg):
         with session_factory()() as s:
             dockhand.poll(s, cfg)
             c = s.query(Container).filter_by(name="voya").one()
-            assert c.scan_error.startswith(trivy.LOCAL_ONLY) and "privat" not in c.scan_error
+            assert c.scan_error.startswith(trivy.LOCAL_ONLY_MARKERS) and "privat" not in c.scan_error
             dockhand.poll(s, cfg)
         assert scans == ["voya"]  # kein zweiter, vergeblicher Versuch
 
@@ -451,7 +451,7 @@ def test_trivy_errors_are_not_misread_as_private(cfg):
              "authentication required; [map[Action:pull Class: Name:library/voya Type:repository]]")
     for r in ("voya@sha256:" + "a" * 64, "docker.io/library/voya:latest", "voya"):
         msg = trivy.explain_error(cfg, r, local)
-        assert msg.startswith(trivy.LOCAL_ONLY) and "„voya“" in msg and "ghcr.io/<benutzer>/voya" in msg, msg
+        assert msg.startswith(trivy.LOCAL_ONLY_MARKERS) and "„voya“" in msg and "ghcr.io/<benutzer>/voya" in msg, msg
     msg = trivy.explain_error(cfg, "someone/private@sha256:" + "a" * 64, local)
     assert "privates Image?" in msg and "gar nicht gibt" in msg  # Benutzer-Repo: kann wirklich privat sein
     cfg.trivy_server = "http://trivy:4954"  # alte Compose mit Trivy-Server

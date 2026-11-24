@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_head, priority_badge, empty_state %}
 {% block content %}
-{{ page_head("Pushes", "Alle Nachrichten an ntfy, neueste zuerst") }}
+{{ page_head(_("Pushes"), _("Alle Nachrichten an ntfy, neueste zuerst")) }}
 <section class="card">
   {% if pushes %}
   <div class="table-wrap">
     <table class="data">
       <thead>
-        <tr><th scope="col">Zeit</th><th scope="col">Art</th><th scope="col">Priorität</th><th scope="col">Titel</th><th scope="col">Status</th></tr>
+        <tr><th scope="col">{{ _("Zeit") }}</th><th scope="col">{{ _("Art") }}</th><th scope="col">{{ _("Priorität") }}</th><th scope="col">{{ _("Titel") }}</th><th scope="col">{{ _("Status") }}</th></tr>
       </thead>
       <tbody>
         {% for p in pushes %}
@@ -16,14 +16,14 @@
           <td>{{ kind_labels.get(p.kind, p.kind) }}</td>
           <td>{{ priority_badge(p.priority) }}</td>
           <td>{{ p.title }}</td>
-          <td>{% if p.ok %}<span class="text-ok">gesendet</span>{% else %}<span class="text-crit" title="{{ p.error }}">Fehler</span> <span class="muted small">{{ p.error }}</span>{% endif %}</td>
+          <td>{% if p.ok %}<span class="text-ok">{{ _("gesendet") }}</span>{% else %}<span class="text-crit" title="{{ p.error }}">{{ _("Fehler") }}</span> <span class="muted small">{{ p.error }}</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  {{ empty_state("bell", "Noch keine Pushes", "Unter Einstellungen kannst du einen Test-Push senden.") }}
+  {{ empty_state("bell", _("Noch keine Pushes"), _("Unter Einstellungen kannst du einen Test-Push senden.")) }}
   {% endif %}
 </section>
 {% endblock %}

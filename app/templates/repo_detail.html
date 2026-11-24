@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, empty_state, cvss_badge, kev_badge %}
 {% block content %}
-<nav aria-label="Brotkrumen" class="crumbs"><a href="/repos">Repositories</a> <span aria-hidden="true">/</span> <span>{{ repo.full_name }}</span></nav>
+<nav aria-label="{{ _('Brotkrumen') }}" class="crumbs"><a href="/repos">{{ _("Repositories") }}</a> <span aria-hidden="true">/</span> <span>{{ repo.full_name }}</span></nav>
 <header class="page-head">
   <div class="page-head-text">
     <h1>{{ repo.full_name }}</h1>
     <div class="chips">
-      {% if repo.private %}<span class="badge badge-neutral">privat</span>{% endif %}
-      <span class="badge badge-neutral">Branch {{ repo.branch or "–" }}</span>
+      {% if repo.private %}<span class="badge badge-neutral">{{ _("privat") }}</span>{% endif %}
+      <span class="badge badge-neutral">{{ _("Branch %(name)s", name=repo.branch or "–") }}</span>
       {% if repo.commit_sha %}<span class="badge badge-neutral mono">{{ repo.commit_sha[:7] }}</span>{% endif %}
     </div>
   </div>
   <div class="page-head-meta">
-    {% if repo.scanned_at %}<span class="muted small">geprüft {{ repo.scanned_at | ago }}</span>{% endif %}
-    <a class="small" href="https://github.com/{{ repo.full_name }}" target="_blank" rel="noopener noreferrer">auf GitHub öffnen</a>
+    {% if repo.scanned_at %}<span class="muted small">{{ _("geprüft %(when)s", when=repo.scanned_at | ago) }}</span>{% endif %}
+    <a class="small" href="https://github.com/{{ repo.full_name }}" target="_blank" rel="noopener noreferrer">{{ _("auf GitHub öffnen") }}</a>
   </div>
 </header>
 
@@ -21,38 +21,38 @@
 
 <div class="split">
   <section class="card split-main">
-    <div class="card-head"><h2>Lücken mit Fix ({{ n.get("all", 0) }})</h2><span class="muted">Abhängigkeit aktualisieren und neu bauen</span></div>
+    <div class="card-head"><h2>{{ _("Lücken mit Fix (%(n)s)", n=n.get("all", 0)) }}</h2><span class="muted">{{ _("Abhängigkeit aktualisieren und neu bauen") }}</span></div>
     {% if vulns %}
     <div class="table-wrap">
       <table class="data data-cards">
-        <thead><tr><th scope="col">CVE</th><th scope="col">Abhängigkeit</th><th scope="col">Version</th><th scope="col">Schwere</th><th scope="col">CVSS</th><th scope="col">Push</th></tr></thead>
+        <thead><tr><th scope="col">CVE</th><th scope="col">{{ _("Abhängigkeit") }}</th><th scope="col">{{ _("Version") }}</th><th scope="col">{{ _("Schwere") }}</th><th scope="col">CVSS</th><th scope="col">{{ _("Push") }}</th></tr></thead>
         <tbody>
           {% for v in vulns %}{% set f = scores.get(v.cve) %}{% set st = states.get(v.cve) %}
           <tr>
             <td data-label="CVE">{% if f %}{{ kev_badge(f) }} {% endif %}{% if v.cve.startswith("CVE-") %}<a class="mono cve" href="/cve/{{ v.cve }}" title="{{ v.title }}">{{ v.cve }}</a>{% else %}<span class="mono cve" title="{{ v.title }}">{{ v.cve }}</span>{% endif %}</td>
-            <td data-label="Abhängigkeit" class="small">{{ v.pkg }}<span class="muted small cve-desc">{{ v.file }}</span></td>
-            <td data-label="Version" class="mono small nowrap">{{ v.installed }} → {{ v.fixed_version }}</td>
-            <td data-label="Schwere"><span class="badge badge-{{ 'crit' if v.severity == 'CRITICAL' else 'high' }}">{{ "kritisch" if v.severity == "CRITICAL" else "hoch" }}</span></td>
+            <td data-label="{{ _('Abhängigkeit') }}" class="small">{{ v.pkg }}<span class="muted small cve-desc">{{ v.file }}</span></td>
+            <td data-label="{{ _('Version') }}" class="mono small nowrap">{{ v.installed }} → {{ v.fixed_version }}</td>
+            <td data-label="{{ _('Schwere') }}"><span class="badge badge-{{ 'crit' if v.severity == 'CRITICAL' else 'high' }}">{{ _("kritisch") if v.severity == "CRITICAL" else _("hoch") }}</span></td>
             <td data-label="CVSS">{{ cvss_badge(v.cvss) }}</td>
-            <td data-label="Push" class="push-state">{% if st %}<span class="text-ok">gesendet {{ st.notified_at | local_dt }}</span>{% elif f and instant(f) %}<span class="text-med">ausstehend</span>{% else %}<span class="muted">Bericht</span>{% endif %}</td>
+            <td data-label="{{ _('Push') }}" class="push-state">{% if st %}<span class="text-ok">{{ _("gesendet %(when)s", when=st.notified_at | local_dt) }}</span>{% elif f and instant(f) %}<span class="text-med">{{ _("ausstehend") }}</span>{% else %}<span class="muted">{{ _("Bericht") }}</span>{% endif %}</td>
           </tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
     {% elif repo.scanned_at %}
-    {{ empty_state("shield-check", "Keine bekannten Lücken", "In den Abhängigkeiten ist keine kritische oder hohe Lücke mit Fix bekannt.") }}
+    {{ empty_state("shield-check", _("Keine bekannten Lücken"), _("In den Abhängigkeiten ist keine kritische oder hohe Lücke mit Fix bekannt.")) }}
     {% else %}
-    {{ empty_state("clock", "Noch nicht geprüft", "Die erste Prüfung läuft gleich im Hintergrund.") }}
+    {{ empty_state("clock", _("Noch nicht geprüft"), _("Die erste Prüfung läuft gleich im Hintergrund.")) }}
     {% endif %}
   </section>
   <div class="split-side">
     <section class="card card-pad">
-      <h2>Gefundene Lockfiles</h2>
+      <h2>{{ _("Gefundene Lockfiles") }}</h2>
       {% if repo.files %}<ul class="feed">{% for f in repo.files %}<li class="mono small break">{{ f }}</li>{% endfor %}</ul>
-      {% else %}<p class="muted small">Keine Lockfiles auf dem Standard-Branch. Bei Xcode-Projekten liegt <code>Package.resolved</code> unter <code>*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/</code> – es muss eingecheckt sein.</p>{% endif %}
+      {% else %}<p class="muted small">{% trans %}Keine Lockfiles auf dem Standard-Branch. Bei Xcode-Projekten liegt <code>Package.resolved</code> unter <code>*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/</code> – es muss eingecheckt sein.{% endtrans %}</p>{% endif %}
       {% for eco, count in repo.ecosystems.items() %}
-      <p class="small">{{ labels.get(eco, eco) }}: {{ count }} Pakete{% if eco in no_advisories %} <span class="muted">– für CocoaPods gibt es keine Lücken-Datenbank, Moni kann hier nichts melden</span>{% endif %}</p>
+      <p class="small">{{ labels.get(eco, eco) }}: {{ _("%(n)s Pakete", n=count) }}{% if eco in no_advisories %} <span class="muted">– {{ _("für CocoaPods gibt es keine Lücken-Datenbank, Moni kann hier nichts melden") }}</span>{% endif %}</p>
       {% endfor %}
     </section>
   </div>

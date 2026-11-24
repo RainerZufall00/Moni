@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, cvss_badge, epss_bar, kev_badge %}
 {% block content %}
-<nav aria-label="Brotkrumen" class="crumbs"><a href="/">Risiko</a> <span aria-hidden="true">/</span> <span>{{ cve }}</span></nav>
+<nav aria-label="{{ _('Brotkrumen') }}" class="crumbs"><a href="/">{{ _("Risiko") }}</a> <span aria-hidden="true">/</span> <span>{{ cve }}</span></nav>
 <header class="page-head">
   <div class="page-head-text">
     <h1 class="mono">{{ cve }}</h1>
     <div class="chips">
-      {% if kev %}<span class="kev">KEV{{ " · Ransomware" if kev.ransomware else "" }}</span>{% endif %}
+      {% if kev %}<span class="kev">KEV{{ " · " ~ _("Ransomware") if kev.ransomware else "" }}</span>{% endif %}
       {% if info and info.cvss is not none %}<span>CVSS {{ cvss_badge(info.cvss) }} <span class="muted small">v{{ info.cvss_version }}</span></span>{% endif %}
       {% if info and info.epss is not none %}<span>EPSS {{ epss_bar(info.epss) }}</span>{% endif %}
     </div>
@@ -15,22 +15,22 @@
 
 <div class="split">
   <section class="card card-pad split-main">
-    <h2>Beschreibung</h2>
-    <p class="small">{{ (info.description if info and info.description else (debian.description if debian else "")) or "Keine Beschreibung vorhanden." }}</p>
+    <h2>{{ _("Beschreibung") }}</h2>
+    <p class="small">{{ (info.description if info and info.description else (debian.description if debian else "")) or _("Keine Beschreibung vorhanden.") }}</p>
     {% if kev %}
-    <p class="alert alert-crit small"><strong>In CISA KEV seit {{ kev.date_added }}:</strong> {{ kev.name }}{% if kev.ransomware %} – bekannt aus Ransomware-Kampagnen{% endif %}</p>
+    <p class="alert alert-crit small"><strong>{{ _("In CISA KEV seit %(date)s:", date=kev.date_added) }}</strong> {{ kev.name }}{% if kev.ransomware %} – {{ _("bekannt aus Ransomware-Kampagnen") }}{% endif %}</p>
     {% endif %}
     {% if info and info.cvss_vector %}<p class="muted small mono">{{ info.cvss_vector }}</p>{% endif %}
-    {% if info and info.cvss is none and info.nvd_checked_at %}<p class="muted small">Die NVD hat diese CVE noch nicht bewertet ({{ info.nvd_status or "unbekannt" }}) – Moni fragt täglich erneut.</p>{% endif %}
+    {% if info and info.cvss is none and info.nvd_checked_at %}<p class="muted small">{{ _("Die NVD hat diese CVE noch nicht bewertet (%(status)s) – Moni fragt täglich erneut.", status=info.nvd_status or _("unbekannt")) }}</p>{% endif %}
     <div class="btn-row">
       <a class="btn" href="https://nvd.nist.gov/vuln/detail/{{ cve }}" target="_blank" rel="noopener noreferrer">NVD</a>
-      <a class="btn" href="https://security-tracker.debian.org/tracker/{{ cve }}" target="_blank" rel="noopener noreferrer">Debian-Tracker</a>
+      <a class="btn" href="https://security-tracker.debian.org/tracker/{{ cve }}" target="_blank" rel="noopener noreferrer">{{ _("Debian-Tracker") }}</a>
       <a class="btn" href="https://ubuntu.com/security/{{ cve }}" target="_blank" rel="noopener noreferrer">Ubuntu</a>
       <a class="btn" href="https://www.cve.org/CVERecord?id={{ cve }}" target="_blank" rel="noopener noreferrer">CVE.org</a>
     </div>
   </section>
   <section class="card split-side">
-    <div class="card-head"><h2>Betroffene Systeme</h2></div>
+    <div class="card-head"><h2>{{ _("Betroffene Systeme") }}</h2></div>
     {% if findings %}
     <ul class="status-list">
       {% for f in findings %}
@@ -38,12 +38,12 @@
       <li>
         <span class="badge badge-{{ stage_badge[f.stage] }}">{{ f.stage }}</span>
         <span class="status-name"><a href="{{ f.url }}">{{ f.subject_name }}</a> <span class="muted small mono">{{ f.fix }}</span></span>
-        <span class="small">{% if st %}<span class="text-ok">gemeldet {{ st.notified_at | local_dt }}</span>{% elif instant(f) %}<span class="text-med">Push ausstehend</span>{% else %}<span class="muted">Bericht</span>{% endif %}</span>
+        <span class="small">{% if st %}<span class="text-ok">{{ _("gemeldet %(when)s", when=st.notified_at | local_dt) }}</span>{% elif instant(f) %}<span class="text-med">{{ _("Push ausstehend") }}</span>{% else %}<span class="muted">{{ _("Bericht") }}</span>{% endif %}</span>
       </li>
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted small card-pad">Aktuell auf keinem System offen.</p>
+    <p class="muted small card-pad">{{ _("Aktuell auf keinem System offen.") }}</p>
     {% endif %}
   </section>
 </div>

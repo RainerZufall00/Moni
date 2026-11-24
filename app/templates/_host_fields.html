@@ -1,23 +1,23 @@
 {% macro err(key) -%}{% if errors and errors.get(key) %}<span class="field-error" role="alert">{{ errors[key] }}</span>{% endif %}{%- endmacro %}
 <div class="field">
-  <label for="host-name">Name</label>
+  <label for="host-name">{{ _("Name") }}</label>
   <input id="host-name" name="name" type="text" value="{{ form.name }}" required maxlength="64"
-         autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="z. B. vps-1">
+         autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{ _('z. B. vps-1') }}">
   {{ err("name") }}
 </div>
 {% if not host or host.kind == "agent" %}
 <fieldset class="field">
-  <legend>Ist der Host selbst aus dem Internet erreichbar?</legend>
+  <legend>{{ _("Ist der Host selbst aus dem Internet erreichbar?") }}</legend>
   {% set public = form.stage | int <= 2 %}
   {% for stage, (label, hint) in host_exposure.items() %}
   <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if (stage == 1) == public %} checked{% endif %}>
     <span>{{ label }}<span class="muted small check-hint">{{ hint }}</span></span></label>
   {% endfor %}
-  <span class="muted small">Dienste in Containern stuft Moni einzeln ein – unter Container, bei Pangolin-Labels automatisch.</span>
+  <span class="muted small">{{ _("Dienste in Containern stuft Moni einzeln ein – unter Container, bei Pangolin-Labels automatisch.") }}</span>
 </fieldset>
 {% else %}
 <fieldset class="field">
-  <legend>Erreichbarkeit der Weboberfläche über Pangolin</legend>
+  <legend>{{ _("Erreichbarkeit der Weboberfläche über Pangolin") }}</legend>
   {% for stage, label in stage_long.items() %}
   <label class="check"><input type="radio" name="stage" value="{{ stage }}"{% if form.stage == stage %} checked{% endif %}> {{ label }}</label>
   {% endfor %}
@@ -26,15 +26,15 @@
 {% if not host or host.kind == "agent" %}
 <div class="field-row">
   <div class="field">
-    <label for="host-interval">Push-Intervall (Stunden)</label>
+    <label for="host-interval">{{ _("Push-Intervall (Stunden)") }}</label>
     <input id="host-interval" name="interval" type="number" min="1" max="48" value="{{ form.interval }}" required>
     {{ err("interval") }}
   </div>
   <div class="field field-wide">
-    <label for="host-url">Moni-Adresse aus Sicht des Hosts</label>
+    <label for="host-url">{{ _("Moni-Adresse aus Sicht des Hosts") }}</label>
     <input id="host-url" name="moni_url" type="url" value="{{ form.moni_url }}" required autocomplete="off" spellcheck="false">
     {{ err("moni_url") }}
   </div>
 </div>
-<p class="muted small">Die VPS erreichen Moni über den Pangolin-CLI-Tunnel – trage hier die Adresse ein, unter der der Host Moni durch den Tunnel erreicht (z. B. die LAN-IP des LXC).</p>
+<p class="muted small">{{ _("Die VPS erreichen Moni über den Pangolin-CLI-Tunnel – trage hier die Adresse ein, unter der der Host Moni durch den Tunnel erreicht (z. B. die LAN-IP des LXC).") }}</p>
 {% endif %}

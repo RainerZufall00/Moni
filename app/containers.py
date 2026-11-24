@@ -10,6 +10,7 @@ from app.models import Container, ContainerCVE
 from app.report import ReportSection
 from app.rules import Finding
 from app.settings import AppSettings
+from app.i18n import _
 
 
 def container_findings(session: Session) -> list[Finding]:
@@ -32,7 +33,7 @@ def container_findings(session: Session) -> list[Finding]:
     ).all()
     out += [
         Finding(subject=f"ctr:{c.id}", subject_name=f"{c.name} ({c.env_name})", url=f"/container/{c.id}",
-                stage=c.stage, cve=v.cve, fix=f"neu bauen: {v.pkg} → {v.fixed_version}".strip(" →"),
+                stage=c.stage, cve=v.cve, fix=(_("neu bauen:") + f" {v.pkg} → {v.fixed_version}").strip(" →"),
                 first_seen=v.first_seen, kind="own", cvss=v.cvss, severity=v.severity, description=v.title)
         for v, c in own
     ]
@@ -57,8 +58,8 @@ def unfixed_count(session: Session) -> int:
 def report_sections(session: Session, s: AppSettings) -> list[ReportSection]:
     containers = session.scalars(select(Container).where(Container.has_update.is_(True))
                                  .options(selectinload(Container.cves)).order_by(Container.stage, Container.name)).all()
-    security = ReportSection("Neue Container-Images mit Sicherheits-Fixes")
-    plain = ReportSection("Neue Container-Images ohne Sicherheitsbezug")
+    security = ReportSection(_("Neue Container-Images mit Sicherheits-Fixes"))
+    plain = ReportSection(_("Neue Container-Images ohne Sicherheitsbezug"))
     for c in containers:
         counts = defaultdict(set)
         for v in c.cves:
@@ -66,15 +67,16 @@ def report_sections(session: Session, s: AppSettings) -> list[ReportSection]:
         crit, high = len(counts[("fixed", "CRITICAL")]), len(counts[("fixed", "HIGH")])
         added = len(counts[("new", "CRITICAL")] | counts[("new", "HIGH")])
         if crit or high:
-            line = f"**{c.name}** ({c.env_name}, Stufe {c.stage}): behebt {crit} kritische, {high} hohe"
+            line = _("**{name}** ({env}, Stufe {stage}): behebt {crit} kritische, {high} hohe").format(
+                name=c.name, env=c.env_name, stage=c.stage, crit=crit, high=high)
             if added:
-                line += f"; {added} neu"
+                line += "; " + _("{n} neu").format(n=added)
             security.lines.append(line)
         else:
             plain.lines.append(f"{c.name} ({c.env_name})" + (f" – Scan: {c.scan_error[:80]}" if c.scan_error else ""))
     if len(plain.lines) > 1:
         plain.lines = [", ".join(plain.lines)]
-    own = ReportSection("Eigene Images mit Lücken (neu bauen)")
+    own = ReportSection(_("Eigene Images mit Lücken (neu bauen)"))
     for c in session.scalars(select(Container).where(Container.watch_all.is_(True))
                              .options(selectinload(Container.cves)).order_by(Container.stage, Container.name)):
         open_ = defaultdict(set)
@@ -83,7 +85,8 @@ def report_sections(session: Session, s: AppSettings) -> list[ReportSection]:
                 open_[v.severity].add(v.cve)
         crit, high = len(open_["CRITICAL"]), len(open_["HIGH"])
         if crit or high:
-            own.lines.append(f"**{c.name}** ({c.env_name}, Stufe {c.stage}): {crit} kritische, {high} hohe mit Fix")
+            own.lines.append(_("**{name}** ({env}, Stufe {stage}): {crit} kritische, {high} hohe mit Fix").format(
+                name=c.name, env=c.env_name, stage=c.stage, crit=crit, high=high))
         elif c.scan_error:
             own.lines.append(f"{c.name} ({c.env_name}) – Scan: {c.scan_error[:80]}")
     return [security, own, plain]

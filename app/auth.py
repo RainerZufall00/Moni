@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse, Response
 
 from app.config import Config, get_config
+from app.i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -116,14 +117,28 @@ async def auth_callback(request: Request, cfg: Config = Depends(get_config)):
         request.session.clear()
         return RedirectResponse("/login?error=forbidden", status_code=303)
 
+    _remember_language(request)
     nxt = safe_next(request.session.pop("next", None))
     request.session["user"] = {
         "sub": info.get("sub"),
-        "name": info.get("name") or info.get("preferred_username") or info.get("email") or "Benutzer",
+        "name": info.get("name") or info.get("preferred_username") or info.get("email") or _("Benutzer"),
         "email": info.get("email") or "",
         "groups": list(groups),
     }
     return RedirectResponse(nxt, status_code=303)
+
+
+def _remember_language(request: Request) -> None:
+    """Browsersprache beim Login merken – Pushes nutzen sie bei Sprache „automatisch“."""
+    from app import i18n
+    from app.db import session_factory
+    from app.settings import remember_browser_language
+
+    try:
+        with session_factory()() as session:
+            remember_browser_language(session, i18n.pick(request.headers.get("accept-language")))
+    except Exception:  # noqa: BLE001 - Login nie daran scheitern lassen
+        log.exception("Browsersprache nicht gespeichert")
 
 
 @router.post("/logout", include_in_schema=False)

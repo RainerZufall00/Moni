@@ -19,29 +19,30 @@ from app.ingest import agent_update_command, base_url, install_command
 from app.models import FeedStatus, Host
 from app.scheduler import trigger_after_change
 from app.settings import AppSettings, load_settings
+from app.i18n import N_, _
 from app.templating import templates
 
 templates.env.globals["agent_update_cmd"] = agent_update_command
 
 router = APIRouter(include_in_schema=False)
 
-STAGE_SHORT = {1: "1 · öffentlich", 2: "2 · mit Login", 3: "3 · privat", 4: "4 · intern"}
+STAGE_SHORT = {1: N_("1 · öffentlich"), 2: N_("2 · mit Login"), 3: N_("3 · privat"), 4: N_("4 · intern")}
 STAGE_LONG = {
-    1: "Stufe 1 · öffentlich ohne Anmeldung (oder mit Bypass-Regeln)",
-    2: "Stufe 2 · öffentlich mit Anmeldung (Pocket ID)",
-    3: "Stufe 3 · private Pangolin-Ressource (nur mit Client)",
-    4: "Stufe 4 · nicht über Pangolin erreichbar",
+    1: N_("Stufe 1 · öffentlich ohne Anmeldung (oder mit Bypass-Regeln)"),
+    2: N_("Stufe 2 · öffentlich mit Anmeldung (Pocket ID)"),
+    3: N_("Stufe 3 · private Pangolin-Ressource (nur mit Client)"),
+    4: N_("Stufe 4 · nicht über Pangolin erreichbar"),
 }
 # Debian-Hosts: es zählt nur, ob der Host selbst im Internet steht – Dienste in Containern
 # werden einzeln eingestuft.
 HOST_EXPOSURE = {
-    1: ("Aus dem Internet erreichbar", "eigene öffentliche IP oder Portfreigaben, z. B. ein VPS"),
-    4: ("Nur im Heimnetz", "keine Portfreigabe – erreichbar höchstens über Pangolin-Ressourcen"),
+    1: (N_("Aus dem Internet erreichbar"), N_("eigene öffentliche IP oder Portfreigaben, z. B. ein VPS")),
+    4: (N_("Nur im Heimnetz"), N_("keine Portfreigabe – erreichbar höchstens über Pangolin-Ressourcen")),
 }
 STAGE_BADGE = {1: "crit", 2: "med", 3: "info", 4: "neutral"}
-URGENCY_LABEL = {"critical": "kritisch", "high": "hoch", "medium": "mittel", "low": "niedrig",
-                 "unimportant": "unwichtig", "negligible": "unwichtig",
-                 "not yet assigned": "nicht bewertet", "end-of-life": "EOL"}
+URGENCY_LABEL = {"critical": N_("kritisch"), "high": N_("hoch"), "medium": N_("mittel"), "low": N_("niedrig"),
+                 "unimportant": N_("unwichtig"), "negligible": N_("unwichtig"),
+                 "not yet assigned": N_("nicht bewertet"), "end-of-life": "EOL"}
 URGENCY_BADGE = {"critical": "crit", "high": "crit", "medium": "high", "low": "med"}
 _URL_RE = re.compile(r"^https?://[A-Za-z0-9.:/_-]+$")
 
@@ -90,7 +91,7 @@ def _load_host(db: Session, host_id: int) -> Host:
     host = db.scalar(select(Host).where(Host.id == host_id)
                      .options(selectinload(Host.packages), selectinload(Host.cves)))
     if host is None:
-        raise HTTPException(status_code=404, detail="Host nicht gefunden")
+        raise HTTPException(status_code=404, detail=_("Host nicht gefunden"))
     return host
 
 
@@ -190,7 +191,7 @@ def systems(request: Request, user: dict = Depends(current_user), db: Session = 
                        .options(selectinload(Host.packages), selectinload(Host.cves))).all()
     views = [host_view(h, settings) for h in hosts]
     views.sort(key=lambda v: (-v.open_cves, v.host.stage, v.host.name))
-    return _render(request, "systems.html", _ctx(request, user, page_title="Systeme", views=views,
+    return _render(request, "systems.html", _ctx(request, user, page_title=_("Systeme"), views=views,
                                                   unmonitored=guests.unmonitored(db),
                                                   **tracker_ctx(db, cfg), **proxmox_ctx(db, cfg), **ha_ctx(db, cfg),
                                                   **syno_ctx(db, cfg)))
@@ -226,7 +227,7 @@ def host_new(request: Request, name: str = "", user: dict = Depends(current_user
     settings = load_settings(db)
     form = {"name": name if valid_name(name) else "", "stage": 4, "interval": settings.schedule.host_interval_hours,
             "moni_url": _default_url(request, cfg)}
-    return _render(request, "host_new.html", _ctx(request, user, page_title="Host hinzufügen",
+    return _render(request, "host_new.html", _ctx(request, user, page_title=_("Host hinzufügen"),
                                                    form=form, errors={}, host=None))
 
 
@@ -239,21 +240,21 @@ def _validate_host_form(db: Session, form, host: Host | None = None) -> tuple[di
     }
     errors: dict[str, str] = {}
     if not valid_name(data["name"]):
-        errors["name"] = "Buchstaben, Ziffern, Punkt, - und _ (max. 64), z. B. vps-1"
+        errors["name"] = _("Buchstaben, Ziffern, Punkt, - und _ (max. 64), z. B. vps-1")
     else:
         other = db.scalar(select(Host).where(Host.name == data["name"]))
         if other is not None and other is not host:
-            errors["name"] = "Diesen Namen gibt es schon"
+            errors["name"] = _("Diesen Namen gibt es schon")
     data["stage"] = int(data["stage"]) if data["stage"] in {"1", "2", "3", "4"} else 3
     if host is not None and host.kind != "agent":  # Intervall/Adresse gelten nur für Push-Hosts
         data["interval"], data["moni_url"] = None, ""
         return data, errors
     if not data["interval"].isdigit() or not 1 <= int(data["interval"]) <= 48:
-        errors["interval"] = "1 bis 48 Stunden"
+        errors["interval"] = _("1 bis 48 Stunden")
     else:
         data["interval"] = int(data["interval"])
     if not _URL_RE.match(data["moni_url"]):
-        errors["moni_url"] = "z. B. https://moni.example.org oder http://192.168.33.50:8000"
+        errors["moni_url"] = _("z. B. https://moni.example.org oder http://192.168.33.50:8000")
     return data, errors
 
 
@@ -284,7 +285,7 @@ def _detail_response(request: Request, user: dict, db: Session, host: Host, **ex
 async def host_create(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session)):
     data, errors = _validate_host_form(db, await request.form())
     if errors:
-        return _render(request, "host_new.html", _ctx(request, user, page_title="Host hinzufügen",
+        return _render(request, "host_new.html", _ctx(request, user, page_title=_("Host hinzufügen"),
                                                        form=data, errors=errors, host=None))
     settings = load_settings(db)
     host = Host(name=data["name"], stage=data["stage"], moni_url=data["moni_url"],
@@ -297,7 +298,7 @@ async def host_create(request: Request, user: dict = Depends(current_user), db: 
     view = host_view(host, settings)
     # Token nur in dieser Antwort – gespeichert wird nur der Hash.
     resp = _render(request, "host_new.html", _ctx(
-        request, user, page_title="Host hinzufügen", host=host, interval=view.interval,
+        request, user, page_title=_("Host hinzufügen"), host=host, interval=view.interval,
         install_cmd=install_command(host.moni_url, token, view.interval)))
     resp.headers["HX-Push-Url"] = f"/systeme/{host.id}"
     return resp
@@ -346,7 +347,7 @@ def host_rotate_token(host_id: int, request: Request, user: dict = Depends(curre
                       db: Session = Depends(get_session)):
     host = _load_host(db, host_id)
     if host.kind != "agent":
-        raise HTTPException(status_code=400, detail="Nur für Hosts mit Push-Script")
+        raise HTTPException(status_code=400, detail=_("Nur für Hosts mit Push-Script"))
     token = set_token(host)
     db.commit()
     return _detail_response(request, user, db, host, token=token, rotated=True)

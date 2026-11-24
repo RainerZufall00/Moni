@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, page_head, empty_state %}
 {% block content %}
-{% call page_head("Systeme", "Debian-Hosts per Push-Script; Proxmox, Home Assistant und Synology per API") %}
-<a class="btn" href="/einrichtung">Quellen verbinden</a>
-<a class="btn btn-primary" href="/systeme/neu">{{ icon("plus", 16) }} Debian-Host</a>
+{% call page_head(_("Systeme"), _("Debian- und Ubuntu-Hosts per Push-Script; Proxmox, Home Assistant und Synology per API")) %}
+<a class="btn" href="/einrichtung">{{ _("Quellen verbinden") }}</a>
+<a class="btn btn-primary" href="/systeme/neu">{{ icon("plus", 16) }} {{ _("Debian-/Ubuntu-Host") }}</a>
 {% endcall %}
 
 {% if unmonitored %}
 <section class="card card-pad callout" aria-labelledby="unmon-title">
-  <h2 id="unmon-title">{{ unmonitored | length }} Proxmox-Gäste werden nicht überwacht</h2>
+  <h2 id="unmon-title">{{ _("%(n)s Proxmox-Gäste werden nicht überwacht", n=unmonitored | length) }}</h2>
   <p class="small">{% for pve, g in unmonitored[:8] %}<a href="/systeme/{{ pve.id }}#guests">{{ g.name }}</a> <span class="muted">({{ "VM" if g.kind == "vm" else "LXC" }})</span>{% if not loop.last %}, {% endif %}{% endfor %}{% if unmonitored | length > 8 %} …{% endif %}</p>
-  <p class="muted small">Proxmox meldet nur die Pakete des Knotens selbst. Debian-VMs und -LXCs bekommen das Push-Script; alles andere unter „Gäste“ zuordnen oder ausblenden.</p>
+  <p class="muted small">{{ _("Proxmox meldet nur die Pakete des Knotens selbst. Debian- und Ubuntu-VMs und -LXCs bekommen das Push-Script; alles andere unter „Gäste“ zuordnen oder ausblenden.") }}</p>
 </section>
 {% endif %}
 
@@ -20,34 +20,34 @@
     <table class="data data-cards">
       <thead>
         <tr>
-          <th scope="col">Host</th>
-          <th scope="col">System</th>
+          <th scope="col">{{ _("Host") }}</th>
+          <th scope="col">{{ _("System") }}</th>
           <th scope="col">Pangolin</th>
-          <th scope="col">Updates</th>
-          <th scope="col">Security</th>
-          <th scope="col">CVEs mit Fix</th>
-          <th scope="col">Reboot</th>
-          <th scope="col">Auto-Updates</th>
-          <th scope="col">Letzte Meldung</th>
+          <th scope="col">{{ _("Updates") }}</th>
+          <th scope="col">{{ _("Security") }}</th>
+          <th scope="col">{{ _("CVEs mit Fix") }}</th>
+          <th scope="col">{{ _("Reboot") }}</th>
+          <th scope="col">{{ _("Auto-Updates") }}</th>
+          <th scope="col">{{ _("Letzte Meldung") }}</th>
         </tr>
       </thead>
       <tbody>
         {% for v in views %}
         <tr{% if v.stale %} class="row-warn"{% endif %}>
-          <td data-label="Host"><a class="strong" href="/systeme/{{ v.host.id }}">{{ v.host.name }}</a>{% if v.host.kind == "proxmox" %} <span class="badge badge-info">API</span>{% elif v.host.kind == "homeassistant" %} <span class="badge badge-info">HA</span>{% elif v.host.kind == "synology" %} <span class="badge badge-info">DSM</span>{% endif %}{% if v.host.poll_error %} <span class="badge badge-crit" title="{{ v.host.poll_error }}">Fehler</span>{% endif %}</td>
-          <td data-label="System" class="muted">{{ v.host.os_pretty or "–" }}</td>
+          <td data-label="{{ _('Host') }}"><a class="strong" href="/systeme/{{ v.host.id }}">{{ v.host.name }}</a>{% if v.host.kind == "proxmox" %} <span class="badge badge-info">API</span>{% elif v.host.kind == "homeassistant" %} <span class="badge badge-info">HA</span>{% elif v.host.kind == "synology" %} <span class="badge badge-info">DSM</span>{% endif %}{% if v.host.poll_error %} <span class="badge badge-crit" title="{{ v.host.poll_error }}">{{ _("Fehler") }}</span>{% endif %}</td>
+          <td data-label="{{ _('System') }}" class="muted">{{ v.host.os_pretty or "–" }}</td>
           <td data-label="Pangolin"><span class="badge badge-{{ stage_badge[v.host.stage] }}">{{ stage_short[v.host.stage] }}</span></td>
-          <td data-label="Updates">{{ v.updates if v.host.last_seen_at else "–" }}</td>
-          <td data-label="Security">{% if v.security_pkgs %}<span class="text-high strong">{{ v.security_pkgs }}</span>{% elif v.host.last_seen_at %}0{% else %}–{% endif %}</td>
-          <td data-label="CVEs mit Fix">
+          <td data-label="{{ _('Updates') }}">{{ v.updates if v.host.last_seen_at else "–" }}</td>
+          <td data-label="{{ _('Security') }}">{% if v.security_pkgs %}<span class="text-high strong">{{ v.security_pkgs }}</span>{% elif v.host.last_seen_at %}0{% else %}–{% endif %}</td>
+          <td data-label="{{ _('CVEs mit Fix') }}">
             {% if v.open_cves %}{{ v.open_cves }}{% if v.top_urgency in urgency_badge %} <span class="badge badge-{{ urgency_badge[v.top_urgency] }}">{{ urgency_label[v.top_urgency] }}</span>{% endif %}
             {% elif v.host.last_seen_at %}0{% else %}–{% endif %}
           </td>
-          <td data-label="Reboot">{% if v.host.reboot_required %}<span class="badge badge-med">nötig</span>{% else %}<span class="muted">–</span>{% endif %}</td>
-          <td data-label="Auto-Updates">{% set a = v.auto %}{% if not a %}<span class="muted">–</span>{% elif a.state == "ok" %}<span class="text-ok">● aktiv</span>{% elif a.state == "unknown" %}<span class="muted" title="Agent aktualisieren">?</span>{% else %}<a class="badge badge-med" href="/systeme/{{ v.host.id }}#auto-title">{{ "läuft nicht" if a.state == "stale" else "aus" }}</a>{% endif %}</td>
-          <td data-label="Letzte Meldung" class="nowrap">
-            {% if v.status == "wartet" %}<span class="muted">wartet auf erste Meldung</span>
-            {% elif v.status == "still" %}<span class="text-med strong">▲ still seit {{ v.host.last_seen_at | ago }}</span>
+          <td data-label="{{ _('Reboot') }}">{% if v.host.reboot_required %}<span class="badge badge-med">{{ _("nötig") }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td data-label="{{ _('Auto-Updates') }}">{% set a = v.auto %}{% if not a %}<span class="muted">–</span>{% elif a.state == "ok" %}<span class="text-ok">● {{ _("aktiv") }}</span>{% elif a.state == "unknown" %}<span class="muted" title="{{ _('Agent aktualisieren') }}">?</span>{% else %}<a class="badge badge-med" href="/systeme/{{ v.host.id }}#auto-title">{{ _("läuft nicht") if a.state == "stale" else _("aus") }}</a>{% endif %}</td>
+          <td data-label="{{ _('Letzte Meldung') }}" class="nowrap">
+            {% if v.status == "wartet" %}<span class="muted">{{ _("wartet auf erste Meldung") }}</span>
+            {% elif v.status == "still" %}<span class="text-med strong">▲ {{ _("still seit %(when)s", when=v.host.last_seen_at | ago) }}</span>
             {% else %}<span class="text-ok">● {{ v.host.last_seen_at | ago }}</span>{% endif %}
           </td>
         </tr>
@@ -56,7 +56,7 @@
     </table>
   </div>
   {% else %}
-  {{ empty_state("server", "Noch keine Hosts", "Lege einen Host an – du bekommst einen Token und einen Install-Befehl für das Push-Script.") }}
+  {{ empty_state("server", _("Noch keine Hosts"), _("Lege einen Host an – du bekommst einen Token und einen Install-Befehl für das Push-Script.")) }}
   {% endif %}
 </section>
 

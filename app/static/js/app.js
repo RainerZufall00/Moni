@@ -1,5 +1,11 @@
 (function () {
-  var LABELS = { auto: "Automatisch", light: "Hell", dark: "Dunkel" };
+  // Texte je Sprache (die Seite setzt <html lang>, siehe Einstellungen → Sprache)
+  var TEXTS = {
+    de: { auto: "Automatisch", light: "Hell", dark: "Dunkel", theme: "Darstellung", toggle: "wechseln", copied: "Kopiert" },
+    en: { auto: "Automatic", light: "Light", dark: "Dark", theme: "Appearance", toggle: "switch", copied: "Copied" }
+  };
+  var T = TEXTS[document.documentElement.lang] || TEXTS.de;
+  var LABELS = { auto: T.auto, light: T.light, dark: T.dark };
   var NEXT = { auto: "light", light: "dark", dark: "auto" };
 
   function refreshThemeUi() {
@@ -9,7 +15,7 @@
       el.textContent = LABELS[pref];
     });
     document.querySelectorAll("[data-theme-toggle]").forEach(function (el) {
-      el.setAttribute("aria-label", "Darstellung: " + LABELS[pref] + " (wechseln)");
+      el.setAttribute("aria-label", T.theme + ": " + LABELS[pref] + " (" + T.toggle + ")");
     });
     document.querySelectorAll('[data-theme-choice] input[name="theme"]').forEach(function (el) {
       el.checked = el.value === pref;
@@ -31,7 +37,7 @@
     var done = function () {
       var old = btn.dataset.label || btn.textContent;
       btn.dataset.label = old;
-      btn.lastChild.textContent = " Kopiert";
+      btn.lastChild.textContent = " " + T.copied;
       setTimeout(function () { btn.lastChild.textContent = " " + old.trim(); }, 2000);
     };
     if (navigator.clipboard && window.isSecureContext) {

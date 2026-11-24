@@ -4,12 +4,12 @@
 <div class="result result-ok" role="status">
   <span class="result-icon">{{ icon("check", 20) }}</span>
   <div class="result-body">
-    <p class="strong">{{ "Test-Push gesendet" if key == "ntfy" else ("Key gespeichert" if key == "nvd" else ("Zugang gespeichert" if key == "registries" else "Verbunden")) }}</p>
+    <p class="strong">{{ _("Test-Push gesendet") if key == "ntfy" else (_("Key gespeichert") if key == "nvd" else (_("Zugang gespeichert") if key == "registries" else _("Verbunden"))) }}</p>
     <p class="small">{{ msg }}</p>
     {% if next %}
     <div class="btn-row">
       <a class="btn btn-primary" href="{{ next[0] }}">{{ next[1] }}</a>
-      {% if next[0] != "/einrichtung" %}<a class="btn" href="/einrichtung">Zur Übersicht</a>{% endif %}
+      {% if next[0] != "/einrichtung" %}<a class="btn" href="/einrichtung">{{ _("Zur Übersicht") }}</a>{% endif %}
     </div>
     {% endif %}
   </div>
@@ -18,10 +18,10 @@
 <div class="result result-error" role="alert">
   <span class="result-icon">{{ icon("alert-triangle", 20) }}</span>
   <div class="result-body">
-    <p class="strong">Das hat noch nicht geklappt</p>
+    <p class="strong">{{ _("Das hat noch nicht geklappt") }}</p>
     <p class="small break">{{ msg }}</p>
     {% if hints %}<ul class="hint-list">{% for h in hints %}<li>{{ h }}</li>{% endfor %}</ul>{% endif %}
-    <p class="muted small">Korrigieren und erneut prüfen.</p>
+    <p class="muted small">{{ _("Korrigieren und erneut prüfen.") }}</p>
   </div>
 </div>
 {% endif %}

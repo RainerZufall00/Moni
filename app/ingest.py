@@ -27,7 +27,7 @@ INGEST_PATH = "/api/v1/ingest"
 
 
 def _bearer(headers: Headers) -> str:
-    scheme, _, token = headers.get("authorization", "").partition(" ")
+    scheme, _sep, token = headers.get("authorization", "").partition(" ")
     return token.strip() if scheme.lower() == "bearer" else ""
 
 
