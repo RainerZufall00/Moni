@@ -1,66 +1,70 @@
-# Go-live-Checkliste
+# Go-live checklist
 
-Reihenfolge so wählen, dass jede Quelle einzeln geprüft werden kann. Jeder Schritt hat einen
-Test in der UI. Erst wenn er grün ist, kommt die nächste Quelle dazu.
+Work in an order that lets you verify each source on its own. Every step has a test in the UI. Only add the
+next source once the current one is green.
 
-## 1. Docker-VM und Netz
+## 1. Docker host and network
 
-- [ ] Docker-VM (die Maschine, auf der der Stack läuft): frei ca. 1 GB RAM, 5 GB Platte (Trivy-DB ~1 GB, Moni-DB ~100 MB)
-- [ ] Ausgehend erreichbar (Firewall/Pi-hole):
+- [ ] Docker host (the machine running the stack): about 1 GB free RAM, 5 GB disk (Trivy DB ~1 GB, Moni DB ~100 MB)
+- [ ] Reachable outbound (firewall/Pi-hole):
       `security-tracker.debian.org`, `deb.debian.org`, `www.cisa.gov`, `api.first.org`,
       `services.nvd.nist.gov`, `api.osv.dev`, `api.github.com`, `www.synology.com`,
-      `mirror.gcr.io` (Trivy-DB) sowie die Registries deiner Images (Docker Hub, ghcr.io …)
-- [ ] Im LAN erreichbar: Proxmox `:8006`, Home Assistant `:8123`, NAS `:5001`, Dockhand, ntfy
-- [ ] HTTPS-Zugang zu Moni festlegen (Pangolin-Ressource mit Pocket ID oder lokaler Proxy) –
-      nötig für die PWA; `MONI_BASE_URL` = diese Adresse
+      `mirror.gcr.io` (Trivy DB) and the registries of your images (Docker Hub, ghcr.io …)
+- [ ] Reachable on the LAN: Proxmox `:8006`, Home Assistant `:8123`, NAS `:5001`, Dockhand, ntfy
+- [ ] Decide on HTTPS access to Moni (Pangolin resource with Pocket ID or a local proxy) –
+      required for the PWA; `MONI_BASE_URL` = this address
 
-## 2. Grundbetrieb
+## 2. Basic operation
 
-- [ ] Stack in Dockhand mit `compose.dockhand.yaml` (oder Repo auf die VM und `compose.yaml` mit `.env`)
-- [ ] Umgebungsvariablen des Stacks in Dockhand: nur `MONI_BASE_URL`, `MONI_OIDC_ISSUER`,
-      `MONI_OIDC_CLIENT_ID` (ggf. `MONI_OIDC_CLIENT_SECRET`) – siehe Kopf von `compose.dockhand.yaml`
-- [ ] In Dockhand die Registry `ghcr.io` mit GitHub-Token (`read:packages`) hinterlegen
-- [ ] Pocket ID: OIDC-Client „Moni“, Callback `<MONI_BASE_URL>/auth/callback`,
-      optional Gruppe in `MONI_OIDC_ALLOWED_GROUPS`
-- [ ] Stack starten (bzw. `docker compose up -d --build`) → Container `moni` und `moni-scanner`
-      healthy. Der Scanner lädt beim ersten Scan die Trivy-Datenbank (~1 GB im Volume `trivy-cache`)
-- [ ] Anmelden, **Einstellungen → Einrichtung → ntfy**: Server, Topic (ggf. Token) eintragen,
-      *Speichern & Test-Push senden* → kommt auf dem iPhone an
-- [ ] **Systeme → Datenquellen**: Tracker, KEV geladen (beim ersten Start nach ~1 min)
-- [ ] NVD-API-Key beantragen, unter Einrichtung → NVD-API-Key eintragen und prüfen
-- [ ] iPhone/iPad: in Safari öffnen → Teilen → „Zum Home-Bildschirm“, anmelden
+- [ ] Stack in Dockhand with `compose.dockhand.yaml` (or the repo on the host and `compose.yaml` with `.env`)
+- [ ] Stack environment variables in Dockhand: only `MONI_BASE_URL`, `MONI_OIDC_ISSUER`,
+      `MONI_OIDC_CLIENT_ID` (and `MONI_OIDC_CLIENT_SECRET` if needed) – see the header of `compose.dockhand.yaml`
+- [ ] If the image is private: add the registry `ghcr.io` in Dockhand with a GitHub token (`read:packages`)
+- [ ] Pocket ID: OIDC client “Moni”, callback `<MONI_BASE_URL>/auth/callback`,
+      restrict it to a group via `MONI_OIDC_ALLOWED_GROUPS`
+- [ ] Start the stack (or `docker compose up -d --build`) → containers `moni` and `moni-scanner`
+      healthy. The scanner downloads the Trivy database on the first scan (~1 GB in the `trivy-cache` volume)
+- [ ] Sign in, **Settings → Setup → ntfy**: enter server and topic (and token if needed),
+      *Save & send test push* → arrives on the iPhone
+- [ ] **Systems → Data sources**: tracker and KEV loaded (about 1 min after the first start)
+- [ ] Request an NVD API key, enter and check it under Setup → NVD API key
+- [ ] iPhone/iPad: open in Safari → Share → “Add to Home Screen”, sign in
+- [ ] Optional: **Settings → Language** (automatic, German or English)
 
-## 3. Quellen einzeln anbinden
+## 3. Connect sources one by one
 
-- [ ] **Ein Debian-Host** (z. B. die Dockhand-VM): Einrichtung → Debian-Hosts, Befehl ausführen,
-      erscheint mit Paketen und CVEs. Danach die übrigen VMs.
-- [ ] **VPS**: Moni-Adresse aus Sicht des VPS (durch den Pangolin-CLI-Tunnel) eintragen;
-      erste Meldung prüfen. *Offener Punkt aus dem Plan: erreicht der Tunnel den Port?*
-- [ ] **Proxmox**: Einrichtung → Proxmox VE, Schritte durchgehen, *Speichern & prüfen*
-- [ ] **Home Assistant**: Benutzer + Token, eintragen, *Speichern & prüfen* – die Prüfung meldet,
-      wenn Supervisor/OS-Updates nicht sichtbar sind (dann Benutzer zum Admin machen)
-- [ ] **Synology**: Benutzer (administrators, ohne 2FA), eintragen, *Speichern & prüfen*
-- [ ] **Dockhand**: Benutzer + Token, eintragen, *Speichern & prüfen*. Auf einer Container-Seite die
-      **Diagnose** öffnen: Liefert Dockhand den Digest des laufenden Images? Falls „Digest
-      unbekannt“ erscheint, die Feldnamen aus `/api/docs` deiner Dockhand-Instanz abgleichen.
-- [ ] Dockhands eigene Benachrichtigungen (Updates/CVEs) abschalten
+- [ ] **One Debian/Ubuntu host** (e.g. the Dockhand VM): Setup → Debian and Ubuntu hosts, run the command,
+      it appears with packages and CVEs. Then the other VMs and LXCs.
+- [ ] **VPS**: enter Moni's address as seen from the VPS (through the Pangolin CLI tunnel);
+      check the first report. *Open point from the plan: does the tunnel reach the port?*
+- [ ] **Proxmox**: Setup → Proxmox VE, follow the steps, *Save & check*
+- [ ] **Home Assistant**: user + token, enter, *Save & check* – the check tells you when Supervisor/OS
+      updates are not visible (then make the user an admin)
+- [ ] **Synology**: user (administrators, without 2FA), enter, *Save & check*
+- [ ] **Dockhand**: user + token, enter, *Save & check*. Open the **Diagnostics** on a container page: does
+      Dockhand provide the digest of the running image? If “Digest unknown” appears, compare the field names
+      with `/api/docs` of your Dockhand instance.
+- [ ] Turn off Dockhand's own notifications (updates/CVEs)
+- [ ] Self-built images: build them into a registry (e.g. GitHub Actions → ghcr.io), add read access under
+      Setup → Private registries and mark the containers as *Own image*
 
-## 4. Einstufen und Regeln
+## 4. Tiers and rules
 
-- [ ] Pangolin-Stufe je Host, Proxmox, HA, NAS und Container setzen
-      (offener Punkt aus dem Plan: Liste der Dienste mit Stufe)
-- [ ] Einstellungen prüfen: Schwellen, Prioritäten, Uhrzeit des Sammelberichts
-- [ ] Nach dem ersten vollständigen Lauf: Risikoübersicht durchsehen – sind die Sofort-Pushes
-      plausibel? Ggf. Schwellen nachschärfen.
-- [ ] Am nächsten Morgen: Sammelbericht angekommen?
+- [ ] Set the Pangolin tier for every host, Proxmox, HA, NAS and container
+      (containers with Pangolin labels are rated automatically)
+- [ ] Review the settings: thresholds, priorities, time of the daily report
+- [ ] After the first full run: review the risk overview – are the instant pushes plausible? Tighten the
+      thresholds if needed.
+- [ ] The next morning: did the daily report arrive?
 
-## 5. Betrieb
+## 5. Operations
 
-- [ ] Sicherung einplanen (Cron auf der Docker-VM, z. B. täglich):
+- [ ] Schedule backups (cron on the Docker host, e.g. daily):
       ```sh
-      docker exec moni python -m app.backup && docker cp moni:/data/backup/ /root/moni-backup/
+      docker exec -u 10001 moni python -m app.backup && docker cp moni:/data/backup/ /root/moni-backup/
       ```
-- [ ] Updates von Moni selbst: `git pull && docker compose up -d --build`
-      (Datenbank-Spalten werden automatisch ergänzt)
-- [ ] Moni als kritisches System behandeln (hält Admin-Zugänge zu Dockhand und DSM):
-      eigene Pangolin-Stufe 2 oder 3, Pocket-ID-Gruppe, Secrets nur root-lesbar
+- [ ] Updating Moni itself: pull the new image in Dockhand, or `git pull && docker compose up -d --build`
+      (database columns are added automatically)
+- [ ] On every host: update the agent when Moni offers it (command with checksum on the host page)
+- [ ] Treat Moni as a critical system (it holds admin access to Dockhand and DSM):
+      its own Pangolin tier 2 or 3, a Pocket ID group, secrets readable by root only

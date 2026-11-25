@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from app import trivy
 from app.config import Config
 from app.models import Container, ContainerCVE, FeedStatus, utcnow
+from app.i18n import _
 
 FEED_NAME = "dockhand"
 MISSING_GRACE = timedelta(days=7)
@@ -91,7 +92,7 @@ def digest_from(value: Any, repo: str = "") -> str:
     for v in values:
         if not isinstance(v, str) or "sha256:" not in v:
             continue
-        ref, _, digest = v.rpartition("@")
+        ref, _sep, digest = v.rpartition("@")
         digest = digest if digest.startswith("sha256:") else v[v.index("sha256:"):]
         if not repo or not ref or ref == repo or ref.endswith("/" + repo) or repo.endswith("/" + ref):
             return digest
@@ -104,10 +105,10 @@ def canonical_ref(ref: str) -> str:
     ref = ref.split("@", 1)[0].strip()
     if not ref or ref.startswith("sha256:"):
         return ""
-    first, _, rest = ref.partition("/")
+    first, _sep, rest = ref.partition("/")
     if not rest or ("." not in first and ":" not in first and first != "localhost"):
         ref = f"docker.io/{ref}"
-        first, _, rest = ref.partition("/")
+        first, _sep, rest = ref.partition("/")
     if first in ("index.docker.io", "registry-1.docker.io"):
         first, ref = "docker.io", f"docker.io/{rest}"
     if first == "docker.io" and "/" not in rest:
@@ -159,15 +160,15 @@ def _get(c: httpx.Client, path: str, params: dict | None = None) -> Any:
     try:
         resp = c.get(path, params=params)
     except httpx.HTTPError as exc:
-        raise DockhandError(f"Dockhand nicht erreichbar: {exc}") from exc
+        raise DockhandError(_("Dockhand nicht erreichbar: {error}").format(error=exc)) from exc
     if resp.status_code in (401, 403):
-        raise DockhandError(f"HTTP {resp.status_code} bei {path}: Token ungültig oder ohne Rechte")
+        raise DockhandError(_("HTTP {code} bei {path}: Token ungültig oder ohne Rechte").format(code=resp.status_code, path=path))
     if not resp.is_success:
-        raise DockhandError(f"HTTP {resp.status_code} bei {path}: {resp.text[:200]}")
+        raise DockhandError(_("HTTP {code} bei {path}: {text}").format(code=resp.status_code, path=path, text=resp.text[:200]))
     try:
         return resp.json()
     except ValueError as exc:
-        raise DockhandError(f"Keine JSON-Antwort von {path} – stimmt MONI_DOCKHAND_URL?") from exc
+        raise DockhandError(_("Keine JSON-Antwort von {path} – stimmt MONI_DOCKHAND_URL?").format(path=path)) from exc
 
 
 def fetch_env(c: httpx.Client, env_id: str) -> tuple[list[dict], list[dict], list[dict], str]:
@@ -233,9 +234,11 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
             session.add(row)
         cid = str(pick(raw, "id", "Id", "containerId"))
         p = pend_by_id.get(cid) or pend_by_name.get(name)
-        prev_image, was_update = row.image, bool(row.has_update)
+        prev_image, was_update, prev_digest = row.image, bool(row.has_update), row.current_digest
         row.env_name = env_name
         row.image = str(pick(raw, "image", "Image", "imageName", "imageRef") or (pick(p, "image", "imageName") if p else ""))
+        if prev_image and row.image != prev_image:
+            row.scanned_at = None  # anderes Image (z. B. jetzt aus einer Registry) → gleich neu scannen
         row.state = str(pick(raw, "state", "State", "status", "Status"))[:32]
         row.image_id = str(pick(raw, "imageId", "ImageID", "image_id"))
         row.last_seen_at = now
@@ -259,12 +262,17 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
             current = row.current_digest  # per Tag-Scan gelernt, Image unverändert
         else:  # unbekannt – oder das Update wurde eingespielt: beim nächsten Scan neu lernen
             row.current_digest, row.digest_source = "", ""
+        if (prev_digest and current and current != prev_digest) or (was_update and not p):
+            # Anderes Image läuft (Update eingespielt, eigenes Image neu gebaut): sofort neu scannen,
+            # statt die Lücken des alten Images bis zum nächsten regulären Scan stehen zu lassen
+            row.scanned_at = None
         if p:
             new = digest_from(pick(p, "newDigest", "latestDigest", "newImageDigest", "remoteDigest", "newerVersion",
                                    "registryDigest", default=""), repo)
             has_update = not (new and current and new == current)
             if has_update and (not row.has_update or (new and new != row.new_digest)):
                 row.update_seen_at = now  # neues Image entdeckt
+                row.scanned_at = None  # gleich vergleichen, nicht erst im nächsten Scan-Fenster
             row.has_update = has_update
             row.new_digest = new
         else:
@@ -307,15 +315,29 @@ def _store_cves(container: Container, fixed: list[dict], added: list[dict], rema
     container.cves = rows
 
 
-def scan_container(session: Session, cfg: Config, container: Container) -> bool:
+# Unveränderte fremde Images: neue Lücken zählen erst, wenn ein neues Image sie behebt – wöchentlich
+# reicht. Eigene Images (watch_all) bei jeder Abfrage, weil dort jede neue Lücke zählt; dank des
+# Trivy-Caches (Schichten bereits analysiert) kostet das kaum mehr als ein Abgleich.
+OTHER_RESCAN = timedelta(days=7)
+
+
+def own_rescan(session: Session) -> timedelta:
+    """Abstand für eigene Images: das Abfrage-Intervall (etwas kürzer, damit jede Abfrage scannt)."""
+    from app.settings import load_settings
+
+    return timedelta(hours=load_settings(session).schedule.poll_interval_hours) - timedelta(minutes=30)
+
+
+def scan_container(session: Session, cfg: Config, container: Container, own_age: timedelta | None = None) -> bool:
     """Image(s) des Containers scannen bzw. aus dem Cache bewerten. False = nichts zu scannen."""
+    own_age = own_age or own_rescan(session)
     repo = container.repo
     if container.has_update:
         new_ref = f"{repo}@{container.new_digest}" if container.new_digest else container.image
         new = trivy.scan(session, cfg, new_ref, timedelta(days=30) if container.new_digest else timedelta(hours=20))
         if not container.current_digest:
-            container.scan_error = ("Digest des laufenden Images unbekannt – Vergleich nicht möglich. "
-                                    "Angezeigt wird nur, was im neuen Image offen bleibt.")
+            container.scan_error = _("Digest des laufenden Images unbekannt – Vergleich nicht möglich. "
+                                     "Angezeigt wird nur, was im neuen Image offen bleibt.")
             _store_cves(container, [], [], new.vulns if not new.error else [])
         else:
             old = trivy.scan(session, cfg, f"{repo}@{container.current_digest}", timedelta(days=30))
@@ -330,23 +352,23 @@ def scan_container(session: Session, cfg: Config, container: Container) -> bool:
                     _store_cves(container, *trivy.compare(old.vulns, new.vulns))
                     container.new_digest = container.new_digest or new.digest
     elif container.current_digest and container.digest_source == "api":
-        # Eigene Images täglich (neue CVEs in unveränderten Abhängigkeiten), sonst wöchentlich
+        # Eigene Images bei jeder Abfrage (neue CVEs in unveränderten Abhängigkeiten), sonst wöchentlich
         cur = trivy.scan(session, cfg, f"{repo}@{container.current_digest}",
-                         timedelta(hours=20) if container.watch_all else timedelta(days=7))
+                         own_age if container.watch_all else OTHER_RESCAN)
         container.scan_error = cur.error
         if not cur.error:
             _store_cves(container, [], [], cur.vulns)
     elif canonical_ref(container.image):
         # Kein Update gemeldet → der Tag zeigt auf das laufende Image. Digest dabei merken,
         # damit beim nächsten Update alt gegen neu verglichen werden kann.
-        cur = trivy.scan(session, cfg, container.image, timedelta(hours=20) if container.watch_all else timedelta(days=3))
+        cur = trivy.scan(session, cfg, container.image, own_age if container.watch_all else timedelta(days=3))
         container.scan_error = cur.error
         if not cur.error:
             if cur.digest:
                 container.current_digest, container.digest_source = cur.digest, "tag"
             _store_cves(container, [], [], cur.vulns)
     else:
-        container.scan_error = "Weder Digest noch Tag des laufenden Images bekannt – kein Scan."
+        container.scan_error = _("Weder Digest noch Tag des laufenden Images bekannt – kein Scan.")
         return False
     container.scanned_at = utcnow()
     session.commit()
@@ -356,7 +378,7 @@ def scan_container(session: Session, cfg: Config, container: Container) -> bool:
 def poll(session: Session, cfg: Config) -> list[str]:
     """Dockhand abfragen und fällige Images scannen. Gibt Fehlermeldungen zurück."""
     if not cfg.dockhand_configured:
-        return ["Dockhand ist nicht konfiguriert"]
+        return [_("Dockhand ist nicht konfiguriert")]
     errors = _poll(session, cfg)
     status = session.get(FeedStatus, FEED_NAME) or FeedStatus(name=FEED_NAME)
     session.add(status)
@@ -394,16 +416,20 @@ def _poll(session: Session, cfg: Config) -> list[str]:
 
     # Scans: Container mit Update zuerst, dann eigene Images, dann die übrigen (öffentlichere Stufe zuerst)
     budget = cfg.scans_per_run
+    own_age = own_rescan(session)
     todo = session.scalars(select(Container).where(Container.missing_since.is_(None))
                            .order_by(Container.has_update.desc(), Container.watch_all.desc(),
                                      Container.stage, Container.name)).all()
     for container in todo:
         if budget <= 0:
             break
-        fresh = container.scanned_at and utcnow() - container.scanned_at < timedelta(
-            hours=20 if container.has_update or container.watch_all else 24 * 7)
-        if fresh and not container.scan_error:  # Fehler (z. B. fehlender Registry-Zugang) beim nächsten Lauf neu
+        window = own_age if container.watch_all else timedelta(hours=20) if container.has_update else OTHER_RESCAN
+        fresh = container.scanned_at and utcnow() - container.scanned_at < window
+        # Fehler (z. B. fehlender Registry-Zugang) beim nächsten Lauf neu – außer bei nur lokal
+        # gebauten Images: die bleiben unauffindbar, bis sich das Image ändert
+        retry = container.scan_error and not container.scan_error.startswith(trivy.LOCAL_ONLY_MARKERS)
+        if fresh and not retry:
             continue
-        if scan_container(session, cfg, container):
+        if scan_container(session, cfg, container, own_age):
             budget -= 2 if container.has_update else 1
     return errors

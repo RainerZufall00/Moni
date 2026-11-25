@@ -234,6 +234,6 @@ def test_guests_listed_and_matched(pve_cfg, client):
     assert 'href="/systeme/neu?name=pihole"' in detail and "Push-Script nur für Debian" in detail
     r = client.post(f"/systeme/{pve_id}/gast", data={"key": "pve/201", "system": "ignore"})
     assert "bewusst nicht überwacht" in r.text
-    assert "1 Proxmox-Gäste werden nicht überwacht" in client.get("/systeme").text
+    assert "1 Proxmox-Gast wird nicht überwacht" in client.get("/systeme").text
     assert 'value="pihole"' in client.get("/systeme/neu?name=pihole").text
     assert client.post(f"/systeme/{pve_id}/gast", data={"key": "pve/999", "system": "ignore"}).status_code == 400

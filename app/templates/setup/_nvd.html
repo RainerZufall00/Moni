@@ -2,30 +2,30 @@
 {% from "_setup_macros.html" import step, secret, check_step %}
 <div class="setup-needs">
   <div>
-    <h2 class="needs-title">Das brauchst du</h2>
+    <h2 class="needs-title">{{ _("Das brauchst du") }}</h2>
     <ul class="needs">
-      <li>Eine E-Mail-Adresse – der Key ist kostenlos</li>
+      <li>{{ _("Eine E-Mail-Adresse – der Key ist kostenlos") }}</li>
     </ul>
   </div>
   <div>
-    <h2 class="needs-title">Wozu</h2>
+    <h2 class="needs-title">{{ _("Wozu") }}</h2>
     <ul class="needs">
-      <li>Moni holt die CVSS-Bewertung jeder CVE bei der NVD</li>
-      <li>Ohne Key erlaubt die NVD 5 Abfragen je 30 Sekunden, mit Key 50 – die erste Bewertung ist so etwa zehnmal schneller</li>
+      <li>{{ _("Moni holt die CVSS-Bewertung jeder CVE bei der NVD") }}</li>
+      <li>{{ _("Ohne Key erlaubt die NVD 5 Abfragen je 30 Sekunden, mit Key 50 – die erste Bewertung ist so etwa zehnmal schneller") }}</li>
     </ul>
   </div>
 </div>
 <ol class="steps">
-  {% call step(1, "Key beantragen") %}
-  <p>Auf der NVD-Seite Organisation (z. B. „privat“) und E-Mail eintragen. Die NVD schickt eine Mail mit einem Link – erst der Klick darauf zeigt und aktiviert den Key.</p>
+  {% call step(1, _("Key beantragen")) %}
+  <p>{{ _("Auf der NVD-Seite Organisation (z. B. „privat“) und E-Mail eintragen. Die NVD schickt eine Mail mit einem Link – erst der Klick darauf zeigt und aktiviert den Key.") }}</p>
   <div class="btn-row">
-    <a class="btn" href="https://nvd.nist.gov/developers/request-an-api-key" target="_blank" rel="noopener noreferrer">{{ icon("external-link", 16) }} Key bei der NVD anfordern</a>
+    <a class="btn" href="https://nvd.nist.gov/developers/request-an-api-key" target="_blank" rel="noopener noreferrer">{{ icon("external-link", 16) }} {{ _("Key bei der NVD anfordern") }}</a>
   </div>
   {% endcall %}
 
-  {% call step(2, "Key eintragen") %}
-  {{ secret("general", "nvd_api_key", "NVD-API-Key", conn.nvd_api_key, env.nvd_api_key, "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx") }}
+  {% call step(2, _("Key eintragen")) %}
+  {{ secret("general", "nvd_api_key", _("NVD-API-Key"), conn.nvd_api_key, env.nvd_api_key, "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx") }}
   {% endcall %}
 
-  {{ check_step(3, "Key prüfen") }}
+  {{ check_step(3, _("Key prüfen")) }}
 </ol>

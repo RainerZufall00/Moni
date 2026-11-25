@@ -15,7 +15,7 @@
             <span class="setup-detail{% if i.status.state == 'error' %} text-crit{% endif %}">
               {%- if i.status.detail %}{{ i.status.detail }}{% else %}{{ i.desc }}{% endif -%}
               {%- if i.status.last and i.status.state == "ok" %} · {{ i.status.last | ago }}{% endif -%}
-              {%- if i.status.via_env %} · Umgebung{% endif -%}
+              {%- if i.status.via_env %} · {{ _("Umgebung") }}{% endif -%}
             </span>
           </span>
           {{ pill(i.status) }}

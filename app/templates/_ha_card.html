@@ -4,17 +4,17 @@
     <div class="stack-xs">
       <h2>Home Assistant</h2>
       {% if ha_configured %}
-        <span class="muted small">{{ ha_url }}{% if ha_host and ha_host.last_seen_at %} · abgefragt {{ ha_host.last_seen_at | ago }}{% endif %}{% if ha_feed and ha_feed.entries %} · {{ ha_feed.entries }} Sicherheitshinweise (Stand {{ ha_feed.updated_at | local_dt }}){% endif %}</span>
+        <span class="muted small">{{ ha_url }}{% if ha_host and ha_host.last_seen_at %} · {{ _('abgefragt %(when)s', when=ha_host.last_seen_at | ago) }}{% endif %}{% if ha_feed and ha_feed.entries %} · {{ _('%(n)s Sicherheitshinweise (Stand %(when)s)', n=ha_feed.entries, when=ha_feed.updated_at | local_dt) }}{% endif %}</span>
         {% if ha_host and ha_host.poll_error %}<span class="text-crit small">{{ ha_host.poll_error }}</span>{% endif %}
-        {% if ha_feed and ha_feed.error %}<span class="text-med small">Hinweise: {{ ha_feed.error }}</span>{% endif %}
-        {% if polled and not poll_errors %}<span class="text-ok small" role="status">Abfrage erfolgreich</span>{% endif %}
+        {% if ha_feed and ha_feed.error %}<span class="text-med small">{{ _("Hinweise:") }} {{ ha_feed.error }}</span>{% endif %}
+        {% if polled and not poll_errors %}<span class="text-ok small" role="status">{{ _("Abfrage erfolgreich") }}</span>{% endif %}
       {% else %}
-        <span class="muted small">Nicht eingerichtet · <a href="/einrichtung/homeassistant">Jetzt einrichten – mit Anleitung</a></span>
+        <span class="muted small">{{ _("Nicht eingerichtet") }} · <a href="/einrichtung/homeassistant">{{ _("Jetzt einrichten – mit Anleitung") }}</a></span>
       {% endif %}
     </div>
     {% if ha_configured %}
     <button type="button" class="btn" hx-post="/systeme/homeassistant" hx-target="#ha-card" hx-swap="outerHTML" hx-disabled-elt="this">
-      {{ icon("refresh", 16) }} Jetzt abfragen
+      {{ icon("refresh", 16) }} {{ _("Jetzt abfragen") }}
     </button>
     {% endif %}
   </div>

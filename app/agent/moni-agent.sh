@@ -4,16 +4,22 @@
 # Konfiguration: /etc/moni-agent.conf (MONI_URL, MONI_TOKEN, MONI_APT_UPDATE)
 #
 #   moni-agent            einmal melden (läuft sonst über moni-agent.timer)
-#   moni-agent update     neueste Version von Moni holen (Konfiguration bleibt)
-#   moni-agent uninstall  Agent, Timer und Konfiguration entfernen
+#   moni-agent update <sha256>  neueste Version von Moni holen (Konfiguration bleibt);
+#                         die Prüfsumme steht in der Moni-Oberfläche beim Host
+#   moni-agent uninstall  Agent, Timer, apt-Hook und Konfiguration entfernen
+#
+# Nach jedem apt-/dpkg-Lauf (auch unattended-upgrades) meldet sich der Agent über einen
+# apt-Hook zwei Minuten später von selbst, damit eingespielte Updates in Moni gleich als
+# erledigt erscheinen. Abschalten: MONI_APT_HOOK=0 in /etc/moni-agent.conf.
 set -eu
 
-AGENT_VERSION=2
+AGENT_VERSION=4
 CONF=/etc/moni-agent.conf
+APT_HOOK=/etc/apt/apt.conf.d/99moni-agent
 
 if [ "${1:-}" = "uninstall" ]; then
     systemctl disable --now moni-agent.timer 2>/dev/null || true
-    rm -f /etc/systemd/system/moni-agent.service /etc/systemd/system/moni-agent.timer "$CONF"
+    rm -f /etc/systemd/system/moni-agent.service /etc/systemd/system/moni-agent.timer "$CONF" "$APT_HOOK"
     systemctl daemon-reload 2>/dev/null || true
     rm -f /usr/local/sbin/moni-agent
     echo "moni-agent entfernt."
@@ -26,13 +32,34 @@ fi
 : "${MONI_URL:?MONI_URL fehlt in $CONF}"
 : "${MONI_TOKEN:?MONI_TOKEN fehlt in $CONF}"
 
+# apt-Hook anlegen (einmalig). Klappt nur bei Aufruf von Hand bzw. bei Installation und
+# Update – der Timer-Dienst läuft mit ProtectSystem=full und darf /etc nicht ändern.
+if [ "${MONI_APT_HOOK:-1}" = "1" ] && [ ! -e "$APT_HOOK" ] && [ -w /etc/apt/apt.conf.d ] \
+        && command -v systemd-run >/dev/null 2>&1; then
+    printf '%s\n' \
+        '// moni-agent: nach apt-/dpkg-Läufen den neuen Stand an Moni melden (2 min später, im Hintergrund)' \
+        'DPkg::Post-Invoke { "if [ -x /usr/local/sbin/moni-agent ] && command -v systemd-run >/dev/null 2>&1; then systemd-run --quiet --no-block --unit=moni-agent-after-apt --on-active=120 --timer-property=RemainAfterElapse=no /bin/systemctl start --no-block moni-agent.service >/dev/null 2>&1 || true; fi"; };' \
+        >"$APT_HOOK"
+    chmod 0644 "$APT_HOOK"
+elif [ "${MONI_APT_HOOK:-1}" = "0" ] && [ -w /etc/apt/apt.conf.d ]; then
+    rm -f "$APT_HOOK"
+fi
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
 umask 077
 
 if [ "${1:-}" = "update" ]; then
-    # Nur von Hand aufgerufen: Moni kann den Agent nie von sich aus austauschen
+    # Nur von Hand aufgerufen: Moni kann den Agent nie von sich aus austauschen. Das neue Script
+    # läuft als root – deshalb Pflicht: die Prüfsumme aus der Moni-Oberfläche (HTTPS). So kann
+    # niemand im Netz dazwischen (z. B. bei http://) ein anderes Script unterschieben.
+    expected="${2:-}"
+    printf '%s' "$expected" | grep -Eq '^[0-9a-f]{64}$' \
+        || { echo "moni-agent: Aufruf: moni-agent update <sha256> (Prüfsumme aus der Moni-Oberfläche)" >&2; exit 1; }
     curl -fsS --max-time 60 "${MONI_URL%/}/agent/moni-agent.sh" >"$tmp/new"
+    actual=$(sha256sum "$tmp/new" | cut -d ' ' -f 1)
+    [ "$actual" = "$expected" ] \
+        || { echo "moni-agent: Prüfsumme stimmt nicht – Script NICHT installiert (erwartet $expected, erhalten $actual)" >&2; exit 1; }
     head -n 2 "$tmp/new" | grep -q "moni-agent" || { echo "moni-agent: unerwartete Antwort von $MONI_URL" >&2; exit 1; }
     sh -n "$tmp/new" || { echo "moni-agent: heruntergeladenes Script fehlerhaft" >&2; exit 1; }
     install -m 0755 "$tmp/new" /usr/local/sbin/moni-agent

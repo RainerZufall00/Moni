@@ -1,17 +1,19 @@
 #!/bin/sh
-# Installiert moni-agent mit systemd-Timer. Aufruf (als root):
-#   curl -fsSL __MONI_URL__/agent/install.sh | MONI_TOKEN=mn_... sh
-# Optional: MONI_URL (Adresse, über die dieser Host Moni erreicht),
-#           MONI_INTERVAL (Stunden, Standard __INTERVAL__), MONI_APT_UPDATE=0
+# Installiert moni-agent mit systemd-Timer. Den fertigen Befehl (Download, Prüfsumme, Start als
+# root) zeigt Moni beim Anlegen des Hosts an. Von Hand:
+#   MONI_URL=https://moni.example.org MONI_TOKEN=mn_... sh install.sh
+# MONI_URL: Adresse, über die dieser Host Moni erreicht (Pflicht)
+# Optional: MONI_INTERVAL (Stunden, Standard __INTERVAL__), MONI_APT_UPDATE=0
 set -eu
 
-MONI_URL="${MONI_URL:-__MONI_URL__}"
+MONI_URL="${MONI_URL:-}"
 MONI_INTERVAL="${MONI_INTERVAL:-__INTERVAL__}"
 MONI_APT_UPDATE="${MONI_APT_UPDATE:-1}"
 
 fail() { echo "Fehler: $*" >&2; exit 1; }
 
 [ "$(id -u)" = "0" ] || fail "bitte als root ausführen (sudo)"
+[ -n "$MONI_URL" ] || fail "MONI_URL fehlt (Adresse, unter der dieser Host Moni erreicht)"
 [ -n "${MONI_TOKEN:-}" ] || fail "MONI_TOKEN fehlt"
 case "$MONI_TOKEN" in mn_*) ;; *) fail "MONI_TOKEN sieht nicht wie ein Moni-Token aus" ;; esac
 case "$MONI_TOKEN" in *[!A-Za-z0-9_-]*) fail "MONI_TOKEN enthält ungültige Zeichen" ;; esac
@@ -23,6 +25,7 @@ command -v curl >/dev/null 2>&1 || fail "curl fehlt (apt-get install curl)"
 command -v systemctl >/dev/null 2>&1 || fail "systemd fehlt"
 
 echo "Installiere moni-agent (Meldung an $MONI_URL alle ${MONI_INTERVAL} h) …"
+case "$MONI_URL" in http://*) echo "Hinweis: $MONI_URL ist unverschlüsselt – Token und Paketliste gehen im Klartext übers Netz (nur im LAN oder durch einen Tunnel nutzen)." >&2 ;; esac
 
 install -d -m 0755 /usr/local/sbin
 cat >/usr/local/sbin/moni-agent <<'MONI_AGENT_EOF'

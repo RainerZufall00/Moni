@@ -2,47 +2,47 @@
 {% set h = conn.homeassistant %}
 <div class="setup-needs">
   <div>
-    <h2 class="needs-title">Das brauchst du</h2>
+    <h2 class="needs-title">{{ _("Das brauchst du") }}</h2>
     <ul class="needs">
-      <li>Einen Administrator-Zugang zu Home Assistant</li>
-      <li>Die Adresse im LAN, z. B. <code>http://192.168.33.40:8123</code></li>
+      <li>{{ _("Einen Administrator-Zugang zu Home Assistant") }}</li>
+      <li>{% trans %}Die Adresse im LAN, z. B. <code>http://192.168.33.40:8123</code>{% endtrans %}</li>
     </ul>
   </div>
   <div>
-    <h2 class="needs-title">Das liest Moni</h2>
+    <h2 class="needs-title">{{ _("Das liest Moni") }}</h2>
     <ul class="needs">
-      <li>Versionen und Updates von Core, Supervisor, OS und Add-ons</li>
-      <li>Sicherheitsmeldungen zu Home Assistant – kein Zugriff auf die VM, kein SSH</li>
+      <li>{{ _("Versionen und Updates von Core, Supervisor, OS und Add-ons") }}</li>
+      <li>{{ _("Sicherheitsmeldungen zu Home Assistant – kein Zugriff auf die VM, kein SSH") }}</li>
     </ul>
   </div>
 </div>
 <ol class="steps">
-  {% call step(1, "Eigenen Benutzer für Moni anlegen") %}
+  {% call step(1, _("Eigenen Benutzer für Moni anlegen")) %}
   <ol class="howto">
-    <li>In Home Assistant: <strong>Einstellungen → Personen → Person hinzufügen</strong></li>
-    <li>Name <code>Moni</code>, „Darf sich anmelden“ einschalten, Benutzername <code>moni</code> und ein Passwort vergeben</li>
-    <li>„Darf sich nur aus dem lokalen Netzwerk anmelden“ einschalten</li>
-    <li>„Administrator“ einschalten – nur dann sieht Moni die Supervisor- und OS-Updates. Moni liest trotzdem nur.</li>
+    <li>{% trans %}In Home Assistant: <strong>Einstellungen → Personen → Person hinzufügen</strong>{% endtrans %}</li>
+    <li>{% trans %}Name <code>Moni</code>, „Darf sich anmelden“ einschalten, Benutzername <code>moni</code> und ein Passwort vergeben{% endtrans %}</li>
+    <li>{{ _("„Darf sich nur aus dem lokalen Netzwerk anmelden“ einschalten") }}</li>
+    <li>{{ _("„Administrator“ einschalten – nur dann sieht Moni die Supervisor- und OS-Updates. Moni liest trotzdem nur.") }}</li>
   </ol>
   {% endcall %}
 
-  {% call step(2, "Zugriffstoken erzeugen") %}
+  {% call step(2, _("Zugriffstoken erzeugen")) %}
   <ol class="howto">
-    <li>In einem privaten Browserfenster als <code>moni</code> anmelden</li>
-    <li>Unten links auf den Namen klicken (Profil) → Reiter <strong>Sicherheit</strong></li>
-    <li>Ganz unten bei <strong>Langlebige Zugriffstoken</strong> auf „Token erstellen“, Name <code>Moni</code></li>
-    <li>Den Token kopieren – er wird nur einmal angezeigt</li>
+    <li>{% trans %}In einem privaten Browserfenster als <code>moni</code> anmelden{% endtrans %}</li>
+    <li>{% trans %}Unten links auf den Namen klicken (Profil) → Reiter <strong>Sicherheit</strong>{% endtrans %}</li>
+    <li>{% trans %}Ganz unten bei <strong>Langlebige Zugriffstoken</strong> auf „Token erstellen“, Name <code>Moni</code>{% endtrans %}</li>
+    <li>{{ _("Den Token kopieren – er wird nur einmal angezeigt") }}</li>
   </ol>
   {% endcall %}
 
-  {% call step(3, "Adresse und Token eintragen") %}
-  {{ text("homeassistant", "url", "Adresse im LAN", h.url, env.ha_url, "http://192.168.33.40:8123", "url",
-          hint="Nicht die Pangolin-Adresse – deren Anmeldung würde die API-Aufrufe abfangen.") }}
-  {{ secret("homeassistant", "token", "Zugriffstoken", h.token, env.ha_token, "eyJhbGciOi…") }}
-  {{ verify("homeassistant", h, env.ha_verify_tls, "Nur bei https relevant.") }}
+  {% call step(3, _("Adresse und Token eintragen")) %}
+  {{ text("homeassistant", "url", _("Adresse im LAN"), h.url, env.ha_url, "http://192.168.33.40:8123", "url",
+          hint=_("Nicht die Pangolin-Adresse – deren Anmeldung würde die API-Aufrufe abfangen.")) }}
+  {{ secret("homeassistant", "token", _("Zugriffstoken"), h.token, env.ha_token, "eyJhbGciOi…") }}
+  {{ verify("homeassistant", h, env.ha_verify_tls, _("Nur bei https relevant.")) }}
   {% endcall %}
 
   {% call check_step(4) %}
-  <p class="muted small">Moni speichert die Angaben, fragt Home Assistant einmal ab und legt es als System an.</p>
+  <p class="muted small">{{ _("Moni speichert die Angaben, fragt Home Assistant einmal ab und legt es als System an.") }}</p>
   {% endcall %}
 </ol>

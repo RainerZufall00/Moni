@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, SecretStr, field_validator
 from sqlalchemy.orm import Session
 
 from app import secretbox
+from app.i18n import _, ngettext
 from app.config import Config
 from app.models import SettingRow
 
@@ -31,7 +32,7 @@ _URL_RE = re.compile(r"^https?://[A-Za-z0-9.\-_:\[\]/]+$")
 def _url(v: str) -> str:
     v = (v or "").strip().rstrip("/")
     if v and not _URL_RE.match(v):
-        raise ValueError("Adresse mit http:// oder https:// angeben, z. B. https://192.168.33.10:8006")
+        raise ValueError(_("Adresse mit http:// oder https:// angeben, z. B. https://192.168.33.10:8006"))
     return v
 
 
@@ -81,7 +82,7 @@ class Registry(BaseModel):
         v = v.strip().lower().removeprefix("https://").removeprefix("http://").split("/", 1)[0]
         v = {"index.docker.io": "docker.io", "registry-1.docker.io": "docker.io", "hub.docker.com": "docker.io"}.get(v, v)
         if not _HOST_RE.match(v):
-            raise ValueError("Registry: nur der Hostname, z. B. ghcr.io")
+            raise ValueError(_("Registry: nur der Hostname, z. B. ghcr.io"))
         return v
 
 
@@ -186,7 +187,21 @@ def overrides(conn: Connections) -> dict[str, Any]:
 
 
 def effective_config(session: Session, base: Config) -> Config:
-    o = overrides(load(session, base))
+    conn = load(session, base)
+    o = overrides(conn)
+    # Weicht die Adresse aus der Oberfläche von der aus der Umgebung ab, gelten die
+    # Zugangsdaten aus der Umgebung (Docker-Secrets) nicht für sie.
+    for section, names in CREDENTIALS.items():
+        src = getattr(conn, section)
+        if src.url and _norm(src.url) != _env_url(base, section):
+            for name in names:
+                if not getattr(src, name):
+                    o[f"{ENV_PREFIX[section]}_{name}"] = SecretStr("")
+    from app.settings import load_settings
+
+    ntfy_url = _norm(load_settings(session).ntfy.url)
+    if ntfy_url and ntfy_url != _norm(base.ntfy_url) and not conn.ntfy_token:
+        o["ntfy_token"] = SecretStr("")
     if "registry_auth" in o:  # Umgebung + Oberfläche zusammenführen, Oberfläche gewinnt
         o["registry_auth"] = SecretStr(json.dumps({**base.registry_credentials(), **o["registry_auth"]}))
     return base.model_copy(update=o)
@@ -206,9 +221,36 @@ FIELDS = {
 SECRETS = {"token", "ca", "password", "ntfy_token", "nvd_api_key"}
 
 
-def apply_form(conn: Connections, section: str, form) -> Connections:
+# Zugangsdaten gehören zu genau einer Adresse. Ändert sich die Adresse, werden sie nicht
+# mitgenommen – sonst könnte jeder Angemeldete die Adresse auf einen eigenen Server stellen
+# und sich die gespeicherten Tokens/Passwörter schicken lassen.
+CREDENTIALS = {"proxmox": ("token",), "homeassistant": ("token",), "synology": ("password",),
+               "dockhand": ("token",)}
+ENV_PREFIX = {"proxmox": "proxmox", "homeassistant": "ha", "synology": "synology", "dockhand": "dockhand"}
+
+
+def _norm(url: str | None) -> str:
+    return (url or "").strip().rstrip("/")
+
+
+def _env_url(base: Config | None, section: str) -> str:
+    return _norm(getattr(base, f"{ENV_PREFIX[section]}_url", "")) if base is not None else ""
+
+
+def url_moved(conn: Connections, section: str, form, base: Config | None = None) -> bool:
+    """Ändert das Formular die wirksame Adresse einer Quelle, für die schon eine Adresse galt?"""
+    key = f"{section}.url"
+    if section not in CREDENTIALS or key not in form:
+        return False
+    before = _norm(getattr(conn, section).url) or _env_url(base, section)
+    after = _norm(str(form.get(key, ""))) or _env_url(base, section)
+    return bool(before) and after != before
+
+
+def apply_form(conn: Connections, section: str, form, base: Config | None = None) -> Connections:
     """Formular eines Abschnitts übernehmen. Leere Geheimnis-Felder behalten den alten Wert,
-    außer „löschen“ ist angehakt."""
+    außer „löschen“ ist angehakt – oder die Adresse ändert sich (dann neu eintragen)."""
+    moved = url_moved(conn, section, form, base)
     data = conn.model_dump()
     target = data if section == "general" else data[section]
     for name in FIELDS[section]:
@@ -228,6 +270,10 @@ def apply_form(conn: Connections, section: str, form) -> Connections:
             target[name] = int(value) if value.isdigit() else None
         else:
             target[name] = str(form.get(key, "")).strip()
+    if moved:
+        for name in CREDENTIALS[section]:
+            if not str(form.get(f"{section}.{name}", "")).strip():
+                target[name] = ""
     return Connections.model_validate(data)
 
 
@@ -241,89 +287,90 @@ def check(section: str, cfg: Config) -> tuple[bool, str]:
     try:
         if section == "proxmox":
             if not cfg.proxmox_configured:
-                return False, "Adresse und Token fehlen"
+                return False, _("Adresse und Token fehlen")
             from app import proxmox
 
             with proxmox.client(cfg, timeout=CHECK_TIMEOUT) as c:
                 nodes = proxmox._get(c, "/nodes") or []
-            return True, f"Verbunden – {len(nodes)} Knoten"
+            return True, _("Verbunden") + " – " + ngettext("{n} Knoten", "{n} Knoten", len(nodes)).format(n=len(nodes))
         if section == "homeassistant":
             if not cfg.ha_configured:
-                return False, "Adresse und Token fehlen"
+                return False, _("Adresse und Token fehlen")
             from app import homeassistant
 
             state = homeassistant.fetch(cfg, timeout=CHECK_TIMEOUT)
             seen = {u["component"] for u in state.updates}
             missing = [n for n, k in (("Supervisor", "supervisor"), ("OS", "os")) if k not in seen]
-            msg = f"Verbunden – Home Assistant {state.core_version}, {len(state.updates)} Update-Einträge"
+            msg = _("Verbunden") + " – " + _("Home Assistant {version}, {n} Update-Einträge").format(
+                version=state.core_version, n=len(state.updates))
             if missing:
-                msg += f" (nicht sichtbar: {', '.join(missing)} – ggf. Admin-Rechte nötig)"
+                msg += " " + _("(nicht sichtbar: {what} – ggf. Admin-Rechte nötig)").format(what=", ".join(missing))
             return True, msg
         if section == "synology":
             if not cfg.synology_configured:
-                return False, "Adresse, Benutzer und Passwort fehlen"
+                return False, _("Adresse, Benutzer und Passwort fehlen")
             from app import synology
 
             data = synology.fetch(cfg, timeout=CHECK_TIMEOUT)
-            return True, f"Verbunden – {data['info'].get('model', 'NAS')}, {data['info'].get('version_string', '')}".strip(", ")
+            return True, (_("Verbunden") + f" – {data['info'].get('model', 'NAS')}, {data['info'].get('version_string', '')}").strip(", ")
         if section == "dockhand":
             if not cfg.dockhand_configured:
-                return False, "Adresse und Token fehlen"
+                return False, _("Adresse und Token fehlen")
             from app import dockhand
 
             with dockhand.client(cfg, timeout=CHECK_TIMEOUT) as c:
                 envs = dockhand.as_list(dockhand._get(c, "/api/environments"), "environments")
-            return True, f"Verbunden – {len(envs)} Umgebung{'en' if len(envs) != 1 else ''}"
+            return True, _("Verbunden") + " – " + ngettext("{n} Umgebung", "{n} Umgebungen", len(envs)).format(n=len(envs))
         if section == "registries":
             creds = cfg.registry_credentials()
             if not creds:
-                return False, "Keine Registry eingetragen"
+                return False, _("Keine Registry eingetragen")
             results = [(host, *registry_login(host, auth)) for host, auth in creds.items()]
             failed = [f"{h}: {m}" for h, ok, m in results if not ok]
             if failed:
                 return False, "; ".join(failed)
-            return True, "Anmeldung erfolgreich bei " + ", ".join(h for h, _, _ in results)
+            return True, _("Anmeldung erfolgreich bei {hosts}").format(hosts=", ".join(r[0] for r in results))
         if section == "github":
             from app import repos
 
             if not cfg.github_token.get_secret_value():
-                return False, "Kein Token eingetragen"
+                return False, _("Kein Token eingetragen")
             available = repos.list_accessible(cfg.github_token.get_secret_value(), timeout=CHECK_TIMEOUT)
-            return True, f"Verbunden – {len(available)} Repositories lesbar"
+            return True, _("Verbunden") + " – " + _("{n} Repositories lesbar").format(n=len(available))
         if section == "nvd":
             key = cfg.nvd_api_key.get_secret_value()
             if not key:
-                return False, "Kein Key eingetragen"
+                return False, _("Kein Key eingetragen")
             resp = httpx.get("https://services.nvd.nist.gov/rest/json/cves/2.0",
                              params={"cveId": "CVE-2021-44228"}, headers={"apiKey": key}, timeout=CHECK_TIMEOUT)
             if resp.status_code in (401, 403, 404):
-                return False, f"HTTP {resp.status_code}: Die NVD lehnt den Key ab"
+                return False, _("HTTP {code}: Die NVD lehnt den Key ab").format(code=resp.status_code)
             resp.raise_for_status()
-            return True, "Key gültig – die NVD antwortet"
-        return True, "Gespeichert"
+            return True, _("Key gültig – die NVD antwortet")
+        return True, _("Gespeichert")
     except Exception as exc:  # noqa: BLE001 - jede Fehlermeldung anzeigen
         return False, str(exc)[:300]
 
 
 def registry_login(host: str, auth: str) -> tuple[bool, str]:
     """Anmeldung an einer Registry nach dem Docker-Registry-Protokoll prüfen (nur lesen)."""
-    user, _, token = auth.partition(":")
+    user, _sep, token = auth.partition(":")
     api = "registry-1.docker.io" if host == "docker.io" else host
     try:
         with httpx.Client(timeout=CHECK_TIMEOUT) as c:
             resp = c.get(f"https://{api}/v2/", auth=(user, token))
             if resp.status_code == 200:
-                return True, "angemeldet"
+                return True, _("angemeldet")
             challenge = resp.headers.get("www-authenticate", "")
             if resp.status_code != 401 or not challenge.lower().startswith("bearer"):
-                return False, f"HTTP {resp.status_code} – ist das eine Container-Registry?"
+                return False, _("HTTP {code} – ist das eine Container-Registry?").format(code=resp.status_code)
             params = dict(re.findall(r'(\w+)="([^"]*)"', challenge))
             realm = params.pop("realm", "")
             if not realm:
-                return False, "Registry nennt keinen Anmelde-Server"
+                return False, _("Registry nennt keinen Anmelde-Server")
             tok = c.get(realm, params={k: v for k, v in params.items() if k in ("service", "scope")}, auth=(user, token))
             if tok.status_code == 200:
-                return True, "angemeldet"
-            return False, f"HTTP {tok.status_code}: Benutzer oder Token abgelehnt"
+                return True, _("angemeldet")
+            return False, _("HTTP {code}: Benutzer oder Token abgelehnt").format(code=tok.status_code)
     except httpx.HTTPError as exc:
-        return False, f"nicht erreichbar ({exc})"
+        return False, _("nicht erreichbar ({error})").format(error=exc)

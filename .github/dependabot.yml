@@ -1,0 +1,27 @@
+# Abhängigkeiten sind überall fest gepinnt (uv.lock mit Hashes, Image-Digests, Action-Commits).
+# Dependabot schlägt Updates als Pull-Request vor; die CI prüft sie vor dem Merge.
+version: 2
+updates:
+  - package-ecosystem: uv          # pyproject.toml + uv.lock
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: docker      # Basis-Images im Dockerfile (Tag + Digest)
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]

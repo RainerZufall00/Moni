@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, page_head, empty_state %}
 {% block content %}
-{{ page_head("Container", (total ~ " Container · " ~ updates ~ " mit neuem Image") if total else "Dockhand-Umgebungen und Image-Vergleich mit Trivy") }}
+{{ page_head(_("Container"), _("%(total)s Container · %(updates)s mit neuem Image", total=total, updates=updates) if total else _("Dockhand-Umgebungen und Image-Vergleich mit Trivy")) }}
 {% with tab = "container" %}{% include "_software_tabs.html" %}{% endwith %}
 
 {% if unrated %}
 <section class="card card-pad callout" aria-labelledby="unrated-title">
-  <h2 id="unrated-title">{{ unrated }} Container noch nicht eingestuft</h2>
-  <p class="small">Wähle in der Spalte „Erreichbarkeit“, wie jeder Container über Pangolin erreichbar ist – davon hängt ab, welche Lücken sofort gepusht werden. Bis dahin rechnet Moni mit Stufe 3 (privat). Container mit Pangolin-Labels stuft Moni selbst ein.</p>
+  <h2 id="unrated-title">{{ ngettext("%(num)s Container noch nicht eingestuft", "%(num)s Container noch nicht eingestuft", unrated) }}</h2>
+  <p class="small">{{ _("Wähle in der Spalte „Erreichbarkeit“, wie jeder Container über Pangolin erreichbar ist – davon hängt ab, welche Lücken sofort gepusht werden. Bis dahin rechnet Moni mit Stufe 3 (privat). Container mit Pangolin-Labels stuft Moni selbst ein.") }}</p>
   <ul class="small stage-legend">
     {% for stage, label in stage_long.items() %}<li>{{ label }}</li>{% endfor %}
   </ul>
@@ -16,23 +16,23 @@
 
 {% for env, items in envs.items() %}
 <section class="card">
-  <div class="card-head"><h2>{{ env }}</h2><span class="muted">{{ items | length }} Container</span></div>
+  <div class="card-head"><h2>{{ env }}</h2><span class="muted">{{ ngettext("%(num)s Container", "%(num)s Container", items | length) }}</span></div>
   <div class="table-wrap">
     <table class="data data-cards">
       <thead>
-        <tr><th scope="col">Container</th><th scope="col">Image</th><th scope="col">Erreichbarkeit</th><th scope="col">Neues Image</th><th scope="col">Behebt</th><th scope="col">Neu</th><th scope="col">Offen</th><th scope="col">Scan</th></tr>
+        <tr><th scope="col">{{ _("Container") }}</th><th scope="col">{{ _("Image") }}</th><th scope="col">{{ _("Erreichbarkeit") }}</th><th scope="col">{{ _("Neues Image") }}</th><th scope="col">{{ _("Behebt") }}</th><th scope="col">{{ _("Neu") }}</th><th scope="col">{{ _("Offen") }}</th><th scope="col">{{ _("Scan") }}</th></tr>
       </thead>
       <tbody>
         {% for c, n in items %}
         <tr{% if c.has_update and n.fixed_critical %} class="row-sec"{% endif %}>
-          <td data-label="Container"><a class="strong" href="/container/{{ c.id }}">{{ c.name }}</a>{% if c.watch_all %} <span class="badge badge-info">eigenes Image</span>{% endif %}{% if c.missing_since %} <span class="badge badge-neutral" title="Wird nach 7 Tagen entfernt">fehlt seit {{ c.missing_since | ago }}</span>{% endif %}{% if c.state and c.state not in ("running", "Running") %} <span class="badge badge-neutral">{{ c.state }}</span>{% endif %}</td>
-          <td data-label="Image" class="mono small">{{ c.image }}</td>
-          <td data-label="Erreichbarkeit">{% include "_container_stage_cell.html" %}</td>
-          <td data-label="Neues Image">{% if c.has_update %}<span class="badge badge-high">verfügbar</span>{% else %}<span class="muted">–</span>{% endif %}</td>
-          <td data-label="Behebt">{% if c.has_update and n.fixed %}{% if n.fixed_critical %}<span class="badge badge-crit">{{ n.fixed_critical }} krit.</span> {% endif %}{% if n.fixed_high %}<span class="badge badge-high">{{ n.fixed_high }} hoch</span>{% endif %}{% elif c.has_update %}<span class="muted small">nichts Kritisches</span>{% else %}<span class="muted">–</span>{% endif %}</td>
-          <td data-label="Neu">{{ n.new or "–" }}</td>
-          <td data-label="Offen" title="Kritisch/hoch mit Fix upstream, aber ohne neues Image">{% if c.watch_all and n.open %}<span class="badge badge-{{ 'crit' if n.open_critical else 'high' }}">{{ n.open }} neu bauen</span>{% else %}{{ n.open or "–" }}{% endif %}</td>
-          <td data-label="Scan" class="small nowrap">{% if c.scan_error %}<span class="text-crit" title="{{ c.scan_error }}">Fehler</span>{% elif c.scanned_at %}<span class="muted">{{ c.scanned_at | ago }}</span>{% else %}<span class="muted">ausstehend</span>{% endif %}</td>
+          <td data-label="{{ _('Container') }}"><a class="strong" href="/container/{{ c.id }}">{{ c.name }}</a>{% if c.watch_all %} <span class="badge badge-info">{{ _("eigenes Image") }}</span>{% endif %}{% if c.missing_since %} <span class="badge badge-neutral" title="{{ _('Wird nach 7 Tagen entfernt') }}">{{ _("fehlt seit %(when)s", when=c.missing_since | ago) }}</span>{% endif %}{% if c.state and c.state not in ("running", "Running") %} <span class="badge badge-neutral">{{ c.state }}</span>{% endif %}</td>
+          <td data-label="{{ _('Image') }}" class="mono small">{{ c.image }}</td>
+          <td data-label="{{ _('Erreichbarkeit') }}">{% include "_container_stage_cell.html" %}</td>
+          <td data-label="{{ _('Neues Image') }}">{% if c.has_update %}<span class="badge badge-high">{{ _("verfügbar") }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td data-label="{{ _('Behebt') }}">{% if c.has_update and n.fixed %}{% if n.fixed_critical %}<span class="badge badge-crit">{{ _("%(n)s krit.", n=n.fixed_critical) }}</span> {% endif %}{% if n.fixed_high %}<span class="badge badge-high">{{ _("%(n)s hoch", n=n.fixed_high) }}</span>{% endif %}{% elif c.has_update %}<span class="muted small">{{ _("nichts Kritisches") }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td data-label="{{ _('Neu') }}">{{ n.new or "–" }}</td>
+          <td data-label="{{ _('Offen') }}" title="{{ _('Kritisch/hoch mit Fix upstream, aber ohne neues Image') }}">{% if c.watch_all and n.open %}<span class="badge badge-{{ 'crit' if n.open_critical else 'high' }}">{{ _('%(n)s neu bauen', n=n.open) }}</span>{% else %}{{ n.open or "–" }}{% endif %}</td>
+          <td data-label="{{ _('Scan') }}" class="small nowrap">{% if c.scan_error %}<span class="text-crit" title="{{ c.scan_error }}">{{ _("Fehler") }}</span>{% elif c.scanned_at %}<span class="muted">{{ c.scanned_at | ago }}</span>{% else %}<span class="muted">{{ _("ausstehend") }}</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -41,7 +41,7 @@
 </section>
 {% else %}
 <section class="card">
-  {{ empty_state("box", "Noch keine Container", "Sobald Dockhand angebunden ist, erscheinen hier alle Container seiner Umgebungen.") }}
+  {{ empty_state("box", _("Noch keine Container"), _("Sobald Dockhand angebunden ist, erscheinen hier alle Container seiner Umgebungen.")) }}
 </section>
 {% endfor %}
 

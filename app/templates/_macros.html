@@ -47,7 +47,7 @@
 
 {% macro priority_badge(p) -%}
 {%- set cls = {5: "crit", 4: "high", 3: "info", 2: "neutral", 1: "neutral"}[p] -%}
-<span class="badge badge-{{ cls }}">{{ {5: "dringend", 4: "hoch", 3: "normal", 2: "niedrig", 1: "minimal"}[p] }}</span>
+<span class="badge badge-{{ cls }}">{{ {5: _("dringend"), 4: _("hoch"), 3: _("normal"), 2: _("niedrig"), 1: _("minimal")}[p] }}</span>
 {%- endmacro %}
 
 {% macro empty_state(icon_name, title, text) -%}
@@ -59,7 +59,7 @@
 {%- endmacro %}
 
 {% macro cvss_badge(score) -%}
-{%- if score is none -%}<span class="muted small" title="Noch keine Bewertung in der NVD">–</span>
+{%- if score is none -%}<span class="muted small" title="{{ _('Noch keine Bewertung in der NVD') }}">–</span>
 {%- else -%}
 {%- set cls = "crit" if score >= 9 else ("high" if score >= 7 else ("med" if score >= 4 else "neutral")) -%}
 <span class="badge badge-{{ cls }} score">{{ "%.1f" | format(score) }}</span>
@@ -70,10 +70,10 @@
 {%- if epss is none -%}<span class="muted small">–</span>
 {%- else -%}
 {%- set pct = epss * 100 -%}
-<span class="epss" title="Wahrscheinlichkeit einer Ausnutzung in den nächsten 30 Tagen (FIRST EPSS)"><meter min="0" max="1" low="0.1" high="0.5" optimum="0" value="{{ epss }}" aria-hidden="true"></meter>{{ ("%.1f" | format(pct)).replace(".", ",") }} %</span>
+<span class="epss" title="{{ _('Wahrscheinlichkeit einer Ausnutzung in den nächsten 30 Tagen (FIRST EPSS)') }}"><meter min="0" max="1" low="0.1" high="0.5" optimum="0" value="{{ epss }}" aria-hidden="true"></meter>{{ ("%.1f" | format(pct)) | de_number }} %</span>
 {%- endif -%}
 {%- endmacro %}
 
 {% macro kev_badge(f) -%}
-{%- if f.kev -%}<span class="kev" title="In CISA Known Exploited Vulnerabilities{{ ' – bei Ransomware genutzt' if f.ransomware else '' }}">KEV{{ ' · R' if f.ransomware else '' }}</span>{%- endif -%}
+{%- if f.kev -%}<span class="kev" title="{{ _('In CISA Known Exploited Vulnerabilities – bei Ransomware genutzt') if f.ransomware else _('In CISA Known Exploited Vulnerabilities') }}">KEV{{ ' · R' if f.ransomware else '' }}</span>{%- endif -%}
 {%- endmacro %}

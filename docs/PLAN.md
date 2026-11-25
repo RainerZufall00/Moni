@@ -1,231 +1,244 @@
-# Projekt: Homelab Update-Dashboard (nur Anzeige und Benachrichtigung)
+# Project: homelab update dashboard (display and notification only)
 
-## Ziel
-Ein selbst gehostetes Dashboard, das alle Systeme im Homelab auf ausstehende Updates
-und Sicherheitslücken überwacht, sie bewertet und per Push benachrichtigt.
-**Das Dashboard führt selbst keine Updates aus.** Es ist rein lesend. Updates mache ich
-weiterhin manuell (Container über Dockhand, Hosts per SSH/apt).
+## Goal
+A self-hosted dashboard that monitors every system in the homelab for pending updates and vulnerabilities,
+rates them and sends push notifications. **The dashboard never installs updates itself.** It is read-only.
+Updates are still done by hand (containers via Dockhand, hosts via SSH/apt).
 
-Neu gegenüber vorhandenen Tools (Dockhand, PatchMon usw.) ist vor allem:
-- Bewertung der CVEs mit KEV, EPSS und CVSS – für **Debian-Updates und Container**
-- Image-Vergleich: Welche CVEs behebt ein Container-Update wirklich?
-- Eine Übersicht über alle Systeme
+What's new compared with existing tools (Dockhand, PatchMon etc.):
+- Rating CVEs with KEV, EPSS and CVSS – for **Debian/Ubuntu updates and containers**
+- Image comparison: which CVEs does a container update actually fix?
+- One overview of all systems
 
-## Umgebung
-- **Proxmox-VE-Host** (`proxmox.local`), Community-Repo `pve-no-subscription`, mehrere VMs (**Debian**, dazu **Home Assistant OS**)
-- **2 VPS** bei einem externen Anbieter, Container über Dockhand per Hawser-Agent verwaltet
-- **Dockhand** läuft auf einer VM vor Ort (192.168.33.222); Hawser-Agents verbinden sich über die Pangolin-CLI (systemd-Dienst)
-- **Synology NAS** mit DSM, Container dort ebenfalls über Dockhand
-- **Pangolin** (Reverse Proxy auf VPS) mit **Pocket ID** als Identity Provider
-- Benachrichtigung: **ntfy** (self-hosted)
-- Container-Images: **immer `latest`**
+## Environment
+- **Proxmox VE host** (`proxmox.local`), community repo `pve-no-subscription`, several VMs (**Debian**, plus **Home Assistant OS**)
+- **2 VPS** at an external provider, containers managed by Dockhand through the Hawser agent
+- **Dockhand** runs on a local VM (192.168.33.222); Hawser agents connect through the Pangolin CLI (systemd service)
+- **Synology NAS** with DSM, containers there also managed by Dockhand
+- **Pangolin** (reverse proxy on a VPS) with **Pocket ID** as identity provider
+- Notifications: **ntfy** (self-hosted)
+- Container images: **always `latest`**
 
-## Architektur
-- **Ein LXC-Container im LAN** mit Docker Compose (Deployment über Dockhand)
-- **Backend:** Python mit FastAPI, SQLite als Datenbank, APScheduler
-- **Web-UI:** vollständig, server-gerendert (Jinja + htmx), kein eigenes Frontend-Build
-- **REST-API** mit OpenAPI (für eine spätere iOS-App, aktuell kein Thema)
-- **Trivy** als eigener Container im Server-Modus, nur für Image-Scans
-- **Login:** OIDC mit Pocket ID direkt im Dashboard (gilt auch beim Zugriff aus dem LAN)
-- **Takt:** Datenabfrage bzw. Push alle 6 h, KEV/EPSS täglich cachen, Sammelbericht um 7:00 – **alle Zeiten in der UI einstellbar**
+## Architecture
+- **Docker Compose on a Docker VM in the LAN** (deployed through Dockhand)
+- **Backend:** Python with FastAPI, SQLite as database, APScheduler
+- **Web UI:** complete, server-rendered (Jinja + htmx), no separate frontend build; German and English
+- **REST API** with OpenAPI (for a possible iOS app later, not planned for now)
+- **Trivy** in its own scanner container (`python -m app.scanner`) – without credentials, data directory or
+  published port; Moni sends it scan jobs inside the Compose network
+- **Sign-in:** OIDC with Pocket ID directly in the dashboard (also applies when accessed from the LAN)
+- **Cadence:** polling or push every 6 h, KEV/EPSS cached daily, daily report at 7:00 – **all times configurable in the UI**
 
-## Datenquellen
+## Data sources
 
-### 1. Debian-Hosts (VMs und VPS)
-- **Push-Modell:** systemd-Timer pro Host, alle 6 h, nur ausgehende Verbindung
-- Die VPS pushen durch den bestehenden **Pangolin-CLI-Tunnel** (kein öffentlicher Endpunkt)
-- Inhalt (schlank, keine Zusatzsoftware auf dem Host, kein debsecan, kein Trivy):
-  - Liste der ausstehenden Updates (`apt list --upgradable`: Paket, installierte Version, Kandidat, Quelle)
-  - Hostname, Debian-Version, Kernel, Reboot nötig (`/var/run/reboot-required`)
-- **CVE-Berechnung zentral auf dem Server:** Abgleich der ausstehenden Updates mit dem
-  Debian Security Tracker → welche CVEs behebt das Update (Debian-Versionsvergleich mit `python-debian`)
-- Nur CVEs mit verfügbarem Fix; CVEs ohne Fix werden bei Hosts nicht erfasst
-- Host wird **in der UI angelegt** → Token pro Host + Install-Befehl für Script und Timer
+### 1. Debian and Ubuntu hosts (VMs, LXCs and VPS)
+- **Push model:** systemd timer per host, every 6 h, outbound connection only
+- The VPS push through the existing **Pangolin CLI tunnel** (no public endpoint)
+- Content (lean, no extra software on the host, no debsecan, no Trivy):
+  - list of pending updates (`apt list --upgradable`: package, installed version, candidate, origin)
+  - hostname, OS version, kernel, reboot required (`/var/run/reboot-required`)
+- **CVE calculation centrally on the server:** match pending updates against the Debian Security Tracker →
+  which CVEs the update fixes (Debian version comparison with `python-debian`). Ubuntu: Canonical's security
+  data via OSV.dev – fixed is what is a vulnerability in the installed version and no longer in the candidate
+- Only CVEs with an available fix; CVEs without a fix are not recorded for hosts
+- A host is **created in the UI** → token per host + install command for script and timer
 
-**Umsetzung (Schritt 2):**
-- Install-Befehl: `curl -fsSL '<Moni-URL>/agent/install.sh?interval=6' | sudo MONI_TOKEN=mn_… sh`
-  → legt `/usr/local/sbin/moni-agent`, `/etc/moni-agent.conf` (0600) und `moni-agent.timer` an; Entfernen mit `moni-agent uninstall`
-- Der Agent schickt nur Rohdaten (`/etc/os-release`, `apt list --upgradable`, `dpkg-query` mit Quellpaket,
-  Reboot-Datei) per `curl -F` an `POST /api/v1/ingest`; ausgewertet wird auf dem Server
-- Vor dem Melden `apt-get update` (abschaltbar mit `MONI_APT_UPDATE=0`)
-- Token nur als SHA-256-Hash gespeichert, wird nur beim Anlegen/Erneuern einmal angezeigt
-- Tracker-JSON (~90 MB) wird täglich per Datenstrom (ijson) eingelesen; gespeichert werden nur behobene
-  CVEs je Quellpaket und Release (ohne sid). CVE gilt als „vom Update behoben“, wenn
-  `installiert < fixed_version ≤ Kandidat` (Debian-Versionsvergleich)
-- „Offen seit“ = erster Push, in dem die CVE auftauchte; nach dem Einspielen wird sie als erledigt markiert
-- Getestet mit einem Debian-13.0-Container: 31 Updates, 68 CVEs – identisch mit einer unabhängigen
-  Neuberechnung aus den Tracker-Rohdaten
+**Implementation (step 2):**
+- Install command: download the script with `curl`, check it against the SHA-256 shown in Moni, then
+  `sudo MONI_URL=… MONI_TOKEN=mn_… sh` (agent update likewise: `moni-agent update <sha256>`)
+  → installs `/usr/local/sbin/moni-agent`, `/etc/moni-agent.conf` (0600), `moni-agent.timer` and an apt hook
+  that reports again after every apt run; remove with `moni-agent uninstall`
+- The agent only sends raw data (`/etc/os-release`, `apt list --upgradable`, `dpkg-query` with source package,
+  reboot file) via `curl -F` to `POST /api/v1/ingest`; the server does the analysis
+- `apt-get update` before reporting (can be turned off with `MONI_APT_UPDATE=0`)
+- Token stored only as a SHA-256 hash, shown only once when created/renewed
+- The tracker JSON (~90 MB) is read daily as a stream (ijson); only fixed CVEs per source package and release
+  are stored (without sid). A CVE counts as “fixed by the update” if
+  `installed < fixed_version ≤ candidate` (Debian version comparison)
+- “Open since” = the first push in which the CVE appeared; after installing the update it is marked as done
+- Tested with a Debian 13.0 container: 31 updates, 68 CVEs – identical to an independent recalculation from
+  the raw tracker data
 
-### 2. Proxmox-Host
-- **API:** `GET /nodes/{node}/apt/update` mit eigenem Token (`Sys.Audit`, nur lesen)
-- CVE-Bewertung der Debian-Pakete **zentral auf dem Server**, gleiche Logik wie bei den Hosts
-- Bewertet werden nur Pakete mit ausstehendem Update
-- `pve-*`-Pakete: kein maschinenlesbarer Security-Feed (nur Forum-Threads) → offener Punkt
+### 2. Proxmox host
+- **API:** `GET /nodes/{node}/apt/update` with a dedicated token (`Sys.Audit`, read-only)
+- CVE rating of the Debian packages **centrally on the server**, same logic as for the hosts
+- Only packages with a pending update are rated
+- `pve-*` packages: no machine-readable security feed (only forum threads) → open point
 
-**Umsetzung (Schritt 3):**
-- Token-Benutzer `moni@pve` mit Rolle `PVEAuditor` (Token mit `--privsep 0`, erbt die Benutzerrechte), nur GET-Aufrufe:
-  `/nodes`, `/nodes/{node}/version`, `/nodes/{node}/status`, `/nodes/{node}/apt/update`, `/nodes/{node}/apt/versions`
-- `apt/update` liefert die von Proxmox gecachte Liste (`pveupdate` aktualisiert sie täglich); Moni löst kein `apt update` aus
-- Die API nennt **kein Quellpaket** → Zuordnung Binär → Quelle aus den Debian-Paketindizes
-  (`Packages.xz` von main, -updates, -security; ~10 MB je Release, täglich mit dem Tracker)
-- Debian-Release aus der PVE-Version (8 → bookworm, 9 → trixie)
-- Nur Pakete mit Origin „Debian“ werden mit dem Tracker abgeglichen; „Proxmox“-Pakete erscheinen mit „kein Feed“
-- Reboot nötig, wenn der neueste installierte Kernel nicht der laufende ist (`apt/versions`: `RunningKernel`)
-- Jeder Knoten wird ein eigenes System (Stufe 4 voreingestellt); TLS-Prüfung mit der Proxmox-CA als Secret
+**Implementation (step 3):**
+- Token user `moni@pve` with the `PVEAuditor` role (token with `--privsep 0`, inherits the user's rights),
+  GET calls only: `/nodes`, `/nodes/{node}/version`, `/nodes/{node}/status`, `/nodes/{node}/apt/update`,
+  `/nodes/{node}/apt/versions`, plus the guest lists of each node
+- `apt/update` returns the list cached by Proxmox (`pveupdate` refreshes it daily); Moni doesn't trigger `apt update`
+- The API names **no source package** → binary-to-source mapping from the Debian package indexes
+  (`Packages.xz` of main, -updates, -security; ~10 MB per release, daily with the tracker)
+- Debian release from the PVE version (8 → bookworm, 9 → trixie)
+- Only packages with origin “Debian” are matched against the tracker; “Proxmox” packages appear with “no feed”
+- Reboot required if the newest installed kernel is not the running one (`apt/versions`: `RunningKernel`)
+- Each node becomes its own system (tier 4 by default); TLS verification with the Proxmox CA as a secret
+- VMs and LXCs of each node are listed; guests nobody monitors yet are highlighted
 
-### 5. Home Assistant (HAOS-VM auf Proxmox)
-- HAOS ist kein Debian (Buildroot-Appliance, kein apt, keine Root-Shell) → kein Push-Script, kein Debian-Tracker
-- **Pull über die REST-API** von HA im LAN (`http://<ha-ip>:8123`), nicht über Pangolin (dessen Auth würde die API-Aufrufe abfangen)
-  - Benötigt nur einen eigenen HA-Benutzer mit Long-Lived Access Token (Docker-Secret) – kein Zugriff auf die VM, kein SSH
-  - Update-Status: `GET /api/states` → `update.*`-Entities (Core, Supervisor, OS, Add-ons, HACS) mit installierter/neuester Version
-  - Zu prüfen: Sieht ein Nicht-Admin-Benutzer alle Update-Entities (v. a. Add-ons/OS)? Sonst Admin-Benutzer nur für Moni (Ausnahme wie Dockhand/DSM)
-- **Security:** GitHub Security Advisories von Home Assistant (Core, Supervisor, OS) mit CVE, CVSS, betroffenen und
-  gepatchten Versionen; für Core alternativ OSV.dev (PyPI-Paket `homeassistant`)
-  - CVE gilt als „vom Update behoben“, wenn installiert < gepatcht ≤ verfügbar → gleiche Regeln (KEV, EPSS, Stufe)
-- Lücken: HAOS-Kernel ohne Feed (wie `pve-*`; ggf. CVE-Nummern aus den Release-Notes lesen), Add-ons nur „Update verfügbar“
-  (später optional Trivy-Vergleich der offiziellen Add-on-Images von ghcr.io), HACS ohne Feed
-- Optional: HA-Alerts (alerts.home-assistant.io) mit den installierten Integrationen (`GET /api/config`) abgleichen
-- Moni braucht ausgehend `api.github.com` bzw. `api.osv.dev`
+### 3. Home Assistant (HAOS VM on Proxmox)
+- HAOS is not Debian (Buildroot appliance, no apt, no root shell) → no push script, no Debian tracker
+- **Pull via the REST API** of HA in the LAN (`http://<ha-ip>:8123`), not via Pangolin (its auth would intercept the API calls)
+  - Needs only a dedicated HA user with a long-lived access token – no access to the VM, no SSH
+  - Update status: `GET /api/states` → `update.*` entities (Core, Supervisor, OS, add-ons, HACS) with installed/latest version
+  - Supervisor and OS updates are only visible to administrators (exception like Dockhand/DSM)
+- **Security:** Home Assistant's GitHub Security Advisories (Core, Supervisor, OS) with CVE, CVSS, affected and
+  patched versions; for Core alternatively OSV.dev (PyPI package `homeassistant`)
+  - A CVE counts as “fixed by the update” if installed < patched ≤ available → same rules (KEV, EPSS, tier)
+- Gaps: HAOS kernel without a feed (like `pve-*`), add-ons only “update available”
+  (later optionally a Trivy comparison of the official add-on images on ghcr.io), HACS without a feed
+- Optional: match HA alerts (alerts.home-assistant.io) against the installed integrations (`GET /api/config`)
+- Moni needs outbound `api.github.com` and `api.osv.dev`
 
-**Umsetzung (Schritt 3b):** HA wird als System (`kind=homeassistant`, Stufe 2 voreingestellt) geführt; Updates erscheinen
-als Pakete (Add-ons/HACS mit „kein Feed“), Funde als CVEs mit Fix. Core-Hinweise über OSV (echte Daten getestet),
-Supervisor/OS über die GitHub-API (in der Entwicklungsumgebung nicht erreichbar, gegen das dokumentierte Format getestet).
-CVSS aus dem Advisory, falls die NVD keinen Wert hat. HA-Alerts und CVEs aus OS-Release-Notes: noch nicht umgesetzt.
+**Implementation (step 3b):** HA is listed as a system (`kind=homeassistant`, tier 2 by default); updates appear
+as packages (add-ons/HACS with “no feed”), findings as CVEs with a fix. Core advisories via OSV (tested with real
+data), Supervisor/OS via the GitHub API. CVSS from the advisory if the NVD has no value. HA alerts and CVEs from
+OS release notes: not implemented yet.
 
-### 3. Container (Dockhand)
-- **Admin-Token** von Dockhand (Rollen/RBAC gibt es nur in der Enterprise-Version)
-  - Eigener Dockhand-User nur fürs Dashboard
-  - Token als Docker-Secret, nicht im Compose-File
-  - Code verwendet ausschließlich GET-Aufrufe
-- Update-Status: `GET /api/containers/pending-updates?env=ID` (`hasImageUpdate`, `newerVersion`, …)
-- Dockhands eigene Benachrichtigungen (Updates, CVEs) **abschalten** → nur das Dashboard pusht
+### 4. Containers (Dockhand)
+- **Admin token** from Dockhand (roles/RBAC only exist in the enterprise edition)
+  - a dedicated Dockhand user just for the dashboard
+  - the code only uses GET requests
+- Update status: `GET /api/containers/pending-updates?env=ID` (`hasImageUpdate`, `newerVersion`, …)
+- **Turn off** Dockhand's own notifications (updates, CVEs) → only the dashboard pushes
 
-### 4. Synology DSM
-- Eigener Account nur fürs Dashboard (**Admin-Rechte nötig**)
-- DSM-Updates: `SYNO.Core.Upgrade.Server` → `check`
-- Paket-Updates: installierte Pakete (`SYNO.Core.Package` → `list`) mit Katalog (`SYNO.Core.Package.Server` → `list`) vergleichen
-- Security: **Synology-Advisory-RSS** (`https://www.synology.com/api/rssfeed/security/en-uk`) –
-  neue Advisories, die DSM oder ein installiertes Paket nennen, werden gemeldet (keine exakte Versionslogik)
+### 5. Synology DSM
+- A dedicated account just for the dashboard (**admin rights required**)
+- DSM updates: `SYNO.Core.Upgrade.Server` → `check`
+- Package updates: compare installed packages (`SYNO.Core.Package` → `list`) with the catalog (`SYNO.Core.Package.Server` → `list`)
+- Security: **Synology advisory RSS** (`https://www.synology.com/api/rssfeed/security/en-uk`); the details page of
+  each advisory is checked against the installed DSM and package versions (“Affected Products” table)
 
-**Umsetzung (Schritt 6):** DSM-API über `entry.cgi` (POST, Sitzung wird nach jeder Abfrage abgemeldet), Antworten tolerant
-gelesen; NAS als System (`kind=synology`, Stufe 3). RSS alle 6 h; Abgleich der Produkte im Titel mit „DSM“ und den Namen
-der installierten Pakete (ohne „Synology“-Präfix, ohne Klammerzusatz); gemeldet werden nur Hinweise der letzten 30 Tage,
-„None of Synology's products are affected“ wird ignoriert. Der Status „ongoing/resolved“ steht nicht im RSS.
-DSM-API gegen das dokumentierte Format getestet, **noch nicht gegen die echte NAS**.
+**Implementation (step 6):** DSM API via `entry.cgi` (POST, the session is logged out after every poll), responses
+read tolerantly; the NAS is a system (`kind=synology`, tier 3). RSS every 6 h; only advisories of the last 30 days
+that affect you are reported; “None of Synology's products are affected” is ignored.
 
-## CVE-Bewertung
-Für jede CVE mit verfügbarem Fix:
-- **CVSS** (NVD): Schweregrad 0–10
-- **EPSS** (FIRST): `https://api.first.org/data/v1/epss?cve=…` (ohne Auth, 1000 Anfragen/min)
+### 6. GitHub repositories (own apps)
+- For apps that don't run in the homelab, e.g. iOS apps: lockfiles of the default branch (read-only token),
+  checked by Trivy in the scanner container; reported per the rule “Vulnerability in a repository”
+
+## CVE rating
+For every CVE with an available fix:
+- **CVSS** (NVD): severity 0–10
+- **EPSS** (FIRST): `https://api.first.org/data/v1/epss?cve=…` (no auth, 1000 requests/min)
 - **CISA KEV**: `https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json`
 
-Grundregel: **Nur CVEs mit verfügbarem Fix zählen.** Alles ohne Fix höchstens im Dashboard, nie per Push.
+Ground rule: **only CVEs with an available fix count.** Everything without a fix appears in the dashboard at
+most, never as a push.
 
-**Umsetzung (Schritt 4):**
-- KEV täglich komplett; EPSS täglich für alle offenen CVEs (100 je Anfrage) und alle 30 min für neue
-- CVSS aus der NVD-API 2.0: bevorzugt v3.1 (Primary), dann v3.0, v4.0, v2; gespeichert; unbewertete CVEs
-  („Awaiting Analysis“) täglich erneut, bewertete wöchentlich; Rate-Limit 5/30 s bzw. 50/30 s mit API-Key
-- Regel-Auswertung alle 5 min und wenige Sekunden nach jedem Host-Push/jeder Abfrage
-- Pushes gebündelt je System und Stufe (KEV bzw. hoch); fehlgeschlagene Pushes werden beim nächsten Lauf wiederholt
-- Sortierung: KEV → kritisch (CVSS ≥ 9 oder EPSS ≥ 10 %) → jeweils nach Stufe, dann EPSS, CVSS
+**Implementation (step 4):**
+- KEV fully every day; EPSS daily for all open CVEs (100 per request) and every 30 min for new ones
+- CVSS from the NVD API 2.0: preferably v3.1 (primary), then v3.0, v4.0, v2; stored; unscored CVEs
+  (“Awaiting Analysis”) retried daily, scored ones weekly; rate limit 5/30 s or 50/30 s with an API key
+- Rule evaluation every 5 min and a few seconds after every host push/poll
+- Pushes bundled per system and level (KEV or high); failed pushes are retried in the next run
+- Sorting: KEV → critical (CVSS ≥ 9 or EPSS ≥ 10 %) → then by tier, EPSS, CVSS
 
-## Container-Logik (Image-Vergleich)
-1. Dockhand meldet ein Update (neuer Digest für `latest`)
-2. Eigener Trivy-Container scannt **aktuelles und neues Image** direkt aus der Registry
-   (`--image-src remote`, `--ignore-unfixed`, Severity `CRITICAL,HIGH`) – gleiche DB = sauberer Vergleich
-3. Angezeigt wird nur der **Unterschied**: „Update behebt X kritische CVEs, davon Y in KEV“
-4. Ohne neues Image: offene CVEs nur im Dashboard, kein Push
+## Container logic (image comparison)
+1. Dockhand reports an update (new digest for `latest`)
+2. The scanner container runs Trivy against the **current and the new image** straight from the registry
+   (`--image-src remote`, `--ignore-unfixed`, severity `CRITICAL,HIGH`) – same DB = clean comparison
+3. Only the **difference** is shown: “The update fixes X critical CVEs, Y of them in KEV”
+4. Without a new image: open CVEs only in the dashboard, no push – except for images marked as *own image*,
+   where every vulnerability with a fix in a dependency is reported
 
-**Umsetzung (Schritt 5):**
+**Implementation (step 5):**
 - Dockhand: `/api/environments`, `/api/containers?env=`, `/api/containers/pending-updates?env=`, `/api/images?env=`;
-  Felder werden tolerant gelesen (verschiedene Schreibweisen), Diagnose zeigt die gelieferten Feldnamen.
-  Das Dockhand-Repository untersagt das automatische Auslesen des Codes durch KI-Agenten – die Feldnamen
-  sind deshalb **gegen die eigene Dockhand-Instanz zu prüfen** (deren `/api/docs`)
-- Laufendes Image: Digest aus pending-updates, sonst aus `RepoDigests` des Containers bzw. von `/api/images`
-- Trivy-Client im Moni-Image, Trivy-Server als eigener Container (nur intern); Scan per `repo@sha256:…`
-  (`--image-src remote`, `--ignore-unfixed`, `CRITICAL,HIGH`); Cache je Digest (30 Tage), Tag-Scans 20 h
-- Vergleich je (CVE, Paket): behoben / neu / bleibt; gezählt werden eindeutige CVEs
-- Pangolin-Stufe je Container (Standard 3); Container verschwinden, wenn Dockhand sie nicht mehr meldet
+  fields are read tolerantly (different spellings), the diagnostics show the field names returned.
+  The Dockhand repository forbids automated reading of its code by AI agents – the field names therefore
+  **have to be checked against your own Dockhand instance** (its `/api/docs`)
+- Running image: digest from pending-updates, otherwise from the container's `RepoDigests` or from `/api/images`
+- Scans per `repo@sha256:…`; cache per digest (30 days); a changed running image or a new update is scanned
+  at the next poll, own images at every poll, other unchanged images weekly
+- Comparison per (CVE, package): fixed / new / remains; unique CVEs are counted
+- Pangolin tier per container (default 3, automatic from Pangolin labels); containers disappear when Dockhand
+  no longer reports them
 
-## Erreichbarkeit (Gewichtung)
-Pro Dienst bzw. Host wird die Pangolin-Stufe **in v1 manuell in der UI** gesetzt:
+## Exposure (weighting)
+The Pangolin tier is set per service or host in the UI (containers with Pangolin labels automatically):
 
-| Stufe | Bedeutung |
+| Tier | Meaning |
 |---|---|
-| 1 | Pangolin **public ohne Auth** – auch Ressourcen mit Auth, aber mit Bypass-Regeln |
-| 2 | Pangolin **public mit Auth** (Pocket ID) |
-| 3 | Pangolin **private** Ressource |
-| 4 | Nicht über Pangolin erreichbar |
+| 1 | Pangolin **public without auth** – also resources with auth but with bypass rules |
+| 2 | Pangolin **public with auth** (Pocket ID) |
+| 3 | Pangolin **private** resource |
+| 4 | Not reachable via Pangolin |
 
-## Benachrichtigungen (ntfy)
-Ein Topic, Unterscheidung über Prioritäten. **Alle Regeln, Prioritäten, Schwellen und Zeiten
-sind in der UI unter Einstellungen anpassbar** (gespeichert in der Datenbank, nicht in der
-Konfiguration). Die Tabelle zeigt die Vorgaben.
+## Notifications (ntfy)
+One topic, distinguished by priorities. **All rules, priorities, thresholds and times can be adjusted in the
+UI under Settings** (stored in the database, not in the configuration). The table shows the defaults.
 
-| Fall | Aktion (Vorgabe) | Einstellbar |
+| Case | Action (default) | Configurable |
 |---|---|---|
-| CVE in KEV mit verfügbarem Fix (Host, Proxmox oder neues Image) | Sofort-Push, Priorität 5 | an/aus, Priorität |
-| CVSS ≥ 9 oder EPSS ≥ 10 % bei Dienst in **Stufe 1 oder 2** | Sofort-Push, Priorität 4 | an/aus, Priorität, CVSS-/EPSS-Schwelle, Stufen |
-| Neues Image behebt kritische CVE | Sofort-Push, Priorität 4 | an/aus, Priorität |
-| Neues DSM-Advisory zu DSM oder installiertem Paket | Sofort-Push, Priorität 4 | an/aus, Priorität |
-| Host meldet sich länger als 2× sein Intervall nicht | Push, Priorität 2 (einmal pro Ausfall) | an/aus, Priorität, Faktor |
-| Sonstige Security-Updates, neue Images, Stufe 3/4 | Täglicher Sammelbericht um 7:00 | an/aus, Uhrzeit, Priorität, „auch leer senden“ |
-| CVEs ohne Fix / ohne neues Image | Kein Push, nur im Dashboard | – |
+| CVE in KEV with an available fix (host, Proxmox or new image) | instant push, priority 5 | on/off, priority |
+| CVSS ≥ 9 or EPSS ≥ 10 % for a service in **tier 1 or 2** | instant push, priority 4 | on/off, priority, CVSS/EPSS threshold, tiers |
+| New image fixes a critical CVE | instant push, priority 4 | on/off, priority |
+| Vulnerability in an own image or a repository | instant push, priority 4 | on/off, priority, critical only |
+| New DSM advisory about DSM or an installed package | instant push, priority 4 | on/off, priority |
+| Host doesn't report for longer than 2× its interval | push, priority 2 (once per outage) | on/off, priority, factor |
+| Other security updates, new images, tier 3/4 | daily report at 7:00 | on/off, time, priority, “send even if empty” |
+| CVEs without a fix / without a new image | no push, dashboard only | – |
 
-- ntfy-Server und Topic: Vorgabe aus der Umgebung, in der UI überschreibbar; Token nur als Docker-Secret
-- **Einmal melden:** pro (Host/Dienst, CVE) einmal
-- **Erneut melden nur bei Eskalation** (jeweils abschaltbar): CVE landet neu in KEV, EPSS überschreitet die Schwelle oder der Dienst wird höher eingestuft
-- Offene kritische CVEs stehen im Sammelbericht mit „offen seit“, ohne neuen Push
-- In der UI: Test-Push, Bericht sofort senden, Protokoll aller Pushes
-- Push-Links (`Click`) öffnen die passende Seite im Dashboard
+- ntfy server and topic: default from the environment, can be overridden in the UI
+- **Report once:** once per (host/service, CVE)
+- **Report again only on escalation** (each can be turned off): the CVE newly lands in KEV, EPSS crosses the
+  threshold, or the service gets a higher tier
+- Open critical CVEs appear in the daily report with “open since”, without a new push
+- In the UI: test push, send report now, log of all pushes
+- Push links (`Click`) open the matching page in the dashboard
+- Language of pushes and report: Settings → Language (automatic = browser language at the last sign-in)
 
-## Web-UI
-- Stil angelehnt an PatchMon (Slate-Grautöne, Blau als Hauptfarbe); Layout **Variante B „Risiko zuerst“**
-- **Hell/Dunkel automatisch** nach System-Einstellung, mit **manuellem Umschalter** (pro Gerät gespeichert)
-- **PWA für iPhone und iPad** (responsiv aus denselben Templates):
-  - iPhone: Tab-Leiste unten, Listen/Karten statt breiter Tabellen, Safe Areas
-  - iPad: Icon-Leiste, Liste + Detail nebeneinander
-  - Desktop: volle Seitenleiste
-  - Manifest, Home-Screen-Icons, Service Worker nur für die App-Hülle (keine Sicherheitsdaten offline) → **HTTPS nötig**
-  - Sitzung hält 30 Tage, weil iOS den Speicher der installierten PWA von Safari trennt
-- Übersicht nach Host bzw. Dienst → Pakete/Container mit Security-Markierung, CVSS, EPSS, KEV, „offen seit“
-- Hosts anlegen (Token + Install-Befehl), Pangolin-Stufe pro Dienst setzen
-- Status pro Host: letzter Push, Reboot nötig, „veraltet“
-- Einstellungen: Pushes, Sammelbericht, Eskalation, Zeitplan, Darstellung
+## Web UI
+- Style inspired by PatchMon (slate grays, blue as the main color); layout **variant B “risk first”**
+- **Light/dark automatically** following the system setting, with a **manual toggle** (stored per device)
+- **German and English**, automatic from the browser or fixed under Settings
+- **PWA for iPhone and iPad** (responsive from the same templates):
+  - iPhone: tab bar at the bottom, lists/cards instead of wide tables, safe areas
+  - iPad: icon bar, list + detail side by side
+  - Desktop: full sidebar
+  - Manifest, home screen icons, service worker for the app shell only (no security data offline) → **HTTPS required**
+  - The session lasts 30 days because iOS separates the installed PWA's storage from Safari
+- Overview per host or service → packages/containers with security marking, CVSS, EPSS, KEV, “open since”
+- Create hosts (token + install command), set the Pangolin tier per service
+- Status per host: last push, reboot required, “stale”
+- Settings: language, pushes, daily report, escalation, schedule, appearance
 
-## Sicherheit
-- Lese-Rechte, wo möglich (Proxmox `Sys.Audit`); Ausnahmen: Dockhand-Admin-Token und DSM-Admin-Account, beide mit eigenem Account
-- Secrets (Tokens, Passwörter) als Docker-Secrets bzw. `.env`, nicht im Compose-File
-- Eingehende Push-Daten mit Token pro Host absichern
-- Login per OIDC mit Pocket ID, auch im LAN; optional nur bestimmte Pocket-ID-Gruppen
-- Das Dashboard hält ein Dockhand-Admin-Token → selbst als kritisches System behandeln
-  (Container read-only, ohne Capabilities, CSP, kein Fremd-JavaScript)
+## Security
+- Read-only access wherever possible (Proxmox `Sys.Audit`); exceptions: Dockhand admin token and DSM admin
+  account, both with a dedicated account
+- Secrets (tokens, passwords) as Docker secrets or encrypted in the database, never in the Compose file;
+  stored credentials only apply to the address they were entered for
+- Incoming push data protected by a token per host; token and size checked before the body is read
+- Agent scripts verified against a SHA-256 checksum from the UI before they run as root
+- Sign-in via OIDC with Pocket ID, also on the LAN; restricted to Pocket ID groups
+- The dashboard holds a Dockhand admin token → treat it as a critical system itself
+  (container read-only, without capabilities, CSP, no third-party JavaScript, Trivy isolated)
 
-## Nicht im Umfang
-- Keine Updates ausführen, kein Rollback, keine Snapshots
-- Kein allgemeines Monitoring (CPU/RAM usw.); einzige Ausnahme: Alarm, wenn sich ein Host nicht mehr meldet
-- Kein Erkennen neuer Tags (alle Images laufen auf `latest`)
-- iOS-App vorerst kein Thema (die PWA deckt iPhone/iPad ab)
+## Out of scope
+- No installing updates, no rollback, no snapshots
+- No general monitoring (CPU/RAM etc.); the only exception: an alert when a host stops reporting
+- No detection of new tags (all images run on `latest`)
+- No iOS app for now (the PWA covers iPhone/iPad)
 
-## Offene Punkte
-- [ ] **Lücke bei `pve-*`-Paketen** (Kernel, QEMU usw.): kein Feed, nur Forum-Threads – noch zu besprechen
-- [ ] Prüfen, ob der Pangolin-CLI-Tunnel von den VPS den Ingest-Port des Dashboards erreicht
-  (pro Host ist die „Moni-Adresse aus Sicht des Hosts“ einstellbar)
-- [ ] Trivy: Scan per Digest aus der Registry (`--image-src remote`) testen; Verhalten bei den Docker-Hub-Limits
-- [ ] Später: Dockhand-Token weiter einschränken; Pangolin-Stufen automatisch über die Pangolin-API (Integration API, `authState`, Regeln pro Ressource)
-- [ ] Bekannte Einschränkung: Proxmox-API liefert nur Pakete mit ausstehendem Update; andere Pakete des Hosts werden nicht bewertet
-- [ ] Dockhand-API-Feldnamen gegen die echte Instanz prüfen (Diagnose auf der Container-Seite)
-- [ ] Erste echte Abfrage gegen den Proxmox-Host (bisher mit nachgebildeten API-Antworten getestet)
-- [ ] Home Assistant: Rechte eines Nicht-Admin-Benutzers für die Update-Entities prüfen
-- [ ] Liste der Hosts und Dienste mit ihrer Pangolin-Stufe erstellen
-- [ ] HTTPS-Zugang fürs Dashboard festlegen (Pangolin-Ressource oder lokaler Proxy) – Voraussetzung für die PWA
-- [ ] Erste echte Anmeldung gegen Pocket ID testen (bisher nur mit nachgebildeten Antworten getestet)
+## Open points
+- [ ] **Gap for `pve-*` packages** (kernel, QEMU etc.): no feed, only forum threads – still to be discussed
+- [ ] Check whether the Pangolin CLI tunnel from the VPS reaches the dashboard's ingest port
+  (the “Moni address as seen from the host” is configurable per host)
+- [ ] Later: restrict the Dockhand token further; Pangolin tiers automatically via the Pangolin API
+  (Integration API, `authState`, rules per resource)
+- [ ] Known limitation: the Proxmox API only returns packages with a pending update; other packages of the host are not rated
+- [ ] Check the Dockhand API field names against the real instance (diagnostics on the container page)
+- [ ] Create the list of hosts and services with their Pangolin tier
+- [ ] Decide on HTTPS access for the dashboard (Pangolin resource or local proxy) – prerequisite for the PWA
 
-## Empfohlene Reihenfolge
-1. [x] Grundgerüst: FastAPI, SQLite, Web-UI (htmx), OIDC mit Pocket ID, ntfy-Anbindung, Einstellungen, PWA
-2. [x] Push-Script für die Debian-Hosts + zentrale CVE-Berechnung über den Debian Security Tracker
-3. [x] Proxmox-Host per API (gleiche CVE-Logik)
-   - [x] **3b:** Home Assistant per REST-API + GitHub-Advisories/OSV
-4. [x] CVE-Anreicherung mit KEV und EPSS, Benachrichtigungsregeln, Sammelbericht, Alarm für stille Hosts
-5. [x] Dockhand-Anbindung und Image-Vergleich mit Trivy
-6. [x] DSM (Updates + Advisory-RSS)
+## Recommended order
+1. [x] Foundation: FastAPI, SQLite, web UI (htmx), OIDC with Pocket ID, ntfy, settings, PWA
+2. [x] Push script for the Debian hosts + central CVE calculation via the Debian Security Tracker
+3. [x] Proxmox host via API (same CVE logic)
+   - [x] **3b:** Home Assistant via REST API + GitHub advisories/OSV
+4. [x] CVE enrichment with KEV and EPSS, notification rules, daily report, alert for silent hosts
+5. [x] Dockhand integration and image comparison with Trivy
+6. [x] DSM (updates + advisory RSS)
+7. [x] Ubuntu hosts via OSV.dev, own images, GitHub repositories, English UI

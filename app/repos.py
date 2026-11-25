@@ -28,6 +28,7 @@ from app import trivy
 from app.config import Config
 from app.models import FeedStatus, Repo, RepoCVE, utcnow
 from app.rules import Finding
+from app.i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -66,15 +67,15 @@ def _get(c: httpx.Client, path: str, **params):
     try:
         resp = c.get(path, params=params or None)
     except httpx.HTTPError as exc:
-        raise GitHubError(f"GitHub nicht erreichbar: {exc}") from exc
+        raise GitHubError(_("GitHub nicht erreichbar: {error}").format(error=exc)) from exc
     if resp.status_code == 401:
-        raise GitHubError("HTTP 401: Token ungültig oder abgelaufen")
+        raise GitHubError(_("HTTP 401: Token ungültig oder abgelaufen"))
     if resp.status_code == 403 and resp.headers.get("x-ratelimit-remaining") == "0":
-        raise GitHubError("Abfragelimit von GitHub erreicht – später erneut")
+        raise GitHubError(_("Abfragelimit von GitHub erreicht – später erneut"))
     if resp.status_code in (403, 404):
-        raise GitHubError(f"HTTP {resp.status_code}: kein Zugriff – ist das Repository für den Token freigegeben?")
+        raise GitHubError(_("HTTP {code}: kein Zugriff – ist das Repository für den Token freigegeben?").format(code=resp.status_code))
     if not resp.is_success:
-        raise GitHubError(f"HTTP {resp.status_code} von GitHub")
+        raise GitHubError(_("HTTP {code} von GitHub").format(code=resp.status_code))
     return resp.json()
 
 
@@ -155,7 +156,7 @@ def _store(repo: Repo, vulns: list[dict]) -> None:
 def poll(session: Session, cfg: Config, selected: list[str], force: bool = False) -> list[str]:
     token = cfg.github_token.get_secret_value()
     if not token or not selected:
-        return ["GitHub ist nicht eingerichtet"]
+        return [_("GitHub ist nicht eingerichtet")]
     now = utcnow()
     errors = []
     existing = {r.full_name: r for r in session.scalars(select(Repo).options(selectinload(Repo.cves)))}
@@ -226,14 +227,14 @@ def repo_cves(session: Session) -> list[str]:
 def report_sections(session: Session, s) -> list:
     from app.report import ReportSection
 
-    section = ReportSection("Repositories mit Lücken in Abhängigkeiten (neu bauen)")
+    section = ReportSection(_("Repositories mit Lücken in Abhängigkeiten (neu bauen)"))
     for repo in session.scalars(select(Repo).options(selectinload(Repo.cves)).order_by(Repo.full_name)):
         if repo.cves:
             crit = len({c.cve for c in repo.cves if c.severity == "CRITICAL"})
             high = len({c.cve for c in repo.cves if c.severity == "HIGH"})
-            section.lines.append(f"**{repo.full_name}**: {crit} kritische, {high} hohe mit Fix")
+            section.lines.append(_("**{name}**: {crit} kritische, {high} hohe mit Fix").format(name=repo.full_name, crit=crit, high=high))
         elif repo.scan_error:
-            section.lines.append(f"{repo.full_name} – Prüfung fehlgeschlagen: {repo.scan_error[:80]}")
+            section.lines.append(f"{repo.full_name} – " + _("Prüfung fehlgeschlagen: {error}").format(error=repo.scan_error[:80]))
     return [section]
 
 

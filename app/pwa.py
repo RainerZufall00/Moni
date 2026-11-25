@@ -29,7 +29,11 @@ MANIFEST = {
 
 @router.get("/manifest.webmanifest")
 def manifest():
-    return JSONResponse(MANIFEST, media_type="application/manifest+json")
+    from app import i18n
+
+    data = {**MANIFEST, "lang": i18n.current(), "name": i18n.gettext("Moni – Homelab-Updates"),
+            "description": i18n.gettext("Ausstehende Updates und Sicherheitslücken im Homelab")}
+    return JSONResponse(data, media_type="application/manifest+json")
 
 
 @router.get("/sw.js")

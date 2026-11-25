@@ -1,18 +1,18 @@
 {% set form = form or {"name": host.name, "stage": host.stage, "interval": interval, "moni_url": host.moni_url} %}
 <form id="host-settings" class="card card-pad" hx-post="/systeme/{{ host.id }}" hx-target="this" hx-swap="outerHTML">
-  <h2>Einstellungen</h2>
+  <h2>{{ _("Einstellungen") }}</h2>
   {% include "_host_fields.html" %}
   <div class="btn-row">
-    <button type="submit" class="btn btn-primary">Speichern</button>
-    {% if saved %}<span class="text-ok" role="status">Gespeichert</span>{% endif %}
+    <button type="submit" class="btn btn-primary">{{ _("Speichern") }}</button>
+    {% if saved %}<span class="text-ok" role="status">{{ _("Gespeichert") }}</span>{% endif %}
   </div>
   {% if host.kind == "proxmox" %}
-  <p class="muted small">Name und Daten kommen vom Proxmox-Knoten „{{ host.node }}“; abgefragt wird im Intervall unter Einstellungen → Zeitplan.</p>
+  <p class="muted small">{% trans node=host.node %}Name und Daten kommen vom Proxmox-Knoten „{{ node }}“; abgefragt wird im Intervall unter Einstellungen → Zeitplan.{% endtrans %}</p>
   {% elif host.kind == "synology" %}
-  <p class="muted small">Daten kommen per DSM-API; Sicherheitshinweise aus dem Synology-RSS.</p>
+  <p class="muted small">{{ _("Daten kommen per DSM-API; Sicherheitshinweise aus dem Synology-RSS.") }}</p>
   {% elif host.kind == "homeassistant" %}
-  <p class="muted small">Daten kommen per REST-API von Home Assistant; abgefragt wird im Intervall unter Einstellungen → Zeitplan.</p>
+  <p class="muted small">{{ _("Daten kommen per REST-API von Home Assistant; abgefragt wird im Intervall unter Einstellungen → Zeitplan.") }}</p>
   {% else %}
-  <p class="muted small">Intervall und Adresse übernimmt der Host erst, wenn der Install-Befehl erneut ausgeführt wird (neuer Token).</p>
+  <p class="muted small">{{ _("Intervall und Adresse übernimmt der Host erst, wenn der Install-Befehl erneut ausgeführt wird (neuer Token).") }}</p>
   {% endif %}
 </form>

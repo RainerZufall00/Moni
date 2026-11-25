@@ -7,11 +7,12 @@ späteren Versionen ohne Migration dazukommen können.
 
 import logging
 import re
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.orm import Session
 
+from app.i18n import N_, _
 from app.models import SettingRow
 
 log = logging.getLogger(__name__)
@@ -21,18 +22,18 @@ SETTINGS_KEY = "app"
 Priority = Annotated[int, Field(ge=1, le=5)]
 
 PRIORITY_LABELS: dict[int, str] = {
-    5: "5 · dringend",
-    4: "4 · hoch",
-    3: "3 · normal",
-    2: "2 · niedrig",
-    1: "1 · minimal",
+    5: N_("5 · dringend"),
+    4: N_("4 · hoch"),
+    3: N_("3 · normal"),
+    2: N_("2 · niedrig"),
+    1: N_("1 · minimal"),
 }
 
 STAGE_LABELS: dict[int, str] = {
-    1: "Stufe 1 · public ohne Auth / Bypass",
-    2: "Stufe 2 · public mit Auth (Pocket ID)",
-    3: "Stufe 3 · private Ressource",
-    4: "Stufe 4 · nicht über Pangolin",
+    1: N_("Stufe 1 · public ohne Auth / Bypass"),
+    2: N_("Stufe 2 · public mit Auth (Pocket ID)"),
+    3: N_("Stufe 3 · private Ressource"),
+    4: N_("Stufe 4 · nicht über Pangolin"),
 }
 
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -41,7 +42,7 @@ _TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 def _check_time(value: str) -> str:
     value = value.strip()
     if not _TIME_RE.match(value):
-        raise ValueError("Uhrzeit im Format HH:MM angeben")
+        raise ValueError(_("Uhrzeit im Format HH:MM angeben"))
     return value
 
 
@@ -54,7 +55,7 @@ class NtfySettings(BaseModel):
     def _url(cls, v: str) -> str:
         v = v.strip().rstrip("/")
         if v and not v.startswith(("http://", "https://")):
-            raise ValueError("URL muss mit http:// oder https:// beginnen")
+            raise ValueError(_("URL muss mit http:// oder https:// beginnen"))
         return v
 
     @field_validator("topic")
@@ -62,7 +63,7 @@ class NtfySettings(BaseModel):
     def _topic(cls, v: str) -> str:
         v = v.strip()
         if v and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", v):
-            raise ValueError("Topic: nur Buchstaben, Ziffern, - und _ (max. 64)")
+            raise ValueError(_("Topic: nur Buchstaben, Ziffern, - und _ (max. 64)"))
         return v
 
 
@@ -131,6 +132,9 @@ class Schedule(BaseModel):
 
 
 class AppSettings(BaseModel):
+    # Oberfläche, Pushes und Sammelbericht. "auto": Oberfläche nach Browser, Pushes in der Sprache
+    # des Browsers beim letzten Login (siehe push_language)
+    language: Literal["auto", "de", "en"] = "auto"
     ntfy: NtfySettings = NtfySettings()
     report: ReportSettings = ReportSettings()
     rules: Rules = Rules()
@@ -139,13 +143,13 @@ class AppSettings(BaseModel):
 
 
 RULE_TEXTS: dict[str, tuple[str, str]] = {
-    "kev": ("CVE in CISA KEV", "Fix verfügbar (Host, Proxmox oder neues Image) – unabhängig von der Stufe"),
-    "high_risk": ("Hohes Risiko bei erreichbaren Diensten", "CVSS oder EPSS über der Schwelle in den gewählten Stufen"),
-    "image_fixes_critical": ("Neues Image behebt kritische CVE", "Ergebnis des Trivy-Vergleichs alt/neu"),
-    "repo_vuln": ("Lücke in einem Repository", "GitHub-Repositories (z. B. iOS-Apps): Abhängigkeit mit Fix – aktualisieren und neu bauen"),
-    "own_image": ("Lücke in eigenem Image", "als „eigenes Image“ markierte Container: Abhängigkeit mit Fix – Image neu bauen"),
-    "dsm_advisory": ("Neues Synology-Advisory", "nennt DSM oder ein installiertes Paket"),
-    "host_stale": ("Host meldet sich nicht", "einmal pro Ausfall"),
+    "kev": (N_("CVE in CISA KEV"), N_("Fix verfügbar (Host, Proxmox oder neues Image) – unabhängig von der Stufe")),
+    "high_risk": (N_("Hohes Risiko bei erreichbaren Diensten"), N_("CVSS oder EPSS über der Schwelle in den gewählten Stufen")),
+    "image_fixes_critical": (N_("Neues Image behebt kritische CVE"), N_("Ergebnis des Trivy-Vergleichs alt/neu")),
+    "repo_vuln": (N_("Lücke in einem Repository"), N_("GitHub-Repositories (z. B. iOS-Apps): Abhängigkeit mit Fix – aktualisieren und neu bauen")),
+    "own_image": (N_("Lücke in eigenem Image"), N_("als „eigenes Image“ markierte Container: Abhängigkeit mit Fix – Image neu bauen")),
+    "dsm_advisory": (N_("Neues Synology-Advisory"), N_("nennt DSM oder ein installiertes Paket")),
+    "host_stale": (N_("Host meldet sich nicht"), N_("einmal pro Ausfall")),
 }
 
 
@@ -168,6 +172,39 @@ def save_settings(session: Session, settings: AppSettings) -> None:
     else:
         row.value = data
     session.commit()
+
+
+PUSH_LANGUAGE_KEY = "push_language"
+
+
+def push_language(session: Session, settings: AppSettings | None = None) -> str:
+    """Sprache für Pushes und Sammelbericht (ohne Anfrage, also ohne Browser)."""
+    from app import i18n
+
+    settings = settings or load_settings(session)
+    if settings.language != "auto":
+        return settings.language
+    row = session.get(SettingRow, PUSH_LANGUAGE_KEY)
+    lang = (row.value or {}).get("lang") if row is not None else None
+    return lang if lang in i18n.LANGUAGES else i18n.DEFAULT
+
+
+def remember_browser_language(session: Session, lang: str) -> None:
+    """Beim Login: Browsersprache merken (für Pushes bei Sprache „automatisch“)."""
+    row = session.get(SettingRow, PUSH_LANGUAGE_KEY)
+    if row is None:
+        session.add(SettingRow(key=PUSH_LANGUAGE_KEY, value={"lang": lang}))
+    elif (row.value or {}).get("lang") != lang:
+        row.value = {"lang": lang}
+    session.commit()
+
+
+def request_language(session: Session, accept_language: str | None) -> str:
+    """Sprache der Oberfläche für eine Anfrage."""
+    from app import i18n
+
+    setting = load_settings(session).language
+    return setting if setting != "auto" else i18n.pick(accept_language)
 
 
 def form_to_dict(form: Any) -> dict[str, Any]:

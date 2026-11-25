@@ -2,60 +2,60 @@
 {% set d = conn.dockhand %}
 <div class="setup-needs">
   <div>
-    <h2 class="needs-title">Das brauchst du</h2>
+    <h2 class="needs-title">{{ _("Das brauchst du") }}</h2>
     <ul class="needs">
-      <li>Einen Administrator-Zugang zu Dockhand</li>
-      <li>Die Adresse, z. B. <code>http://192.168.33.222:3000</code></li>
+      <li>{{ _("Einen Administrator-Zugang zu Dockhand") }}</li>
+      <li>{% trans %}Die Adresse, z. B. <code>http://192.168.33.222:3000</code>{% endtrans %}</li>
     </ul>
   </div>
   <div>
-    <h2 class="needs-title">Das liest Moni</h2>
+    <h2 class="needs-title">{{ _("Das liest Moni") }}</h2>
     <ul class="needs">
-      <li>Container, Images und Update-Status aus Dockhand</li>
-      <li>Trivy vergleicht laufendes und neues Image – gemeldet wird, was das Update behebt</li>
+      <li>{{ _("Container, Images und Update-Status aus Dockhand") }}</li>
+      <li>{{ _("Trivy vergleicht laufendes und neues Image – gemeldet wird, was das Update behebt") }}</li>
     </ul>
   </div>
 </div>
 <ol class="steps">
-  {% call step(1, "API-Token erzeugen") %}
+  {% call step(1, _("API-Token erzeugen")) %}
   <ol class="howto">
-    <li>In Dockhand einen eigenen Benutzer <code>moni</code> anlegen</li>
-    <li>Als <code>moni</code> anmelden und im Benutzerprofil einen API-Token erzeugen</li>
-    <li>Den Token kopieren – er wird meist nur einmal angezeigt</li>
+    <li>{% trans %}In Dockhand einen eigenen Benutzer <code>moni</code> anlegen{% endtrans %}</li>
+    <li>{% trans %}Als <code>moni</code> anmelden und im Benutzerprofil einen API-Token erzeugen{% endtrans %}</li>
+    <li>{{ _("Den Token kopieren – er wird meist nur einmal angezeigt") }}</li>
   </ol>
-  <p class="muted small">In der freien Dockhand-Version hat jeder Token Adminrechte. Moni ruft ausschließlich lesende Endpunkte (GET) auf.</p>
+  <p class="muted small">{{ _("In der freien Dockhand-Version hat jeder Token Adminrechte. Moni ruft ausschließlich lesende Endpunkte (GET) auf.") }}</p>
   {% endcall %}
 
-  {% call step(2, "Adresse und Token eintragen") %}
-  {{ text("dockhand", "url", "Adresse", d.url, env.dockhand_url, "http://192.168.33.222:3000", "url") }}
-  {{ secret("dockhand", "token", "API-Token", d.token, env.dockhand_token) }}
-  {{ verify("dockhand", d, env.dockhand_verify_tls, "Nur bei https relevant.") }}
+  {% call step(2, _("Adresse und Token eintragen")) %}
+  {{ text("dockhand", "url", _("Adresse"), d.url, env.dockhand_url, "http://192.168.33.222:3000", "url") }}
+  {{ secret("dockhand", "token", _("API-Token"), d.token, env.dockhand_token) }}
+  {{ verify("dockhand", d, env.dockhand_verify_tls, _("Nur bei https relevant.")) }}
   <details class="advanced">
-    <summary>Erweitert: Token-Header und Trivy</summary>
+    <summary>{{ _("Erweitert: Token-Header und Trivy") }}</summary>
     <div class="advanced-body">
       <div class="field-row">
-        {{ text("dockhand", "auth_header", "Header für den Token", d.auth_header, env.dockhand_auth_header) }}
-        {{ text("dockhand", "auth_prefix", "Präfix", d.auth_prefix, env.dockhand_auth_prefix) }}
+        {{ text("dockhand", "auth_header", _("Header für den Token"), d.auth_header, env.dockhand_auth_header) }}
+        {{ text("dockhand", "auth_prefix", _("Präfix"), d.auth_prefix, env.dockhand_auth_prefix) }}
       </div>
       <div class="field-row">
-        {{ text("general", "trivy_server", "Trivy-Server (nur ohne Scanner-Container)", conn.trivy_server, env.trivy_server) }}
-        {{ text("general", "scans_per_run", "Image-Scans je Abfrage", conn.scans_per_run or "", env.scans_per_run, type="number",
-                hint="Begrenzt die Abrufe bei Docker Hub") }}
+        {{ text("general", "trivy_server", _("Trivy-Server (nur ohne Scanner-Container)"), conn.trivy_server, env.trivy_server) }}
+        {{ text("general", "scans_per_run", _("Image-Scans je Abfrage"), conn.scans_per_run or "", env.scans_per_run, type="number",
+                hint=_("Begrenzt die Abrufe bei Docker Hub")) }}
       </div>
     </div>
   </details>
   {% endcall %}
 
   {% call check_step(3) %}
-  <p class="muted small">Moni fragt Dockhand einmal ab; die Container erscheinen danach unter „Container“. Die Image-Scans laufen nach und nach.</p>
+  <p class="muted small">{{ _("Moni fragt Dockhand einmal ab; die Container erscheinen danach unter „Container“. Die Image-Scans laufen nach und nach.") }}</p>
   {% endcall %}
 
-  {% call step(4, "Container einstufen") %}
-  <p>Unter <a href="/container">Container</a> für jeden Container wählen, wie er über Pangolin erreichbar ist – davon hängt ab, welche Lücken sofort gepusht werden. Container mit Pangolin-Docker-Labels stuft Moni selbst ein.</p>
-  <p>Selbst gebaute Images auf der Container-Seite als <strong>Eigenes Image</strong> markieren – dann meldet Moni jede Lücke mit Fix, auch ohne neue Version. Liegen sie in einer privaten Registry, unter <a href="/einrichtung/registries">Private Registries</a> einen Lese-Zugang hinterlegen.</p>
+  {% call step(4, _("Container einstufen")) %}
+  <p>{% trans %}Unter <a href="/container">Container</a> für jeden Container wählen, wie er über Pangolin erreichbar ist – davon hängt ab, welche Lücken sofort gepusht werden. Container mit Pangolin-Docker-Labels stuft Moni selbst ein.{% endtrans %}</p>
+  <p>{% trans %}Selbst gebaute Images auf der Container-Seite als <strong>Eigenes Image</strong> markieren – dann meldet Moni jede Lücke mit Fix, auch ohne neue Version. Liegen sie in einer privaten Registry, unter <a href="/einrichtung/registries">Private Registries</a> einen Lese-Zugang hinterlegen.{% endtrans %}</p>
   {% endcall %}
 
-  {% call step(5, "Doppelte Meldungen vermeiden", optional=True) %}
-  <p>In Dockhand die eigenen Benachrichtigungen für Updates und CVEs abschalten – sonst kommt alles doppelt.</p>
+  {% call step(5, _("Doppelte Meldungen vermeiden"), optional=True) %}
+  <p>{{ _("In Dockhand die eigenen Benachrichtigungen für Updates und CVEs abschalten – sonst kommt alles doppelt.") }}</p>
   {% endcall %}
 </ol>

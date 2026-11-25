@@ -2,13 +2,13 @@
 <section class="card card-pad" id="tracker-card">
   <div class="row-between wrap">
     <div class="stack-xs">
-      <h2>Datenquellen</h2>
+      <h2>{{ _("Datenquellen") }}</h2>
       {% if not tracker or not tracker.entries %}
-      <span class="muted small">Debian-Tracker noch nicht geladen – ohne ihn werden keine CVEs berechnet.</span>
+      <span class="muted small">{{ _("Debian-Tracker noch nicht geladen – ohne ihn werden keine CVEs berechnet.") }}</span>
       {% endif %}
     </div>
     <button type="button" class="btn" hx-post="/systeme/tracker" hx-target="#tracker-card" hx-swap="outerHTML" hx-disabled-elt="this">
-      {{ icon("refresh", 16) }} Jetzt aktualisieren
+      {{ icon("refresh", 16) }} {{ _("Jetzt aktualisieren") }}
     </button>
   </div>
   <ul class="feed-list">
@@ -16,14 +16,14 @@
     <li>
       <span class="strong small">{{ label }}</span>
       {% if f and f.entries %}
-      <span class="muted small">{{ "{:,}".format(f.entries).replace(",", ".") }} Einträge · Stand {{ f.updated_at | local_dt }}</span>
-      {% else %}<span class="muted small">noch nicht geladen</span>{% endif %}
-      {% if f and f.error %}<span class="text-crit small">Fehler: {{ f.error }}</span>{% endif %}
+      <span class="muted small">{{ _("%(n)s Einträge · Stand %(when)s", n=f.entries | thousands, when=f.updated_at | local_dt) }}</span>
+      {% else %}<span class="muted small">{{ _("noch nicht geladen") }}</span>{% endif %}
+      {% if f and f.error %}<span class="text-crit small">{{ _("Fehler:") }} {{ f.error }}</span>{% endif %}
     </li>
     {% endfor %}
     <li>
       <span class="strong small">CVSS (NVD) / EPSS (FIRST)</span>
-      <span class="muted small">{{ scored }} von {{ cve_total }} CVEs mit CVSS · {{ epss_count }} mit EPSS · NVD-API-Key {{ "gesetzt" if nvd_key else "nicht gesetzt (langsamer: 5 Abfragen je 30 s)" }}</span>
+      <span class="muted small">{{ _("%(scored)s von %(total)s CVEs mit CVSS · %(epss)s mit EPSS", scored=scored, total=cve_total, epss=epss_count) }} · {{ _("NVD-API-Key gesetzt") if nvd_key else _("NVD-API-Key nicht gesetzt (langsamer: 5 Abfragen je 30 s)") }}</span>
     </li>
   </ul>
 </section>

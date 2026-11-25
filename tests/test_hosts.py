@@ -1,3 +1,4 @@
+import hashlib
 import io
 import re
 import shutil
@@ -83,7 +84,14 @@ def test_create_host_shows_install_command_once(client):
     host_id, token, r = create_host(client)
     assert r.headers["hx-push-url"] == f"/systeme/{host_id}"
     import html
-    assert "curl -fsSL 'http://192.168.33.50:8000/agent/install.sh?interval=6' | sudo MONI_TOKEN=" in html.unescape(r.text)
+    text = html.unescape(r.text)
+    assert "curl -fsSL 'http://192.168.33.50:8000/agent/install.sh?interval=6' -o \"$f\"" in text
+    assert "sudo MONI_URL='http://192.168.33.50:8000' MONI_TOKEN=" in text
+    # Prüfsumme im Befehl = Prüfsumme des ausgelieferten Scripts
+    digest = re.search(r'echo "([0-9a-f]{64})  \$f" \| sha256sum -c --quiet', text).group(1)
+    served = client.get("/agent/install.sh?interval=6").content
+    assert hashlib.sha256(served).hexdigest() == digest
+    assert "unverschlüsselt" in text  # Hinweis bei http://
     detail = client.get(f"/systeme/{host_id}").text
     assert token not in detail and token[:7] in detail
     with session_factory()() as s:
@@ -126,6 +134,42 @@ def test_ingest_rejects_bad_tokens(client):
     assert ingest(client, "mn_falsch").status_code == 401
     assert ingest(client, token[3:]).status_code == 401
     assert client.post("/api/v1/ingest", files={"hostname": (None, "x")}).status_code == 401
+
+
+def _chunked_upload(megabytes: int):
+    """Multipart-Body ohne Content-Length (Transfer-Encoding: chunked)."""
+    yield b'--b\r\nContent-Disposition: form-data; name="dpkg"; filename="x"\r\n\r\n'
+    for _ in range(megabytes):
+        yield b"A" * 1024 * 1024
+    yield b"\r\n--b--\r\n"
+
+
+def test_ingest_guard_rejects_before_reading_body(client, monkeypatch):
+    import starlette.formparsers as fp
+
+    parsed = []
+    original = fp.MultiPartParser.parse
+
+    async def spy(self):
+        parsed.append(1)
+        return await original(self)
+
+    monkeypatch.setattr(fp.MultiPartParser, "parse", spy)
+    ctype = {"content-type": "multipart/form-data; boundary=b"}
+    # Ohne bzw. mit falschem Token: abgewiesen, ohne dass der Body geparst wird
+    assert client.post("/api/v1/ingest", content=_chunked_upload(20), headers=ctype).status_code == 401
+    assert client.post("/api/v1/ingest", content=_chunked_upload(20),
+                       headers={**ctype, "Authorization": "Bearer mn_falsch"}).status_code == 401
+    assert not parsed
+    # Gültiger Token, aber zu groß – auch ohne Content-Length (chunked)
+    _, token, _ = create_host(client)
+    r = client.post("/api/v1/ingest", content=_chunked_upload(6), headers={**ctype, "Authorization": f"Bearer {token}"})
+    assert r.status_code == 413 and not parsed
+    r = client.post("/api/v1/ingest", content=b"x" * 10, headers={**ctype, "Authorization": f"Bearer {token}",
+                                                                   "content-length": str(6 * 1024 * 1024)})
+    assert r.status_code == 413
+    # Normale Meldung geht weiter durch
+    assert ingest(client, token).status_code == 200 and parsed
 
 
 def test_ingest_without_session_even_when_login_enabled(cfg, tracker_loaded):
@@ -192,9 +236,11 @@ def test_install_script_rendering_and_syntax(client, tmp_path):
     assert r.status_code == 200
     script = r.text
     assert "__" not in script.replace("__name__", "")  # alle Platzhalter ersetzt
-    assert 'MONI_URL="${MONI_URL:-http://testserver}"' in script
+    assert 'MONI_URL="${MONI_URL:-}"' in script  # Adresse kommt aus dem Befehl, nicht aus der Anfrage
     assert 'MONI_INTERVAL="${MONI_INTERVAL:-12}"' in script
-    assert "AGENT_VERSION=2" in script
+    assert "AGENT_VERSION=4" in script
+    assert "99moni-agent" in script and "DPkg::Post-Invoke" in script  # apt-Hook: Meldung nach Updates
+    assert client.get("/agent/install.sh?interval=12", headers={"host": "evil.example"}).text == script
     path = tmp_path / "install.sh"
     path.write_text(script)
     for shell in ("sh", "bash", "dash"):
@@ -224,7 +270,8 @@ def test_unattended_upgrades_reported_and_shown(client):
     host_id, token, _ = create_host(client)
     assert ingest(client, token, agent_version="1").status_code == 200  # alter Agent ohne Feld
     page = client.get(f"/systeme/{host_id}").text
-    assert "Agent auf diesem Host ist zu alt" in page and "/agent/moni-agent.sh | sudo tee" in page
+    assert "Agent auf diesem Host ist zu alt" in page and "/agent/moni-agent.sh&#39; -o" in page
+    assert "sha256sum -c --quiet" in page and "| sudo tee" not in page
 
     ingest(client, token, agent_version="2", unattended="installed=0")
     page = client.get(f"/systeme/{host_id}").text
@@ -240,3 +287,36 @@ def test_unattended_upgrades_reported_and_shown(client):
         assert auto_updates(host, now + timedelta(days=4)).state == "stale"
         host.unattended = {"installed": "1", "enabled": "0", "timer": "enabled", "last": ""}
         assert auto_updates(host).state == "off"
+
+
+def test_agent_update_requires_matching_checksum(tmp_path):
+    """moni-agent update installiert nur, wenn die Prüfsumme aus der Oberfläche passt."""
+    import http.server
+    import threading
+
+    from app.ingest import agent_source, agent_update_command, sha256
+
+    assert agent_update_command("http://moni.lan:8000", "3") == f"sudo moni-agent update {sha256(agent_source())}"
+    old = agent_update_command("http://moni.lan:8000", "2")
+    assert sha256(agent_source()) in old and "sha256sum -c" in old and "| sudo tee" not in old
+
+    served = tmp_path / "www" / "agent"
+    served.mkdir(parents=True)
+    (served / "moni-agent.sh").write_text("#!/bin/sh\n# moni-agent – manipuliert\necho boese\n")
+    conf = tmp_path / "moni-agent.conf"
+    target = tmp_path / "installed"
+    handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=str(tmp_path / "www"), **k)  # noqa: E731
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        conf.write_text(f"MONI_URL='http://127.0.0.1:{server.server_port}'\nMONI_TOKEN='mn_x'\n")
+        agent = tmp_path / "agent.sh"
+        agent.write_text(agent_source().replace("CONF=/etc/moni-agent.conf", f"CONF={conf}")
+                         .replace("/usr/local/sbin/moni-agent", str(target)))
+        for args, expect in ((["update"], "Aufruf: moni-agent update <sha256>"),
+                             (["update", "0" * 64], "Prüfsumme stimmt nicht")):
+            proc = subprocess.run(["sh", str(agent), *args], capture_output=True, text=True, timeout=30)
+            assert proc.returncode == 1 and expect in proc.stderr, proc.stderr
+        assert not target.exists()  # nichts installiert
+    finally:
+        server.shutdown()

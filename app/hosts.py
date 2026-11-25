@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.debian import update_host_cves
 from app.models import DebianFix, Host, HostPackage, utcnow
+from app.i18n import _
 
 TOKEN_PREFIX = "mn_"
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -63,7 +64,7 @@ def parse_os_release(text: str) -> dict[str, str]:
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
-        key, _, value = line.partition("=")
+        key, _sep, value = line.partition("=")
         try:
             parts = shlex.split(value)
             out[key] = parts[0] if parts else ""
@@ -135,7 +136,7 @@ def parse_unattended(raw: str) -> dict[str, str] | None:
     """'installed=1 enabled=1 timer=enabled last=1700000000' → dict (leer = alter Agent)."""
     out = {}
     for part in raw.split():
-        key, _, value = part.partition("=")
+        key, _sep, value = part.partition("=")
         if key in ("installed", "enabled", "timer", "last"):
             out[key] = value[:32]
     return out or None
@@ -201,7 +202,7 @@ def apply_report(session: Session, host: Host, report: Report, now: datetime | N
 # Status
 # ---------------------------------------------------------------------------
 
-AGENT_VERSION = "2"
+AGENT_VERSION = "4"
 UNATTENDED_MAX_AGE = timedelta(days=3)
 
 
@@ -218,18 +219,19 @@ def auto_updates(host: Host, now: datetime | None = None) -> AutoUpdates | None:
         return None
     u = host.unattended
     if not u:
-        return AutoUpdates("unknown", "unbekannt – Agent zu alt, mit „moni-agent update“ aktualisieren")
+        return AutoUpdates("unknown", _("unbekannt – Agent zu alt, bitte aktualisieren"))
     if u.get("installed") != "1":
-        return AutoUpdates("missing", "nicht installiert")
+        return AutoUpdates("missing", _("nicht installiert"))
     if u.get("enabled") != "1" or u.get("timer") in ("disabled", "masked"):
-        return AutoUpdates("off", "installiert, aber ausgeschaltet")
+        return AutoUpdates("off", _("installiert, aber ausgeschaltet"))
     last = None
     if (u.get("last") or "").isdigit():
         last = datetime.fromtimestamp(int(u["last"]), UTC)
     now = now or utcnow()
     if last is None or now - last > UNATTENDED_MAX_AGE:
-        return AutoUpdates("stale", "eingeschaltet, läuft aber nicht" + ("" if last else " (noch nie gelaufen)"), last)
-    return AutoUpdates("ok", "aktiv", last)
+        return AutoUpdates("stale", _("eingeschaltet, läuft aber nicht") if last else
+                           _("eingeschaltet, läuft aber nicht (noch nie gelaufen)"), last)
+    return AutoUpdates("ok", _("aktiv"), last)
 
 
 def effective_interval(host: Host, default_hours: int) -> int:

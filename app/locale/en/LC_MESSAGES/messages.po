@@ -1,0 +1,2921 @@
+# English translations for Moni.
+# Source texts are German (app/templates, app/*.py); see app/i18n.py.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Moni \n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-11-25 21:11+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: en\n"
+"Language-Team: English\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#, python-format
+msgid "%(crit)s kritische, %(high)s hohe"
+msgstr "%(crit)s critical, %(high)s high"
+
+#, python-format
+msgid "%(n)s Einträge · Stand %(when)s"
+msgstr "%(n)s entries · as of %(when)s"
+
+#, python-format
+msgid "%(n)s Sicherheitshinweise (Stand %(when)s)"
+msgstr "%(n)s security advisories (as of %(when)s)"
+
+#, python-format
+msgid "%(n)s hoch"
+msgstr "%(n)s high"
+
+#, python-format
+msgid "%(n)s krit."
+msgstr "%(n)s crit."
+
+#, python-format
+msgid "%(n)s neu bauen"
+msgstr "%(n)s – rebuild"
+
+#, python-format
+msgid "%(name)s entfernen?"
+msgstr "Remove %(name)s?"
+
+#, python-format
+msgid "%(name)s hat sich gemeldet"
+msgstr "%(name)s has reported in"
+
+#, python-format
+msgid "%(name)s wirklich aus Moni entfernen?"
+msgstr "Really remove %(name)s from Moni?"
+
+#, python-format
+msgid "%(num)s Container"
+msgid_plural "%(num)s Container"
+msgstr[0] "%(num)s container"
+msgstr[1] "%(num)s containers"
+
+#, python-format
+msgid "%(num)s Container noch nicht eingestuft"
+msgid_plural "%(num)s Container noch nicht eingestuft"
+msgstr[0] "%(num)s container not rated yet"
+msgstr[1] "%(num)s containers not rated yet"
+
+#, python-format
+msgid "%(num)s Knoten"
+msgid_plural "%(num)s Knoten"
+msgstr[0] "%(num)s node"
+msgstr[1] "%(num)s nodes"
+
+#, python-format
+msgid "%(num)s Paket"
+msgid_plural "%(num)s Pakete"
+msgstr[0] "%(num)s package"
+msgstr[1] "%(num)s packages"
+
+#, python-format
+msgid "%(num)s Proxmox-Gast wird nicht überwacht"
+msgid_plural "%(num)s Proxmox-Gäste werden nicht überwacht"
+msgstr[0] "%(num)s Proxmox guest is not monitored"
+msgstr[1] "%(num)s Proxmox guests are not monitored"
+
+#, python-format
+msgid "%(num)s ausstehendes Update"
+msgid_plural "%(num)s ausstehende Updates"
+msgstr[0] "%(num)s pending update"
+msgstr[1] "%(num)s pending updates"
+
+#, python-format
+msgid "%(scored)s von %(total)s CVEs mit CVSS · %(epss)s mit EPSS"
+msgstr "%(scored)s of %(total)s CVEs with CVSS · %(epss)s with EPSS"
+
+#, python-format
+msgid "%(total)s Container · %(updates)s mit neuem Image"
+msgstr "%(total)s containers · %(updates)s with a new image"
+
+#, python-format
+msgid "%(url)s ist unverschlüsselt: Token und Paketliste gehen im Klartext übers Netz. Das ist nur im Heimnetz oder durch einen verschlüsselten Tunnel (z. B. Pangolin) vertretbar – sonst eine https://-Adresse nehmen."
+msgstr "%(url)s is unencrypted: the token and the package list travel over the network in plain text. That is only acceptable on your home network or through an encrypted tunnel (e.g. Pangolin) – otherwise use an https:// address."
+
+msgid "(erneut)"
+msgstr "(resent)"
+
+msgid "(inkl. Kernel)"
+msgstr "(incl. kernel)"
+
+#, python-brace-format
+msgid "(nicht sichtbar: {what} – ggf. Admin-Rechte nötig)"
+msgstr "(not visible: {what} – admin rights may be required)"
+
+#, python-brace-format
+msgid "**{name}** (Stufe {stage}): {n} CVEs, offen seit {since}"
+msgstr "**{name}** (tier {stage}): {n} CVEs, open for {since}"
+
+#, python-brace-format
+msgid "**{name}** ({env}, Stufe {stage}): behebt {crit} kritische, {high} hohe"
+msgstr "**{name}** ({env}, tier {stage}): fixes {crit} critical, {high} high"
+
+#, python-brace-format
+msgid "**{name}** ({env}, Stufe {stage}): {crit} kritische, {high} hohe mit Fix"
+msgstr "**{name}** ({env}, tier {stage}): {crit} critical, {high} high with a fix"
+
+#, python-brace-format
+msgid "**{name}**: {crit} kritische, {high} hohe mit Fix"
+msgstr "**{name}**: {crit} critical, {high} high with a fix"
+
+#, python-format
+msgid "+ %(n)s weitere"
+msgstr "+ %(n)s more"
+
+#, python-format
+msgid "+ %(n)s weitere – siehe die einzelnen Systeme"
+msgstr "+ %(n)s more – see the individual systems"
+
+msgid "1 bis 48 Stunden"
+msgstr "1 to 48 hours"
+
+msgid "1 · minimal"
+msgstr "1 · minimal"
+
+msgid "1 · öffentlich"
+msgstr "1 · public"
+
+msgid "2 · mit Login"
+msgstr "2 · with login"
+
+msgid "2 · niedrig"
+msgstr "2 · low"
+
+msgid "2-Faktor-Anmeldung aktiv – für das Moni-Konto abschalten"
+msgstr "Two-factor sign-in is active – turn it off for the Moni account"
+
+msgid "3 · normal"
+msgstr "3 · normal"
+
+msgid "3 · privat"
+msgstr "3 · private"
+
+msgid "4 · hoch"
+msgstr "4 · high"
+
+msgid "4 · intern"
+msgstr "4 · internal"
+
+msgid "5 · dringend"
+msgstr "5 · urgent"
+
+msgid "<strong>Benachrichtigungen</strong> einrichten, damit wichtige Lücken sofort aufs iPhone kommen."
+msgstr "Set up <strong>notifications</strong> so important vulnerabilities reach your iPhone right away."
+
+msgid "<strong>Docker Hub:</strong> Account Settings → Personal access tokens → „Generate new token“ mit Zugriff „Read-only“; Registry <code>docker.io</code>."
+msgstr "<strong>Docker Hub:</strong> Account Settings → Personal access tokens → “Generate new token” with “Read-only” access; registry <code>docker.io</code>."
+
+msgid "API-Token"
+msgstr "API token"
+
+msgid "API-Token erzeugen"
+msgstr "Create an API token"
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "Abfrage Proxmox/Dockhand/DSM alle (h)"
+msgstr "Poll Proxmox/Dockhand/DSM every (h)"
+
+msgid "Abfrage abgeschlossen."
+msgstr "Poll finished."
+
+msgid "Abfrage erfolgreich"
+msgstr "Poll successful"
+
+msgid "Abfrage gestartet – Scans laufen im Hintergrund, Seite in ein paar Minuten neu laden."
+msgstr "Poll started – scans run in the background, reload the page in a few minutes."
+
+msgid "Abfrage über <code>/api/config</code> und <code>/api/states</code> (Update-Entities), nur lesend."
+msgstr "Queries <code>/api/config</code> and <code>/api/states</code> (update entities), read-only."
+
+#, python-brace-format
+msgid "Abfragelimit erreicht (HTTP {code}) – neuer Versuch bei der nächsten Abfrage"
+msgstr "Rate limit reached (HTTP {code}) – trying again at the next poll"
+
+msgid "Abfragelimit von GitHub erreicht – später erneut"
+msgstr "GitHub rate limit reached – try again later"
+
+msgid "Abhängigkeit"
+msgstr "Dependency"
+
+msgid "Abhängigkeit aktualisieren und neu bauen"
+msgstr "Update the dependency and rebuild"
+
+msgid "Abhängigkeiten"
+msgstr "Dependencies"
+
+msgid "Abhängigkeiten aktualisieren und das Image neu bauen – Details in Moni."
+msgstr "Update the dependencies and rebuild the image – details in Moni."
+
+msgid "Abhängigkeiten aktualisieren und die App neu bauen – Details in Moni."
+msgstr "Update the dependencies and rebuild the app – details in Moni."
+
+msgid "Abhängigkeiten eigener Apps aus GitHub – gemeldet wird, was mit einer neueren Version behoben ist"
+msgstr "Dependencies of your own apps from GitHub – reported when a newer version fixes them"
+
+msgid "Abhängigkeiten eigener Apps, z. B. iOS-Apps"
+msgstr "Dependencies of your own apps, e.g. iOS apps"
+
+msgid "Abmelden"
+msgstr "Sign out"
+
+msgid "Adresse"
+msgstr "Address"
+
+msgid "Adresse der Weboberfläche"
+msgstr "Web UI address"
+
+msgid "Adresse geändert – aus Sicherheitsgründen gelten gespeicherte Zugangsdaten nur für die bisherige Adresse. Bitte das Passwort für die neue Adresse eintragen."
+msgstr "Address changed – for security, stored credentials only apply to the previous address. Please enter the password for the new address."
+
+msgid "Adresse geändert – aus Sicherheitsgründen gelten gespeicherte Zugangsdaten nur für die bisherige Adresse. Bitte den Token für die neue Adresse eintragen."
+msgstr "Address changed – for security, stored credentials only apply to the previous address. Please enter the token for the new address."
+
+msgid "Adresse im LAN"
+msgstr "LAN address"
+
+msgid "Adresse mit http:// oder https:// angeben, z. B. https://192.168.33.10:8006"
+msgstr "Enter an address with http:// or https://, e.g. https://192.168.33.10:8006"
+
+msgid "Adresse und Token eintragen"
+msgstr "Enter address and token"
+
+msgid "Adresse und Token fehlen"
+msgstr "Address and token are missing"
+
+msgid "Adresse und Zugangsdaten eintragen"
+msgstr "Enter address and credentials"
+
+msgid "Adresse, Benutzer und Passwort fehlen"
+msgstr "Address, user and password are missing"
+
+msgid "Agent aktualisieren"
+msgstr "Update the agent"
+
+#, python-format
+msgid "Agent v%(v)s"
+msgstr "Agent v%(v)s"
+
+msgid "Aktiv"
+msgstr "Active"
+
+msgid "Aktuell auf keinem System offen."
+msgstr "Currently not open on any system."
+
+msgid "Alarm nach dem x-fachen Intervall"
+msgstr "Alert after x times the interval"
+
+msgid "Alle"
+msgstr "All"
+
+msgid "Alle Lücken im laufenden Image melden"
+msgstr "Report every vulnerability in the running image"
+
+msgid "Alle Nachrichten an ntfy, neueste zuerst"
+msgstr "All messages sent to ntfy, newest first"
+
+msgid "Alles aktuell"
+msgstr "All up to date"
+
+msgid "Als <code>moni</code> anmelden und im Benutzerprofil einen API-Token erzeugen"
+msgstr "Sign in as <code>moni</code> and create an API token in the user profile"
+
+msgid "Als Debian-/Ubuntu-Host einrichten"
+msgstr "Set up as a Debian/Ubuntu host"
+
+#, python-format
+msgid "An %(name)s selbst ändert sich nichts."
+msgstr "Nothing changes in %(name)s itself."
+
+msgid "Anlegen &amp; Befehl erzeugen"
+msgstr "Create &amp; generate command"
+
+msgid "Anmelden"
+msgstr "Sign in"
+
+msgid "Anmeldung bei Pocket ID fehlgeschlagen. Bitte erneut versuchen."
+msgstr "Sign-in with Pocket ID failed. Please try again."
+
+#, python-brace-format
+msgid "Anmeldung erfolgreich bei {hosts}"
+msgstr "Signed in successfully at {hosts}"
+
+msgid "Anmeldung prüfen"
+msgstr "Check sign-in"
+
+msgid "Auch senden, wenn nichts ansteht"
+msgstr "Send even when nothing is pending"
+
+#, python-format
+msgid "Auf <strong>%(name)s</strong> ausführen. Der Token steckt im Befehl und wird <strong>nur jetzt</strong> angezeigt – gespeichert wird nur sein Hash."
+msgstr "Run on <strong>%(name)s</strong>. The token is part of the command and is shown <strong>only now</strong> – Moni stores only its hash."
+
+#, python-format
+msgid "Auf <strong>%(name)s</strong> ausführen. Der Token wird <strong>nur jetzt</strong> angezeigt; gespeichert wird nur sein Hash."
+msgstr "Run on <strong>%(name)s</strong>. The token is shown <strong>only now</strong>; Moni stores only its hash."
+
+#, python-brace-format
+msgid "Auf dem Host ausführen – erwartet wird <code>{\"status\":\"ok\"}</code>. Sonst stimmt die Moni-Adresse aus Schritt 1 nicht oder der Tunnel fehlt."
+msgstr "Run on the host – it should print <code>{\"status\":\"ok\"}</code>. Otherwise the Moni address from step 1 is wrong or the tunnel is missing."
+
+msgid "Auf der NVD-Seite Organisation (z. B. „privat“) und E-Mail eintragen. Die NVD schickt eine Mail mit einem Link – erst der Klick darauf zeigt und aktiviert den Key."
+msgstr "On the NVD page, enter an organization (e.g. “personal”) and your email. The NVD sends an email with a link – only clicking it shows and activates the key."
+
+msgid "Aus Umgebungsvariable gesetzt."
+msgstr "Set via environment variable."
+
+msgid "Aus dem Internet erreichbar"
+msgstr "Reachable from the internet"
+
+msgid "Aus den Pangolin-Labels des Containers übernommen."
+msgstr "Taken from the container's Pangolin labels."
+
+msgid "Ausgeschaltet."
+msgstr "Turned off."
+
+msgid "Ausstehende Paket-Updates und Versionen jedes Knotens"
+msgstr "Pending package updates and versions of every node"
+
+msgid "Ausstehende Updates"
+msgstr "Pending updates"
+
+msgid "Ausstehende Updates liefert Proxmox aus seiner eigenen Paketliste, die <code>pveupdate</code> täglich aktualisiert. Proxmox-eigene Pakete (Kernel, QEMU, pve-*) haben keinen Security-Feed."
+msgstr "Proxmox reports pending updates from its own package list, which <code>pveupdate</code> refreshes daily. Proxmox's own packages (kernel, QEMU, pve-*) have no security feed."
+
+msgid "Ausstehende Updates und Sicherheitslücken im Homelab"
+msgstr "Pending updates and vulnerabilities in your homelab"
+
+msgid "Auswählen"
+msgstr "Select"
+
+msgid "Auto-Updates"
+msgstr "Auto-updates"
+
+msgid "Automatisch"
+msgstr "Automatic"
+
+msgid "Automatisch (Browser)"
+msgstr "Automatic (browser)"
+
+msgid "Automatisch folgt der Einstellung von iOS bzw. dem Betriebssystem. Die Wahl gilt für dieses Gerät."
+msgstr "Automatic follows the setting of iOS or your operating system. The choice applies to this device."
+
+msgid "Automatisch: Die Oberfläche folgt der Sprache des Browsers, Pushes und Bericht der Sprache beim letzten Login."
+msgstr "Automatic: the interface follows the browser's language; pushes and the report use the language of the last sign-in."
+
+msgid "Automatische Sicherheitsupdates"
+msgstr "Automatic security updates"
+
+msgid "Befehl kopieren"
+msgstr "Copy command"
+
+msgid "Begrenzt die Abrufe bei Docker Hub"
+msgstr "Limits pulls from Docker Hub"
+
+msgid "Behebt"
+msgstr "Fixes"
+
+msgid "Bei ntfy.sh kann jeder ein Topic lesen, der den Namen kennt – deshalb einen schwer zu erratenden Namen wählen."
+msgstr "On ntfy.sh anyone who knows a topic's name can read it – so pick a name that is hard to guess."
+
+msgid "Bei selbst signiertem DSM-Zertifikat abwählen."
+msgstr "Uncheck for a self-signed DSM certificate."
+
+msgid "Beispielausgabe"
+msgstr "Sample output"
+
+msgid "Bekannte Lücken in deinen Abhängigkeiten mit verfügbarem Fix – dann neu bauen"
+msgstr "Known vulnerabilities in your dependencies that have a fix – then rebuild"
+
+msgid "Benachrichtigungen"
+msgstr "Notifications"
+
+msgid "Benachrichtigungen einrichten"
+msgstr "Set up notifications"
+
+msgid "Benutzer"
+msgstr "User"
+
+#, python-format
+msgid "Benutzer %(user)s · Token gespeichert"
+msgstr "User %(user)s · token saved"
+
+msgid "Benutzer oder Passwort falsch"
+msgstr "Wrong user name or password"
+
+msgid "Benutzer und API-Token anlegen"
+msgstr "Create a user and an API token"
+
+msgid "Bereich"
+msgstr "Section"
+
+msgid "Bericht"
+msgstr "Report"
+
+msgid "Bericht jetzt senden"
+msgstr "Send report now"
+
+msgid "Beschreibung"
+msgstr "Description"
+
+msgid "Betroffen"
+msgstr "Affected"
+
+msgid "Betroffene Systeme"
+msgstr "Affected systems"
+
+msgid "Bitte die markierten Felder prüfen – nichts wurde gespeichert."
+msgstr "Please check the highlighted fields – nothing was saved."
+
+msgid "Bitte ein Topic eintragen."
+msgstr "Please enter a topic."
+
+#, python-format
+msgid "Bleibt offen (%(n)s)"
+msgstr "Remains open (%(n)s)"
+
+#, python-format
+msgid "Branch %(name)s"
+msgstr "Branch %(name)s"
+
+msgid "Brotkrumen"
+msgstr "Breadcrumbs"
+
+msgid "Buchstaben, Ziffern, Punkt, - und _ (max. 64), z. B. vps-1"
+msgstr "Letters, digits, dot, - and _ (max. 64), e.g. vps-1"
+
+msgid "CVE in CISA KEV"
+msgstr "CVE in CISA KEV"
+
+msgid "CVE landet neu in KEV"
+msgstr "CVE newly added to KEV"
+
+msgid "CVEs mit Fix"
+msgstr "CVEs with a fix"
+
+msgid "CVEs, die das Update behebt"
+msgstr "CVEs fixed by the update"
+
+msgid "CVSS ab"
+msgstr "CVSS from"
+
+msgid "CVSS oder EPSS über der Schwelle in den gewählten Stufen"
+msgstr "CVSS or EPSS above the threshold in the selected tiers"
+
+#, python-format
+msgid "CVSS ≥ %(cvss)s oder EPSS ≥ %(epss)s %% in Stufe %(stages)s, eigene Images, DSM"
+msgstr "CVSS ≥ %(cvss)s or EPSS ≥ %(epss)s %% in tier %(stages)s, own images, DSM"
+
+msgid "CVSS-Abfragen mit erhöhtem Limit"
+msgstr "CVSS lookups with a higher rate limit"
+
+msgid "Container"
+msgstr "Containers"
+
+msgid "Container einstufen"
+msgstr "Rate the containers"
+
+msgid "Container folgen"
+msgstr "Containers coming soon"
+
+msgid "Container nicht gefunden"
+msgstr "Container not found"
+
+msgid "Container, Images und Update-Status aus Dockhand"
+msgstr "Containers, images and update status from Dockhand"
+
+msgid "Container-Updates mit Trivy-Vergleich"
+msgstr "Container updates with a Trivy comparison"
+
+msgid "Core, Supervisor, OS und Add-ons"
+msgstr "Core, Supervisor, OS and add-ons"
+
+msgid "DSM bzw. Paket im Paket-Zentrum aktualisieren – Details in Moni."
+msgstr "Update DSM or the package in Package Center – details in Moni."
+
+#, python-brace-format
+msgid "DSM nicht erreichbar ({api}): {error}"
+msgstr "DSM unreachable ({api}): {error}"
+
+msgid "DSM- und Paket-Updates, Sicherheitshinweise"
+msgstr "DSM and package updates, security advisories"
+
+msgid "DSM-Advisory"
+msgstr "DSM advisory"
+
+msgid "DSM-Anmeldung ohne Sitzungs-ID"
+msgstr "DSM sign-in without a session ID"
+
+#, python-brace-format
+msgid "DSM-Fehler {code} bei {call}"
+msgstr "DSM error {code} at {call}"
+
+msgid "DSM-Version, verfügbare DSM- und Paket-Updates"
+msgstr "DSM version, available DSM and package updates"
+
+msgid "Damit Trivy private und selbst gebaute Images scannen kann"
+msgstr "So Trivy can scan private and self-built images"
+
+msgid "Damit spielt Debian Sicherheitsupdates jeden Tag selbst ein. Auf dem Host ausführen:"
+msgstr "Debian then installs security updates by itself every day. Run on the host:"
+
+msgid "Darstellung"
+msgstr "Appearance"
+
+msgid "Darstellung wechseln"
+msgstr "Switch appearance"
+
+#, python-format
+msgid "Das Release „%(release)s“ steht nicht im Debian Security Tracker – für diesen Host können keine CVEs berechnet werden."
+msgstr "The release “%(release)s” is not in the Debian Security Tracker – Moni cannot calculate CVEs for this host."
+
+msgid "Das Script legt <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (nur root lesbar) und einen systemd-Timer an und meldet sich sofort einmal – sowie nach jedem apt-Lauf (Hook <code>/etc/apt/apt.conf.d/99moni-agent</code>), damit eingespielte Updates gleich als erledigt erscheinen. Entfernen: <code>sudo moni-agent uninstall</code>."
+msgstr "The script creates <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (readable by root only) and a systemd timer, and reports once right away – and after every apt run (hook <code>/etc/apt/apt.conf.d/99moni-agent</code>), so installed updates show up as done immediately. Remove: <code>sudo moni-agent uninstall</code>."
+
+msgid "Das Token braucht das Recht read:packages (GitHub) bzw. Read-only (Docker Hub); Benutzer ist dein Benutzername bei der Registry."
+msgstr "The token needs the read:packages scope (GitHub) or Read-only access (Docker Hub); the user is your user name at the registry."
+
+msgid "Das Topic ist geschützt: einen Token mit Schreibrecht eintragen (Schritt 3)."
+msgstr "The topic is protected: enter a token with write access (step 3)."
+
+msgid "Das Zertifikat ist selbst signiert: die CA aus Schritt 3 eintragen oder „TLS-Zertifikat prüfen“ abwählen."
+msgstr "The certificate is self-signed: enter the CA from step 3 or uncheck “Verify TLS certificate”."
+
+msgid "Das brauchst du"
+msgstr "What you need"
+
+msgid "Das hat noch nicht geklappt"
+msgstr "That didn't work yet"
+
+msgid "Das liest Moni"
+msgstr "What Moni reads"
+
+msgid "Das neue Image behebt keine kritischen oder hohen CVEs."
+msgstr "The new image fixes no critical or high CVEs."
+
+msgid "Das neue Image ändert nichts an kritischen oder hohen CVEs."
+msgstr "The new image changes nothing about critical or high CVEs."
+
+msgid "Das passiert"
+msgstr "What happens"
+
+msgid "Das prüft Moni"
+msgstr "What Moni checks"
+
+msgid "Daten kommen per DSM-API; Sicherheitshinweise aus dem Synology-RSS."
+msgstr "Data comes from the DSM API; security advisories from the Synology RSS feed."
+
+msgid "Daten kommen per REST-API von Home Assistant; abgefragt wird im Intervall unter Einstellungen → Zeitplan."
+msgstr "Data comes from Home Assistant's REST API; polled at the interval under Settings → Schedule."
+
+msgid "Datenquellen"
+msgstr "Data sources"
+
+msgid "Debian 11–13 oder Ubuntu 20.04 und neuer, mit systemd, root bzw. sudo und <code>curl</code>"
+msgstr "Debian 11–13 or Ubuntu 20.04 and later, with systemd, root or sudo and <code>curl</code>"
+
+msgid "Debian- und Ubuntu-Hosts"
+msgstr "Debian and Ubuntu hosts"
+
+msgid "Debian- und Ubuntu-Hosts per Push-Script; Proxmox, Home Assistant und Synology per API"
+msgstr "Debian and Ubuntu hosts via push script; Proxmox, Home Assistant and Synology via API"
+
+msgid "Debian- und Ubuntu-VMs und -LXCs bekommen das Push-Script wie jeder andere Host (in LXCs funktioniert es genauso). Die Docker-VM gehört dazu – Dockhand prüft nur die Container, nicht das Betriebssystem der VM."
+msgstr "Debian and Ubuntu VMs and LXCs get the push script like any other host (it works the same in LXCs). That includes the Docker VM – Dockhand only checks the containers, not the VM's operating system."
+
+msgid "Debian-/Ubuntu-Host"
+msgstr "Debian/Ubuntu host"
+
+msgid "Debian-/Ubuntu-Host hinzufügen"
+msgstr "Add a Debian/Ubuntu host"
+
+msgid "Debian-/Ubuntu-Host, Proxmox, Home Assistant, Synology oder Dockhand"
+msgstr "Debian/Ubuntu host, Proxmox, Home Assistant, Synology or Dockhand"
+
+msgid "Debian-Paketindizes (Proxmox)"
+msgstr "Debian package indexes (Proxmox)"
+
+msgid "Debian-Release"
+msgstr "Debian release"
+
+msgid "Debian-Tracker"
+msgstr "Debian tracker"
+
+msgid "Debian-Tracker noch nicht geladen – ohne ihn werden keine CVEs berechnet."
+msgstr "Debian tracker not loaded yet – without it no CVEs are calculated."
+
+msgid "Dein Konto ist für Moni nicht freigegeben (Gruppe fehlt)."
+msgstr "Your account is not allowed to use Moni (group missing)."
+
+msgid "Den Key aus der Bestätigungs-Mail noch einmal kopieren – er wird erst nach dem Klick auf den Link in der Mail aktiv."
+msgstr "Copy the key from the confirmation email again – it only becomes active after you click the link in the email."
+
+msgid "Den Token kopieren – er wird meist nur einmal angezeigt"
+msgstr "Copy the token – it is usually shown only once"
+
+msgid "Den Token kopieren – er wird nur einmal angezeigt"
+msgstr "Copy the token – it is shown only once"
+
+msgid "Den Token neu erzeugen und vollständig einfügen – er ist sehr lang und beginnt mit eyJ."
+msgstr "Create the token again and paste it completely – it is very long and starts with eyJ."
+
+#, python-format
+msgid "Der Agent auf diesem Host ist zu alt, um das zu melden (v%(v)s). Einmal aktualisieren – der Token bleibt:"
+msgstr "The agent on this host is too old to report this (v%(v)s). Update it once – the token stays:"
+
+msgid "Der Befehl lädt das Script, prüft es gegen die Prüfsumme hier in Moni und führt erst dann etwas als root aus."
+msgstr "The command downloads the script, checks it against the checksum shown here in Moni and only then runs anything as root."
+
+msgid "Der Befehl prüft das neue Script per Prüfsumme, bevor es als root läuft."
+msgstr "The command checks the new script against a checksum before it runs as root."
+
+msgid "Der Host muss Moni erreichen – im LAN direkt, ein VPS über den Pangolin-Tunnel"
+msgstr "The host must be able to reach Moni – directly on the LAN, a VPS through the Pangolin tunnel"
+
+msgid "Der Token sieht keine Repositories – bei „Repository access“ die gewünschten freigeben."
+msgstr "The token sees no repositories – grant the ones you want under “Repository access”."
+
+msgid "Der alte Token ist ab sofort ungültig."
+msgstr "The old token is invalid from now on."
+
+msgid "Der letzte Befehl zeigt eine Tabelle. Kopiere den Wert aus der Zeile <strong>value</strong> – er wird nur dieses eine Mal angezeigt:"
+msgstr "The last command prints a table. Copy the value from the <strong>value</strong> row – it is shown only this once:"
+
+msgid "Di"
+msgstr "Tue"
+
+msgid "Diagnose: Felder aus Dockhand"
+msgstr "Diagnostics: fields from Dockhand"
+
+msgid "Die Adresse der Weboberfläche, z. B. <code>https://192.168.33.10:8006</code>"
+msgstr "The web UI address, e.g. <code>https://192.168.33.10:8006</code>"
+
+msgid "Die Adresse im LAN, z. B. <code>http://192.168.33.40:8123</code>"
+msgstr "The LAN address, e.g. <code>http://192.168.33.40:8123</code>"
+
+msgid "Die Adresse im LAN, z. B. <code>https://192.168.33.20:5001</code>"
+msgstr "The LAN address, e.g. <code>https://192.168.33.20:5001</code>"
+
+msgid "Die Adresse, z. B. <code>http://192.168.33.222:3000</code>"
+msgstr "The address, e.g. <code>http://192.168.33.222:3000</code>"
+
+msgid "Die App <strong>ntfy</strong> auf iPhone oder iPad (kostenlos im App Store)"
+msgstr "The <strong>ntfy</strong> app on iPhone or iPad (free on the App Store)"
+
+msgid "Die Daten des Debian Security Trackers sind noch nicht geladen – CVEs werden berechnet, sobald sie da sind (unter Systeme → „Jetzt aktualisieren“)."
+msgstr "The Debian Security Tracker data hasn't loaded yet – CVEs are calculated as soon as it's there (under Systems → “Refresh now”)."
+
+#, python-format
+msgid "Die NVD hat diese CVE noch nicht bewertet (%(status)s) – Moni fragt täglich erneut."
+msgstr "The NVD has not scored this CVE yet (%(status)s) – Moni checks again daily."
+
+#, python-brace-format
+msgid "Die Registry {host} lehnt den hinterlegten Zugang ab – Token und Rechte unter Einrichtung → Private Registries prüfen."
+msgstr "The registry {host} rejects the stored credentials – check the token and its permissions under Setup → Private registries."
+
+#, python-brace-format
+msgid "Die Registry {host} verweigert den Zugriff – privates Image? Dann unter Einrichtung → Private Registries einen Lese-Zugang eintragen. (Bei Docker Hub kommt dieselbe Meldung auch, wenn es das Image dort gar nicht gibt.)"
+msgstr "The registry {host} denies access – private image? Then add read access under Setup → Private registries. (Docker Hub returns the same message when the image doesn't exist there at all.)"
+
+msgid "Die VPS erreichen Moni über den Pangolin-CLI-Tunnel – trage hier die Adresse ein, unter der der Host Moni durch den Tunnel erreicht (z. B. die LAN-IP des LXC)."
+msgstr "The VPS reach Moni through the Pangolin CLI tunnel – enter the address at which the host reaches Moni through the tunnel (e.g. the LAN IP of the LXC)."
+
+msgid "Die Verbindung zu ntfy funktioniert."
+msgstr "The connection to ntfy works."
+
+msgid "Die ausstehenden Updates beheben keine bekannten Sicherheitslücken – oder die Tracker-Daten fehlen noch."
+msgstr "The pending updates fix no known vulnerabilities – or the tracker data is still missing."
+
+msgid "Die erste Prüfung läuft gleich im Hintergrund."
+msgstr "The first check starts shortly in the background."
+
+#, python-brace-format
+msgid "Dienst antwortet gerade nicht (HTTP {code}) – vorhandene Hinweise bleiben, neuer Versuch bei der nächsten Abfrage"
+msgstr "Service not responding right now (HTTP {code}) – existing advisories are kept, trying again at the next poll"
+
+msgid "Dienst wird höher eingestuft (z. B. Stufe 3 → 1)"
+msgstr "Service gets a higher exposure tier (e.g. tier 3 → 1)"
+
+msgid "Dienste in Containern stuft Moni einzeln ein – unter Container, bei Pangolin-Labels automatisch."
+msgstr "Moni rates services in containers individually – under Containers, automatically with Pangolin labels."
+
+msgid "Diese Verbindung ist über Umgebungsvariablen eingerichtet. Was du hier einträgst, hat Vorrang."
+msgstr "This connection is set up via environment variables. What you enter here takes precedence."
+
+msgid "Diesen Namen gibt es schon"
+msgstr "This name already exists"
+
+msgid "Digest des laufenden Images unbekannt – Vergleich nicht möglich. Angezeigt wird nur, was im neuen Image offen bleibt."
+msgstr "Digest of the running image unknown – comparison not possible. Only what remains open in the new image is shown."
+
+msgid "Digest unbekannt"
+msgstr "Digest unknown"
+
+msgid "Digest-Vergleich"
+msgstr "Digest comparison"
+
+msgid "Do"
+msgstr "Thu"
+
+msgid "Dockhand ist nicht konfiguriert"
+msgstr "Dockhand is not configured"
+
+#, python-brace-format
+msgid "Dockhand nicht erreichbar: {error}"
+msgstr "Dockhand unreachable: {error}"
+
+msgid "Dockhand-Umgebungen und Image-Vergleich mit Trivy"
+msgstr "Dockhand environments and image comparison with Trivy"
+
+msgid "Dockhand: neues Image verfügbar"
+msgstr "Dockhand: new image available"
+
+msgid "Doppelte Meldungen vermeiden"
+msgstr "Avoid duplicate notifications"
+
+msgid "Download der Image-Schichten blockiert – Moni muss die Registry und bei ghcr.io auch pkg-containers.githubusercontent.com erreichen (Firewall/Proxy?)."
+msgstr "Download of the image layers blocked – Moni must reach the registry and, for ghcr.io, also pkg-containers.githubusercontent.com (firewall/proxy?)."
+
+msgid "Du bist abgemeldet."
+msgstr "You are signed out."
+
+#, python-format
+msgid "Du kannst die Seite auch verlassen – der Host erscheint unter <a href=\"%(url)s\">Systeme</a>, sobald er sich meldet."
+msgstr "You can also leave this page – the host appears under <a href=\"%(url)s\">Systems</a> as soon as it reports in."
+
+msgid "Dunkel"
+msgstr "Dark"
+
+#, python-brace-format
+msgid "EPSS jetzt {value} %"
+msgstr "EPSS now {value} %"
+
+msgid "EPSS überschreitet die Schwelle"
+msgstr "EPSS crosses the threshold"
+
+msgid "Eigene Images mit Lücken (neu bauen)"
+msgstr "Own images with vulnerabilities (rebuild)"
+
+msgid "Eigenen Benutzer für Moni anlegen"
+msgstr "Create a dedicated user for Moni"
+
+msgid "Eigener Server: „Use another server“ einschalten und dessen Adresse eintragen"
+msgstr "Own server: turn on “Use another server” and enter its address"
+
+msgid "Eigenes Image"
+msgstr "Own image"
+
+msgid "Ein Token, das Images <strong>nur lesen</strong> darf – z. B. dasselbe, mit dem Dockhand von ghcr.io zieht"
+msgstr "A token that may <strong>only read</strong> images – e.g. the same one Dockhand uses to pull from ghcr.io"
+
+msgid "Ein kleines Script meldet ausstehende Pakete, Kernel und Reboot-Bedarf an Moni"
+msgstr "A small script reports pending packages, kernel and reboot requirement to Moni"
+
+msgid "Eine E-Mail-Adresse – der Key ist kostenlos"
+msgstr "An email address – the key is free"
+
+msgid "Eine erste <strong>Quelle</strong> verbinden – zum Beispiel Proxmox oder einen Debian-Host."
+msgstr "Connect a first <strong>source</strong> – for example Proxmox or a Debian host."
+
+msgid "Einen Administrator-Zugang zu DSM"
+msgstr "An administrator account for DSM"
+
+msgid "Einen Administrator-Zugang zu Dockhand"
+msgstr "An administrator account for Dockhand"
+
+msgid "Einen Administrator-Zugang zu Home Assistant"
+msgstr "An administrator account for Home Assistant"
+
+msgid "Einen GitHub-Token, der <strong>nur lesen</strong> darf und nur deine ausgewählten Repositories sieht"
+msgstr "A GitHub token that may <strong>only read</strong> and only sees the repositories you select"
+
+msgid "Einen ntfy-Server – <code>ntfy.sh</code> oder deinen eigenen"
+msgstr "An ntfy server – <code>ntfy.sh</code> or your own"
+
+msgid "Eingeschaltet – der Scan läuft im Hintergrund."
+msgstr "Turned on – the scan runs in the background."
+
+msgid "Eingeschaltet, aber noch nie gelaufen. Prüfen:"
+msgstr "Turned on, but has never run. Check:"
+
+#, python-format
+msgid "Eingeschaltet, aber zuletzt %(when)s gelaufen. Prüfen:"
+msgstr "Turned on, but last ran %(when)s. Check:"
+
+msgid "Einrichten"
+msgstr "Set up"
+
+msgid "Einrichtung"
+msgstr "Setup"
+
+msgid "Einrichtung starten"
+msgstr "Start setup"
+
+msgid "Einrichtung öffnen"
+msgstr "Open setup"
+
+msgid "Einstellungen"
+msgstr "Settings"
+
+msgid "Entfernen"
+msgstr "Remove"
+
+msgid "Entfernen auf dem Host: <code>sudo moni-agent uninstall</code>"
+msgstr "Remove on the host: <code>sudo moni-agent uninstall</code>"
+
+msgid "Ergebnis des Trivy-Vergleichs alt/neu"
+msgstr "Result of the Trivy old/new comparison"
+
+#, python-brace-format
+msgid "Erneut gesendet – ntfy-ID {id}"
+msgstr "Sent again – ntfy ID {id}"
+
+msgid "Erneut melden bei Eskalation"
+msgstr "Notify again on escalation"
+
+msgid "Erneut senden"
+msgstr "Send again"
+
+msgid "Erneut versuchen"
+msgstr "Try again"
+
+msgid "Erreichbarkeit"
+msgstr "Exposure"
+
+msgid "Erreichbarkeit der Weboberfläche über Pangolin"
+msgstr "Exposure of the web UI via Pangolin"
+
+#, python-format
+msgid "Erreichbarkeit von %(name)s"
+msgstr "Exposure of %(name)s"
+
+msgid "Erreichbarkeit über Pangolin"
+msgstr "Exposure via Pangolin"
+
+msgid "Erst den Token speichern."
+msgstr "Save the token first."
+
+msgid "Erste Meldung abwarten"
+msgstr "Wait for the first report"
+
+msgid "Erste Quelle verbinden"
+msgstr "Connect a first source"
+
+msgid "Erweitert: Token-Header und Trivy"
+msgstr "Advanced: token header and Trivy"
+
+msgid "Es sendet nur – Moni greift nie auf den Host zu"
+msgstr "It only sends – Moni never connects to the host"
+
+msgid "Farbschema"
+msgstr "Color scheme"
+
+msgid "Fehler"
+msgstr "Error"
+
+msgid "Fehler:"
+msgstr "Error:"
+
+#, python-brace-format
+msgid "Fehler: {error}"
+msgstr "Error: {error}"
+
+msgid "Fix in der Abhängigkeit vorhanden – Image neu bauen · Push nach Regel „Lücke in eigenem Image“"
+msgstr "Fix available in the dependency – rebuild the image · push per rule “Vulnerability in own image”"
+
+msgid "Fix upstream vorhanden, aber nicht im Image · nur Anzeige, kein Push"
+msgstr "Fix available upstream, but not in the image · display only, no push"
+
+msgid "Fix verfügbar (Host, Proxmox oder neues Image) – unabhängig von der Stufe"
+msgstr "Fix available (host, Proxmox or new image) – regardless of tier"
+
+msgid "Fix über"
+msgstr "Fix via"
+
+msgid "Fr"
+msgstr "Fri"
+
+msgid "Freigegebene Ordner: überall „Kein Zugriff“"
+msgstr "Shared folders: “No access” everywhere"
+
+msgid "Für CocoaPods gibt es keine Lücken-Datenbank"
+msgstr "There is no vulnerability database for CocoaPods"
+
+msgid "Für Proxmox-eigene Pakete (Kernel, QEMU, pve-*) und Add-ons gibt es keinen maschinenlesbaren Security-Feed"
+msgstr "There is no machine-readable security feed for Proxmox's own packages (kernel, QEMU, pve-*) and add-ons"
+
+msgid "Für Supervisor- und OS-Updates braucht der Moni-Benutzer Administratorrechte (Schritt 1)."
+msgstr "For Supervisor and OS updates the Moni user needs administrator rights (step 1)."
+
+msgid "Für eine Registry Benutzer und Token eintragen."
+msgstr "Enter user and token for a registry."
+
+msgid "Für selbst gebaute Images oder solche ohne neue Versionen: Moni meldet jede kritische oder hohe Lücke im laufenden Image, für die es in einer Abhängigkeit einen Fix gibt – dann musst du das Image neu bauen. Gescannt wird bei jeder Abfrage (Abfrage-Intervall unter Einstellungen) und sofort, wenn ein neu gebautes Image läuft. Liegt das Image in einer privaten Registry, braucht Trivy einen <a href=\"/einrichtung/registries\">Zugang</a>."
+msgstr "For self-built images or ones without new versions: Moni reports every critical or high vulnerability in the running image that has a fix in a dependency – then you need to rebuild the image. It is scanned at every poll (poll interval under Settings) and right away when a newly built image is running. If the image is in a private registry, Trivy needs <a href=\"/einrichtung/registries\">access</a>."
+
+msgid "Ganz unten bei <strong>Langlebige Zugriffstoken</strong> auf „Token erstellen“, Name <code>Moni</code>"
+msgstr "At the very bottom under <strong>Long-lived access tokens</strong>, click “Create token”, name <code>Moni</code>"
+
+msgid "Gast"
+msgstr "Guest"
+
+msgid "Gefundene Lockfiles"
+msgstr "Lockfiles found"
+
+msgid "Geprüft werden Lockfiles wie <code>Package.resolved</code>, <code>Podfile.lock</code>, <code>package-lock.json</code>, <code>requirements.txt</code> oder <code>go.mod</code> auf dem Standard-Branch – einmal täglich und bei neuen Commits. Lücken in Apples eigenen Frameworks behebt ein iOS-Update auf dem Gerät, nicht ein Neubau."
+msgstr "Moni checks lockfiles like <code>Package.resolved</code>, <code>Podfile.lock</code>, <code>package-lock.json</code>, <code>requirements.txt</code> or <code>go.mod</code> on the default branch – once a day and on new commits. Vulnerabilities in Apple's own frameworks are fixed by an iOS update on the device, not by a rebuild."
+
+msgid "Gespeichert"
+msgstr "Saved"
+
+msgid "Gespeichert – leer lassen, um ihn zu behalten."
+msgstr "Saved – leave empty to keep it."
+
+msgid "GitHub ist nicht eingerichtet"
+msgstr "GitHub is not set up"
+
+#, python-brace-format
+msgid "GitHub nicht erreichbar: {error}"
+msgstr "GitHub unreachable: {error}"
+
+msgid "GitHub-Repositories"
+msgstr "GitHub repositories"
+
+msgid "GitHub-Repositories (z. B. iOS-Apps): Abhängigkeit mit Fix – aktualisieren und neu bauen"
+msgstr "GitHub repositories (e.g. iOS apps): dependency with a fix – update and rebuild"
+
+msgid "GitHub-Token"
+msgstr "GitHub token"
+
+msgid "GitHub-Token mit read:packages anlegen"
+msgstr "Create a GitHub token with read:packages"
+
+msgid "Gruppe <strong>administrators</strong> – die Update-Schnittstellen von DSM verlangen Adminrechte"
+msgstr "Group <strong>administrators</strong> – DSM's update interfaces require admin rights"
+
+#, python-format
+msgid "Gäste auf %(node)s (%(n)s)"
+msgstr "Guests on %(node)s (%(n)s)"
+
+msgid "HTTP 401: Token ungültig oder abgelaufen"
+msgstr "HTTP 401: token invalid or expired"
+
+#, python-brace-format
+msgid "HTTP {code} bei {path}: Token ungültig oder ohne Rechte"
+msgstr "HTTP {code} at {path}: token invalid or lacks permissions"
+
+#, python-brace-format
+msgid "HTTP {code} bei {path}: Token ungültig oder ohne Sys.Audit"
+msgstr "HTTP {code} at {path}: token invalid or lacks Sys.Audit"
+
+#, python-brace-format
+msgid "HTTP {code} bei {path}: {text}"
+msgstr "HTTP {code} at {path}: {text}"
+
+#, python-brace-format
+msgid "HTTP {code} von GitHub"
+msgstr "HTTP {code} from GitHub"
+
+#, python-brace-format
+msgid "HTTP {code} – ist das eine Container-Registry?"
+msgstr "HTTP {code} – is this a container registry?"
+
+#, python-brace-format
+msgid "HTTP {code}: Benutzer oder Token abgelehnt"
+msgstr "HTTP {code}: user or token rejected"
+
+#, python-brace-format
+msgid "HTTP {code}: Die NVD lehnt den Key ab"
+msgstr "HTTP {code}: the NVD rejects the key"
+
+#, python-brace-format
+msgid "HTTP {code}: Token ungültig"
+msgstr "HTTP {code}: token invalid"
+
+#, python-brace-format
+msgid "HTTP {code}: kein Zugriff – ist das Repository für den Token freigegeben?"
+msgstr "HTTP {code}: no access – is the repository granted to the token?"
+
+msgid "Hauptnavigation"
+msgstr "Main navigation"
+
+msgid "Header für den Token"
+msgstr "Header for the token"
+
+msgid "Hell"
+msgstr "Light"
+
+msgid "Hinterlegt"
+msgstr "Saved"
+
+msgid "Hinweise:"
+msgstr "Advisories:"
+
+msgid "Hohes Risiko"
+msgstr "High risk"
+
+msgid "Hohes Risiko bei erreichbaren Diensten"
+msgstr "High risk on reachable services"
+
+msgid "Home Assistant einrichten"
+msgstr "Set up Home Assistant"
+
+msgid "Home Assistant ist nicht konfiguriert"
+msgstr "Home Assistant is not configured"
+
+#, python-brace-format
+msgid "Home Assistant nicht erreichbar: {error}"
+msgstr "Home Assistant unreachable: {error}"
+
+#, python-brace-format
+msgid "Home Assistant {version}, {n} Update-Einträge"
+msgstr "Home Assistant {version}, {n} update entries"
+
+msgid "Home Assistant-API"
+msgstr "Home Assistant API"
+
+msgid "Homelab-Updates und Sicherheitslücken"
+msgstr "Homelab updates and vulnerabilities"
+
+msgid "Host"
+msgstr "Host"
+
+msgid "Host angelegt – jetzt das Push-Script installieren"
+msgstr "Host created – now install the push script"
+
+msgid "Host benennen"
+msgstr "Name the host"
+
+msgid "Host entfernen"
+msgstr "Remove host"
+
+msgid "Host hinzufügen"
+msgstr "Add host"
+
+msgid "Host meldet sich nicht"
+msgstr "Host stops reporting"
+
+msgid "Host nicht gefunden"
+msgstr "Host not found"
+
+msgid "Host still"
+msgstr "Host silent"
+
+msgid "Image"
+msgstr "Image"
+
+msgid "Image nicht in der Registry gefunden – nur lokal gebaut?"
+msgstr "Image not found in the registry – only built locally?"
+
+msgid "Image-ID:"
+msgstr "Image ID:"
+
+msgid "Image-Scans je Abfrage"
+msgstr "Image scans per poll"
+
+#, python-format
+msgid "In CISA KEV seit %(date)s:"
+msgstr "In CISA KEV since %(date)s:"
+
+msgid "In CISA Known Exploited Vulnerabilities"
+msgstr "In CISA Known Exploited Vulnerabilities"
+
+msgid "In CISA Known Exploited Vulnerabilities – bei Ransomware genutzt"
+msgstr "In CISA Known Exploited Vulnerabilities – used in ransomware"
+
+msgid "In DSM: <strong>Systemsteuerung → Benutzer und Gruppe → Benutzer → Erstellen</strong>"
+msgstr "In DSM: <strong>Control Panel → User &amp; Group → User → Create</strong>"
+
+msgid "In Dockhand die eigenen Benachrichtigungen für Updates und CVEs abschalten – sonst kommt alles doppelt."
+msgstr "Turn off Dockhand's own notifications for updates and CVEs – otherwise you get everything twice."
+
+msgid "In Dockhand einen eigenen Benutzer <code>moni</code> anlegen"
+msgstr "Create a dedicated user <code>moni</code> in Dockhand"
+
+msgid "In Home Assistant: <strong>Einstellungen → Personen → Person hinzufügen</strong>"
+msgstr "In Home Assistant: <strong>Settings → People → Add person</strong>"
+
+msgid "In den Abhängigkeiten ist keine kritische oder hohe Lücke mit Fix bekannt."
+msgstr "No critical or high vulnerability with a fix is known in the dependencies."
+
+#, python-format
+msgid "In der App auf <strong>+</strong> tippen und den Topic-Namen eingeben, z. B. <code>%(topic)s</code>"
+msgstr "In the app, tap <strong>+</strong> and enter the topic name, e.g. <code>%(topic)s</code>"
+
+msgid "In der freien Dockhand-Version hat jeder Token Adminrechte. Moni ruft ausschließlich lesende Endpunkte (GET) auf."
+msgstr "In the free Dockhand edition every token has admin rights. Moni only calls read-only endpoints (GET)."
+
+msgid "In die Shell des Proxmox-Hosts einfügen und ausführen:"
+msgstr "Paste into the Proxmox host's shell and run:"
+
+msgid "In drei Schritten zur ersten Übersicht. Moni liest überall nur – es installiert und ändert nichts."
+msgstr "Three steps to your first overview. Moni only ever reads – it installs and changes nothing."
+
+msgid "In einem privaten Browserfenster als <code>moni</code> anmelden"
+msgstr "Sign in as <code>moni</code> in a private browser window"
+
+msgid "Installiert → Kandidat"
+msgstr "Installed → candidate"
+
+#, python-format
+msgid "Intervall %(n)s h"
+msgstr "Interval %(n)s h"
+
+msgid "Intervall und Adresse übernimmt der Host erst, wenn der Install-Befehl erneut ausgeführt wird (neuer Token)."
+msgstr "The host only picks up interval and address when the install command is run again (new token)."
+
+msgid "Ist der Host selbst aus dem Internet erreichbar?"
+msgstr "Is the host itself reachable from the internet?"
+
+msgid "Jede Kombination aus System und CVE wird nur einmal gemeldet – außer:"
+msgstr "Each combination of system and CVE is reported only once – except:"
+
+msgid "Jeder Benutzer in Pocket ID kann sich bei Moni anmelden und hier Zugangsdaten ändern. Mit <code>MONI_OIDC_ALLOWED_GROUPS</code> (z. B. <code>moni-admins</code>) nur eine eigene Gruppe zulassen – oder den Moni-Client in Pocket ID auf diese Gruppe beschränken."
+msgstr "Every user in Pocket ID can sign in to Moni and change credentials here. Use <code>MONI_OIDC_ALLOWED_GROUPS</code> (e.g. <code>moni-admins</code>) to allow only one group – or restrict the Moni client in Pocket ID to that group."
+
+msgid "Jetzt abfragen"
+msgstr "Poll now"
+
+msgid "Jetzt aktualisieren"
+msgstr "Refresh now"
+
+msgid "Jetzt einrichten – mit Anleitung"
+msgstr "Set up now – with a guide"
+
+msgid "Jetzt prüfen"
+msgstr "Check now"
+
+msgid "KEV zuerst, dann CVSS/EPSS und Erreichbarkeit"
+msgstr "KEV first, then CVSS/EPSS and exposure"
+
+msgid "KEV/EPSS täglich aktualisieren um"
+msgstr "Refresh KEV/EPSS daily at"
+
+#, python-brace-format
+msgid "KEV: {name} – {n} ausgenutzte Lücke mit Fix"
+msgid_plural "KEV: {name} – {n} ausgenutzte Lücken mit Fix"
+msgstr[0] "KEV: {name} – {n} exploited vulnerability with a fix"
+msgstr[1] "KEV: {name} – {n} exploited vulnerabilities with a fix"
+
+msgid "Kein Key eingetragen"
+msgstr "No key entered"
+
+msgid "Kein Token eingetragen"
+msgstr "No token entered"
+
+msgid "Keine Berechtigung"
+msgstr "No permission"
+
+msgid "Keine Berechtigung (Admin nötig)"
+msgstr "No permission (admin required)"
+
+msgid "Keine Beschreibung vorhanden."
+msgstr "No description available."
+
+msgid "Keine Gäste gefunden – oder der Token darf sie nicht lesen (Rolle PVEAuditor enthält VM.Audit)."
+msgstr "No guests found – or the token may not read them (the PVEAuditor role includes VM.Audit)."
+
+msgid "Keine Hinweise der letzten 12 Monate zu DSM oder installierten Paketen."
+msgstr "No advisories about DSM or installed packages in the last 12 months."
+
+#, python-brace-format
+msgid "Keine JSON-Antwort von {path} – stimmt MONI_DOCKHAND_URL?"
+msgstr "No JSON response from {path} – is MONI_DOCKHAND_URL correct?"
+
+msgid "Keine Lockfiles auf dem Standard-Branch. Bei Xcode-Projekten liegt <code>Package.resolved</code> unter <code>*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/</code> – es muss eingecheckt sein."
+msgstr "No lockfiles on the default branch. In Xcode projects <code>Package.resolved</code> lives under <code>*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/</code> – it has to be committed."
+
+msgid "Keine Registry eingetragen"
+msgstr "No registry entered"
+
+msgid "Keine Verbindung"
+msgstr "No connection"
+
+msgid "Keine ausstehenden Updates beim letzten Push."
+msgstr "No pending updates at the last push."
+
+msgid "Keine bekannten Lücken"
+msgstr "No known vulnerabilities"
+
+msgid "Keine neuen Einträge. Alle Systeme ohne offene Security-Updates oder neue Images."
+msgstr "Nothing new. All systems have no open security updates or new images."
+
+msgid "Keine offenen CVEs mit Fix"
+msgstr "No open CVEs with a fix"
+
+msgid "Keine offenen kritischen/hohen CVEs"
+msgstr "No open critical/high CVEs"
+
+msgid "Kennzahlen"
+msgstr "Key figures"
+
+#, python-format
+msgid "Kernel %(v)s"
+msgstr "Kernel %(v)s"
+
+msgid "Key beantragen"
+msgstr "Request a key"
+
+msgid "Key bei der NVD anfordern"
+msgstr "Request a key from the NVD"
+
+msgid "Key eintragen"
+msgstr "Enter the key"
+
+msgid "Key gespeichert"
+msgstr "Key saved"
+
+msgid "Key gültig – die NVD antwortet"
+msgstr "Key valid – the NVD responds"
+
+msgid "Key prüfen"
+msgstr "Check key"
+
+#, python-format
+msgid "Knoten <code>%(node)s</code> über <code>%(url)s</code>, nur lesend (<code>Sys.Audit</code>)."
+msgstr "Node <code>%(node)s</code> via <code>%(url)s</code>, read-only (<code>Sys.Audit</code>)."
+
+#, python-brace-format
+msgid "Knoten ist {status}"
+msgstr "Node is {status}"
+
+msgid "Kommt keine Meldung? Erreichbarkeit testen"
+msgstr "No report arriving? Test reachability"
+
+#, python-format
+msgid "Kommt mit dem Update neu hinzu (%(n)s)"
+msgstr "Newly introduced by the update (%(n)s)"
+
+msgid "Konto"
+msgstr "Account"
+
+msgid "Konto deaktiviert"
+msgstr "Account disabled"
+
+msgid "Kopieren"
+msgstr "Copy"
+
+msgid "Korrigieren und erneut prüfen."
+msgstr "Correct it and check again."
+
+msgid "Kritisch/hoch mit Fix upstream, aber ohne neues Image"
+msgstr "Critical/high with a fix upstream, but no new image"
+
+msgid "Label"
+msgstr "Label"
+
+msgid "Laufendes Image:"
+msgstr "Running image:"
+
+#, python-format
+msgid "Leer = aus Umgebungsvariable: %(value)s"
+msgstr "Empty = from environment variable: %(value)s"
+
+msgid "Leer gelassene Registry = ghcr.io. Das Token wird verschlüsselt gespeichert und nicht wieder angezeigt."
+msgstr "Registry left empty = ghcr.io. The token is stored encrypted and never shown again."
+
+msgid "Lege einen Host an – du bekommst einen Token und einen Install-Befehl für das Push-Script."
+msgstr "Add a host – you get a token and an install command for the push script."
+
+msgid "Lese-Token erzeugen"
+msgstr "Create a read-only token"
+
+msgid "Letzte Abfrage fehlgeschlagen:"
+msgstr "Last poll failed:"
+
+msgid "Letzte Meldung"
+msgstr "Last report"
+
+#, python-brace-format
+msgid "Letzte Meldung: {when}."
+msgstr "Last report: {when}."
+
+msgid "Letzte Pushes"
+msgstr "Recent pushes"
+
+msgid "Limit der Registry erreicht – wird bei einer späteren Abfrage erneut gescannt."
+msgstr "Registry rate limit reached – will be scanned again at a later poll."
+
+msgid "Lockfiles im Repository, z. B. <code>Package.resolved</code> (Swift Package Manager) oder <code>Podfile.lock</code>"
+msgstr "Lockfiles in the repository, e.g. <code>Package.resolved</code> (Swift Package Manager) or <code>Podfile.lock</code>"
+
+msgid "Läuft aktuell"
+msgstr "Currently running"
+
+msgid "Löscht den Host mit allen Paketen und dem CVE-Verlauf aus Moni."
+msgstr "Deletes the host with all packages and its CVE history from Moni."
+
+msgid "Löscht die Zugangsdaten in Moni."
+msgstr "Deletes the credentials in Moni."
+
+msgid "Löscht die Zugangsdaten und die Container in Moni."
+msgstr "Deletes the credentials and the containers in Moni."
+
+msgid "Löscht die Zugangsdaten und die Systeme dieser Quelle in Moni."
+msgstr "Deletes the credentials and this source's systems in Moni."
+
+msgid "Lücke in eigenem Image"
+msgstr "Vulnerability in own image"
+
+msgid "Lücke in einem Repository"
+msgstr "Vulnerability in a repository"
+
+msgid "Lücken beheben: Abhängigkeiten aktualisieren, Image neu bauen"
+msgstr "Fixing vulnerabilities: update dependencies, rebuild the image"
+
+#, python-format
+msgid "Lücken im eigenen Image (%(n)s)"
+msgstr "Vulnerabilities in own image (%(n)s)"
+
+msgid "Lücken mit Fix"
+msgstr "Vulnerabilities with a fix"
+
+#, python-format
+msgid "Lücken mit Fix (%(n)s)"
+msgstr "Vulnerabilities with a fix (%(n)s)"
+
+msgid "Melden sich nicht"
+msgstr "Not reporting"
+
+msgid "Mi"
+msgstr "Wed"
+
+msgid "Mit Pocket ID anmelden"
+msgstr "Sign in with Pocket ID"
+
+msgid "Mo"
+msgstr "Mon"
+
+msgid "Moni (nur lesend)"
+msgstr "Moni (read-only)"
+
+msgid "Moni erreicht die Adresse nicht. Stimmen IP, Port und http/https? Die Adresse muss von der Docker-VM aus erreichbar sein – testen mit curl -k <Adresse> auf der VM."
+msgstr "Moni can't reach the address. Are IP, port and http/https correct? The address must be reachable from the Docker VM – test with curl -k <address> on the VM."
+
+msgid "Moni fragt Dockhand einmal ab; die Container erscheinen danach unter „Container“. Die Image-Scans laufen nach und nach."
+msgstr "Moni polls Dockhand once; the containers then appear under “Containers”. The image scans run one after another."
+
+msgid "Moni fragt Proxmox im eingestellten Intervall ab – oder sofort über Systeme → „Jetzt abfragen“."
+msgstr "Moni polls Proxmox at the configured interval – or right away via Systems → “Poll now”."
+
+msgid "Moni holt die CVSS-Bewertung jeder CVE bei der NVD"
+msgstr "Moni fetches the CVSS score of every CVE from the NVD"
+
+msgid "Moni kann keinen zweiten Faktor eingeben. Erzwingst du unter <strong>Systemsteuerung → Sicherheit → Konto</strong> die 2-Faktor-Authentifizierung für die Gruppe administrators, dort auf „Bestimmte Benutzer“ umstellen und <code>moni</code> auslassen. Sonst ist nichts zu tun."
+msgstr "Moni can't enter a second factor. If you enforce two-factor authentication for the administrators group under <strong>Control Panel → Security → Account</strong>, switch it to “Specific users” there and leave out <code>moni</code>. Otherwise there's nothing to do."
+
+msgid "Moni liest einmal täglich und bei neuen Commits die Lockfiles des Standard-Branches und lässt sie im Scanner prüfen. Gemeldet wird nach der Regel „Lücke in einem Repository“."
+msgstr "Once a day and on new commits, Moni reads the lockfiles of the default branch and has the scanner check them. Notifications follow the rule “Vulnerability in a repository”."
+
+msgid "Moni meldet sich bei jeder eingetragenen Registry einmal an (nur lesend). Danach werden fehlgeschlagene Image-Scans wiederholt."
+msgstr "Moni signs in once to every registry entered (read-only). Failed image scans are then retried."
+
+msgid "Moni meldet sich einmal an, liest Modell und Version und legt das NAS als System an."
+msgstr "Moni signs in once, reads model and version and adds the NAS as a system."
+
+msgid "Moni sendet an ein <strong>Topic</strong>; jedes Gerät, das es abonniert, bekommt die Pushes"
+msgstr "Moni sends to a <strong>topic</strong>; every device that subscribes to it receives the pushes"
+
+msgid "Moni speichert die Angaben, fragt Home Assistant einmal ab und legt es als System an."
+msgstr "Moni saves the details, polls Home Assistant once and adds it as a system."
+
+msgid "Moni speichert die Angaben, fragt Proxmox einmal ab und legt jeden Knoten als System an (Pangolin-Stufe 4, später änderbar)."
+msgstr "Moni saves the details, polls Proxmox once and adds each node as a system (Pangolin tier 4, can be changed later)."
+
+msgid "Moni vergleicht die Tabelle „Affected Products“ jedes Hinweises mit deiner DSM- und Paketversion. Gemeldet wird, was in den letzten 30 Tagen erschienen ist und dich betrifft."
+msgstr "Moni compares the “Affected Products” table of every advisory with your DSM and package versions. It reports what was published in the last 30 days and affects you."
+
+msgid "Moni zeigt keine zwischengespeicherten Sicherheitsdaten an, damit du nie einen veralteten Stand siehst. Sobald die Verbindung zurück ist, lädt die Seite neu."
+msgstr "Moni doesn't show cached security data, so you never see an outdated state. The page reloads as soon as the connection is back."
+
+msgid "Moni zeigt live an, wenn sich der Host meldet."
+msgstr "Moni shows live when the host reports in."
+
+msgid "Moni zeigt trotzdem an, was noch offen ist – etwa Pakete außerhalb des Security-Repos oder ein fälliger Neustart."
+msgstr "Moni still shows what's open – such as packages outside the security repo or a pending reboot."
+
+msgid "Moni – Homelab-Updates"
+msgstr "Moni – homelab updates"
+
+msgid "Moni-Adresse aus Sicht des Hosts"
+msgstr "Moni address as seen from the host"
+
+msgid "Moni: Test-Push"
+msgstr "Moni: test push"
+
+msgid "NVD-API-Key"
+msgstr "NVD API key"
+
+msgid "NVD-API-Key gesetzt"
+msgstr "NVD API key set"
+
+msgid "NVD-API-Key hinterlegen"
+msgstr "Add an NVD API key"
+
+msgid "NVD-API-Key nicht gesetzt (langsamer: 5 Abfragen je 30 s)"
+msgstr "NVD API key not set (slower: 5 requests per 30 s)"
+
+msgid "Nach Schritt 1 bekommst du hier den fertigen Befehl zum Kopieren."
+msgstr "After step 1 you get the ready-made command to copy here."
+
+msgid "Nach dem Speichern erscheinen hier die Repositories, die der Token lesen darf."
+msgstr "After saving, the repositories the token may read appear here."
+
+msgid "Nach einem <code>apt upgrade</code> meldet sich der Host nach etwa 2 Minuten von selbst."
+msgstr "After an <code>apt upgrade</code> the host reports again by itself after about 2 minutes."
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Name <code>Moni</code>, Ablaufdatum nach Wunsch"
+msgstr "Name <code>Moni</code>, expiration as you like"
+
+msgid "Name <code>Moni</code>, „Darf sich anmelden“ einschalten, Benutzername <code>moni</code> und ein Passwort vergeben"
+msgstr "Name <code>Moni</code>, turn on “Can log in”, user name <code>moni</code> and a password"
+
+msgid "Name <code>moni</code>, ein langes Passwort, „Benutzer darf das Kontopasswort nicht ändern“ einschalten"
+msgstr "Name <code>moni</code>, a long password, turn on “Disallow the user to change account password”"
+
+#, python-format
+msgid "Name und Daten kommen vom Proxmox-Knoten „%(node)s“; abgefragt wird im Intervall unter Einstellungen → Zeitplan."
+msgstr "Name and data come from the Proxmox node “%(node)s”; polled at the interval under Settings → Schedule."
+
+msgid "Neu"
+msgstr "New"
+
+#, python-format
+msgid "Neu hinzu: %(new)s · bleibt offen: %(open)s"
+msgstr "Newly added: %(new)s · remain open: %(open)s"
+
+msgid "Neu in der Registry"
+msgstr "New in the registry"
+
+msgid "Neu installieren oder Token kompromittiert? Ein neuer Token macht den alten sofort ungültig und zeigt den Install-Befehl erneut an."
+msgstr "Reinstalling or token compromised? A new token invalidates the old one immediately and shows the install command again."
+
+#, python-format
+msgid "Neue Agent-Version %(v)s verfügbar. Auf dem Host ausführen (Token bleibt):"
+msgstr "New agent version %(v)s available. Run on the host (the token stays):"
+
+msgid "Neue Container-Images mit Sicherheits-Fixes"
+msgstr "New container images with security fixes"
+
+msgid "Neue Container-Images ohne Sicherheitsbezug"
+msgstr "New container images without security relevance"
+
+msgid "Neue Registry hinzufügen – oder denselben Host noch einmal eintragen, um den Zugang zu ersetzen:"
+msgstr "Add a new registry – or enter the same host again to replace its credentials:"
+
+msgid "Neuen Token erzeugen"
+msgstr "Create new token"
+
+msgid "Neuen Token erzeugen? Der Host meldet sich erst wieder, wenn der neue Install-Befehl ausgeführt wurde."
+msgstr "Create a new token? The host only reports again once the new install command has been run."
+
+msgid "Neuer Token erzeugt"
+msgstr "New token created"
+
+msgid "Neues Image"
+msgstr "New image"
+
+msgid "Neues Image behebt kritische CVE"
+msgstr "New image fixes a critical CVE"
+
+msgid "Neues Synology-Advisory"
+msgstr "New Synology advisory"
+
+msgid "Nicht abgedeckt: Lücken in Apples eigenen Frameworks (die behebt das iOS-Update) und in deinem eigenen Code"
+msgstr "Not covered: vulnerabilities in Apple's own frameworks (an iOS update fixes those) and in your own code"
+
+msgid "Nicht die Pangolin-Adresse – deren Anmeldung würde die API-Aufrufe abfangen."
+msgstr "Not the Pangolin address – its sign-in would intercept the API calls."
+
+msgid "Nicht eingerichtet"
+msgstr "Not set up"
+
+msgid "Nichts Kritisches behoben"
+msgstr "Nothing critical fixed"
+
+msgid "Noch ist nichts verbunden. Die Einrichtung führt dich Schritt für Schritt durch jede Quelle – Moni liest überall nur."
+msgstr "Nothing is connected yet. Setup walks you through every source step by step – Moni only ever reads."
+
+msgid "Noch keine Abfrage"
+msgstr "Not polled yet"
+
+msgid "Noch keine Bewertung in der NVD"
+msgstr "No score in the NVD yet"
+
+msgid "Noch keine Container"
+msgstr "No containers yet"
+
+msgid "Noch keine Daten"
+msgstr "No data yet"
+
+msgid "Noch keine Hosts"
+msgstr "No hosts yet"
+
+msgid "Noch keine Meldung"
+msgstr "No report yet"
+
+msgid "Noch keine Pushes"
+msgstr "No pushes yet"
+
+msgid "Noch keine Repositories"
+msgstr "No repositories yet"
+
+msgid "Noch keine Systeme"
+msgstr "No systems yet"
+
+msgid "Noch nicht eingerichtet – Moni sendet erst, wenn ein ntfy-Topic eingetragen ist."
+msgstr "Not set up yet – Moni only sends once an ntfy topic is entered."
+
+msgid "Noch nicht eingestuft – bis dahin gilt Stufe 3."
+msgstr "Not rated yet – tier 3 applies until then."
+
+msgid "Noch nicht geprüft"
+msgstr "Not checked yet"
+
+msgid "Noch nichts gesendet"
+msgstr "Nothing sent yet"
+
+msgid "Nur CVEs mit verfügbarem Fix"
+msgstr "Only CVEs with an available fix"
+
+msgid "Nur bei https relevant."
+msgstr "Only relevant for https."
+
+msgid "Nur für Hosts mit Push-Script"
+msgstr "Only for hosts with the push script"
+
+msgid "Nur im Heimnetz"
+msgstr "Home network only"
+
+msgid "Nur kritische Lücken sofort melden (hohe kommen in den Sammelbericht)"
+msgstr "Only push critical vulnerabilities right away (high ones go into the daily report)"
+
+msgid "Nur lesend: Rolle <code>PVEAuditor</code>, Moni kann nichts verändern"
+msgstr "Read-only: role <code>PVEAuditor</code>, Moni can't change anything"
+
+msgid "Nur lokal gebaut"
+msgstr "Only built locally"
+
+msgid "Nur lokal gebaute Images (in keiner Registry) kann Trivy nicht scannen – dafür das Image in eine Registry schieben"
+msgstr "Trivy can't scan images that were only built locally (in no registry) – push the image to a registry for that"
+
+msgid "Nur nötig, wenn das Topic geschützt ist (empfohlen bei eigenem Server). Auf dem ntfy-Server:"
+msgstr "Only needed if the topic is protected (recommended on your own server). On the ntfy server:"
+
+msgid "OIDC ist nicht konfiguriert. Setze <code>MONI_OIDC_ISSUER</code> und <code>MONI_OIDC_CLIENT_ID</code>."
+msgstr "OIDC is not configured. Set <code>MONI_OIDC_ISSUER</code> and <code>MONI_OIDC_CLIENT_ID</code>."
+
+#, python-brace-format
+msgid "OSV.dev nicht erreichbar: {error}"
+msgstr "OSV.dev unreachable: {error}"
+
+msgid "OSV.dev: unerwartete Antwort"
+msgstr "OSV.dev: unexpected response"
+
+msgid "Oberfläche, Pushes und Sammelbericht"
+msgstr "Interface, pushes and daily report"
+
+msgid "Offen"
+msgstr "Open"
+
+#, python-format
+msgid "Offen im laufenden Image (%(n)s)"
+msgstr "Open in the running image (%(n)s)"
+
+msgid "Offen seit"
+msgstr "Open since"
+
+msgid "Offen und kritisch (KEV, CVSS/EPSS über Schwelle)"
+msgstr "Open and critical (KEV, CVSS/EPSS above threshold)"
+
+msgid "Ohne CA abwählen – dann prüft Moni das Zertifikat nicht (nur im LAN vertretbar)."
+msgstr "Uncheck without a CA – Moni then doesn't verify the certificate (only acceptable on the LAN)."
+
+msgid "Ohne Fix"
+msgstr "Without fix"
+
+msgid "Ohne Key erlaubt die NVD 5 Abfragen je 30 Sekunden, mit Key 50 – die erste Bewertung ist so etwa zehnmal schneller"
+msgstr "Without a key the NVD allows 5 requests per 30 seconds, with a key 50 – so the first scoring is about ten times faster"
+
+msgid "Ohne automatische Sicherheitsupdates"
+msgstr "Without automatic security updates"
+
+msgid "Optional"
+msgstr "Optional"
+
+msgid "Optional einen <strong>NVD-API-Key</strong> hinterlegen, damit die Bewertung schneller fertig ist."
+msgstr "Optionally add an <strong>NVD API key</strong> so scoring finishes faster."
+
+msgid "Paket"
+msgstr "Package"
+
+msgid "Pakete"
+msgstr "Packages"
+
+msgid "Pakete mit behobenen CVEs zuerst"
+msgstr "Packages with fixed CVEs first"
+
+msgid "Pangolin-Stufe"
+msgstr "Pangolin tier"
+
+msgid "Passwort"
+msgstr "Password"
+
+msgid "Priorisierte CVEs"
+msgstr "Prioritized CVEs"
+
+msgid "Priorität"
+msgstr "Priority"
+
+msgid "Private Registries"
+msgstr "Private registries"
+
+msgid "Protokoll:"
+msgstr "Log:"
+
+msgid "Proxmox ist nicht konfiguriert"
+msgstr "Proxmox is not configured"
+
+msgid "Proxmox meldet nur die Pakete des Knotens selbst. Debian- und Ubuntu-VMs und -LXCs bekommen das Push-Script; alles andere unter „Gäste“ zuordnen oder ausblenden."
+msgstr "Proxmox only reports the packages of the node itself. Debian and Ubuntu VMs and LXCs get the push script; assign or hide everything else under “Guests”."
+
+#, python-brace-format
+msgid "Proxmox nicht erreichbar: {error}"
+msgstr "Proxmox unreachable: {error}"
+
+msgid "Proxmox nutzt ein selbst signiertes Zertifikat. Damit Moni es trotzdem prüfen kann, die Ausgabe dieses Befehls komplett – mit den BEGIN/END-Zeilen – einfügen:"
+msgstr "Proxmox uses a self-signed certificate. So Moni can still verify it, paste the complete output of this command – including the BEGIN/END lines:"
+
+msgid "Proxmox sieht nur die Gäste, nicht deren Pakete – dafür braucht jeder Gast eine eigene Quelle"
+msgstr "Proxmox only sees the guests, not their packages – each guest needs a source of its own for that"
+
+msgid "Proxmox-API"
+msgstr "Proxmox API"
+
+msgid "Proxmox-CA"
+msgstr "Proxmox CA"
+
+msgid "Proxmox-Pakete"
+msgstr "Proxmox packages"
+
+msgid "Präfix"
+msgstr "Prefix"
+
+#, python-brace-format
+msgid "Prüfung fehlgeschlagen: {error}"
+msgstr "Check failed: {error}"
+
+msgid "Prüfung läuft im Hintergrund – Seite gleich neu laden."
+msgstr "Check running in the background – reload the page shortly."
+
+msgid "Push"
+msgstr "Push"
+
+msgid "Push ausstehend"
+msgstr "Push pending"
+
+msgid "Push nicht gefunden"
+msgstr "Push not found"
+
+msgid "Push-Intervall (Stunden)"
+msgstr "Push interval (hours)"
+
+msgid "Push-Intervall der Hosts (h)"
+msgstr "Push interval of the hosts (h)"
+
+msgid "Push-Script"
+msgstr "Push script"
+
+msgid "Push-Script installieren"
+msgstr "Install the push script"
+
+msgid "Push-Script nur für Debian und Ubuntu"
+msgstr "Push script only for Debian and Ubuntu"
+
+msgid "Pushes"
+msgstr "Pushes"
+
+msgid "Pushes &amp; Zeitplan"
+msgstr "Pushes &amp; schedule"
+
+msgid "Pushes aufs iPhone oder iPad"
+msgstr "Pushes to your iPhone or iPad"
+
+#, python-format
+msgid "Quelle: %(name)s"
+msgstr "Source: %(name)s"
+
+msgid "Quellen"
+msgstr "Sources"
+
+msgid "Quellen verbinden"
+msgstr "Connect sources"
+
+msgid "Quellen verbindest du unter Einstellungen → Einrichtung."
+msgstr "Connect sources under Settings → Setup."
+
+msgid "Ransomware"
+msgstr "Ransomware"
+
+msgid "Reboot"
+msgstr "Reboot"
+
+msgid "Reboot nötig"
+msgstr "Reboot required"
+
+msgid "Regel „Hohes Risiko“ ist aus"
+msgstr "Rule “High risk” is off"
+
+msgid "Regeln &amp; Zeitplan speichern"
+msgstr "Save rules &amp; schedule"
+
+msgid "Registry"
+msgstr "Registry"
+
+msgid "Registry eintragen"
+msgstr "Enter the registry"
+
+msgid "Registry nennt keinen Anmelde-Server"
+msgstr "Registry names no sign-in server"
+
+msgid "Registry: nur der Hostname, z. B. ghcr.io"
+msgstr "Registry: host name only, e.g. ghcr.io"
+
+msgid "Repo"
+msgstr "Repo"
+
+msgid "Repositories"
+msgstr "Repositories"
+
+msgid "Repositories auswählen"
+msgstr "Select repositories"
+
+msgid "Repositories einrichten"
+msgstr "Set up repositories"
+
+msgid "Repositories mit Lücken in Abhängigkeiten (neu bauen)"
+msgstr "Repositories with vulnerabilities in dependencies (rebuild)"
+
+msgid "Repository"
+msgstr "Repository"
+
+msgid "Risiko"
+msgstr "Risk"
+
+msgid "Risikostufen"
+msgstr "Risk levels"
+
+msgid "Risikoübersicht"
+msgstr "Risk overview"
+
+msgid "Root-Shell auf dem Proxmox-Host – in der Weboberfläche den Knoten auswählen und oben rechts auf „Shell“"
+msgstr "A root shell on the Proxmox host – in the web UI, select the node and click “Shell” at the top right"
+
+msgid "Sa"
+msgstr "Sat"
+
+msgid "Sammelbericht"
+msgstr "Daily report"
+
+msgid "Sammelbericht gesendet."
+msgstr "Daily report sent."
+
+msgid "Sammelbericht täglich senden"
+msgstr "Send the daily report every day"
+
+#, python-brace-format
+msgid "Sammelbericht {date}"
+msgstr "Daily report {date}"
+
+msgid "Scan"
+msgstr "Scan"
+
+msgid "Scan dauerte zu lange (über 20 Minuten)"
+msgstr "Scan took too long (over 20 minutes)"
+
+#, python-brace-format
+msgid "Scanner {url} nicht erreichbar – läuft der Container moni-scanner?"
+msgstr "Scanner {url} unreachable – is the moni-scanner container running?"
+
+msgid "Scheduler läuft nicht"
+msgstr "Scheduler is not running"
+
+msgid "Schnellere CVSS-Bewertung"
+msgstr "Faster CVSS scoring"
+
+#, python-format
+msgid "Schritt %(n)s:"
+msgstr "Step %(n)s:"
+
+msgid "Schwere"
+msgstr "Severity"
+
+msgid "Security"
+msgstr "Security"
+
+#, python-format
+msgid "Security-RSS %(n)s Einträge (Stand %(when)s)"
+msgstr "Security RSS %(n)s entries (as of %(when)s)"
+
+msgid "Security-Updates"
+msgstr "Security updates"
+
+msgid "Selbst gebaute Images auf der Container-Seite als <strong>Eigenes Image</strong> markieren – dann meldet Moni jede Lücke mit Fix, auch ohne neue Version. Liegen sie in einer privaten Registry, unter <a href=\"/einrichtung/registries\">Private Registries</a> einen Lese-Zugang hinterlegen."
+msgstr "Mark self-built images as <strong>Own image</strong> on the container page – Moni then reports every vulnerability with a fix, even without a new version. If they are in a private registry, add read access under <a href=\"/einrichtung/registries\">Private registries</a>."
+
+msgid "Selbst signiertes Zertifikat? Dann „TLS-Zertifikat prüfen“ abwählen."
+msgstr "Self-signed certificate? Then uncheck “Verify TLS certificate”."
+
+msgid "Senden fehlgeschlagen"
+msgstr "Sending failed"
+
+msgid "Server"
+msgstr "Server"
+
+msgid "Server und Topic eintragen"
+msgstr "Enter server and topic"
+
+msgid "Sicherheitshinweise: Core über OSV.dev, Supervisor und OS über die GitHub Security Advisories von Home Assistant. Add-ons und HACS-Integrationen erscheinen nur als Updates (kein Security-Feed)."
+msgstr "Security advisories: Core via OSV.dev, Supervisor and OS via Home Assistant's GitHub Security Advisories. Add-ons and HACS integrations only appear as updates (no security feed)."
+
+msgid "Sicherheitsmeldungen zu Home Assistant – kein Zugriff auf die VM, kein SSH"
+msgstr "Security advisories for Home Assistant – no access to the VM, no SSH"
+
+msgid "Sitzung ungültig"
+msgstr "Session invalid"
+
+msgid "So"
+msgstr "Sun"
+
+msgid "So funktioniert es"
+msgstr "How it works"
+
+msgid "So heißt der Token aus Schritt 1"
+msgstr "This is the name of the token from step 1"
+
+msgid "Sobald Dockhand angebunden ist, erscheinen hier alle Container seiner Umgebungen."
+msgstr "As soon as Dockhand is connected, all containers of its environments appear here."
+
+msgid "Sobald das Push-Script auf dem Host läuft, erscheinen hier die ausstehenden Updates."
+msgstr "As soon as the push script runs on the host, the pending updates appear here."
+
+msgid "Sobald die erste Quelle verbunden ist, stehen hier die CVEs mit verfügbarem Fix."
+msgstr "As soon as the first source is connected, the CVEs with an available fix show up here."
+
+msgid "Sofort · KEV"
+msgstr "Instant · KEV"
+
+msgid "Sofort · weitere Regeln"
+msgstr "Instant · other rules"
+
+msgid "Sofort-Push abgeschaltet"
+msgstr "Instant push turned off"
+
+#, python-format
+msgid "Sofort-Push mit Priorität %(p)s"
+msgstr "Instant push with priority %(p)s"
+
+msgid "Sofort-Pushes"
+msgstr "Instant pushes"
+
+msgid "Sofort: <code>sudo moni-agent</code> auf dem Host (ab Agent v4 automatisch nach jedem apt-Lauf)."
+msgstr "Right away: <code>sudo moni-agent</code> on the host (from agent v4 automatically after every apt run)."
+
+msgid "Solange die Quelle konfiguriert ist, legt die nächste Abfrage das System neu an."
+msgstr "As long as the source is configured, the next poll adds the system again."
+
+msgid "Sonstige Updates"
+msgstr "Other updates"
+
+msgid "Speichern"
+msgstr "Save"
+
+msgid "Speichern &amp; Test-Push senden"
+msgstr "Save &amp; send test push"
+
+msgid "Speichern &amp; prüfen"
+msgstr "Save &amp; check"
+
+msgid "Sprache"
+msgstr "Language"
+
+msgid "Stand"
+msgstr "As of"
+
+#, python-format
+msgid "Stand der letzten Meldung (%(when)s). Eingespielte Updates verschwinden mit der nächsten Meldung."
+msgstr "State of the last report (%(when)s). Installed updates disappear with the next report."
+
+#, python-brace-format
+msgid "Stand {time}"
+msgstr "as of {time}"
+
+msgid "Standardmäßig nur Pakete aus dem Security-Repo, ohne automatischen Neustart. Moni sieht die Änderung bei der nächsten Meldung – sofort mit <code>sudo moni-agent</code>."
+msgstr "By default only packages from the security repo, without automatic reboot. Moni sees the change with the next report – right away with <code>sudo moni-agent</code>."
+
+msgid "Status"
+msgstr "Status"
+
+#, python-format
+msgid "Stufe %(stage)s"
+msgstr "Tier %(stage)s"
+
+msgid "Stufe 1 · public ohne Auth / Bypass"
+msgstr "Tier 1 · public without auth / bypass"
+
+msgid "Stufe 1 · öffentlich ohne Anmeldung (oder mit Bypass-Regeln)"
+msgstr "Tier 1 · public without sign-in (or with bypass rules)"
+
+msgid "Stufe 2 · public mit Auth (Pocket ID)"
+msgstr "Tier 2 · public with auth (Pocket ID)"
+
+msgid "Stufe 2 · öffentlich mit Anmeldung (Pocket ID)"
+msgstr "Tier 2 · public with sign-in (Pocket ID)"
+
+msgid "Stufe 3 · private Pangolin-Ressource (nur mit Client)"
+msgstr "Tier 3 · private Pangolin resource (client only)"
+
+msgid "Stufe 3 · private Ressource"
+msgstr "Tier 3 · private resource"
+
+msgid "Stufe 4 · nicht über Pangolin"
+msgstr "Tier 4 · not via Pangolin"
+
+msgid "Stufe 4 · nicht über Pangolin erreichbar"
+msgstr "Tier 4 · not reachable via Pangolin"
+
+#, python-brace-format
+msgid "Stufe {stage} – Sofort-Push nur bei Stufe {stages}"
+msgstr "Tier {stage} – instant push only for tier {stages}"
+
+#, python-brace-format
+msgid "Synology empfiehlt {version}"
+msgstr "Synology recommends {version}"
+
+msgid "Synology ist nicht konfiguriert"
+msgstr "Synology is not configured"
+
+msgid "Synology-Sicherheitshinweise"
+msgstr "Synology security advisories"
+
+#, python-brace-format
+msgid "Synology-Sicherheitshinweise (letzte {n} Tage)"
+msgstr "Synology security advisories (last {n} days)"
+
+msgid "Synology-Sicherheitshinweise, die dein Modell und deine DSM-Version betreffen"
+msgstr "Synology security advisories that affect your model and DSM version"
+
+msgid "System"
+msgstr "System"
+
+msgid "Systeme"
+msgstr "Systems"
+
+msgid "Systemstatus"
+msgstr "System status"
+
+msgid "TLS-Prüfung ist abgeschaltet – besser die Proxmox-CA unter Einstellungen → Verbindungen hinterlegen."
+msgstr "TLS verification is turned off – better add the Proxmox CA under Settings → Connections."
+
+msgid "TLS-Zertifikat prüfen"
+msgstr "Verify TLS certificate"
+
+msgid "Test"
+msgstr "Test"
+
+msgid "Test-Push gesendet"
+msgstr "Test push sent"
+
+msgid "Test-Push gesendet – ist er auf deinem Gerät angekommen? Wenn nicht: Topic in der App prüfen."
+msgstr "Test push sent – did it arrive on your device? If not, check the topic in the app."
+
+msgid "Test-Push gesendet."
+msgstr "Test push sent."
+
+msgid "Test-Push senden"
+msgstr "Send test push"
+
+msgid "Tipp: mit einem Leerzeichen am Anfang landet der Befehl nicht in der Shell-History (bei <code>HISTCONTROL=ignorespace</code>). Das Script legt <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (nur root lesbar) und einen systemd-Timer an und meldet sich sofort einmal."
+msgstr "Tip: with a leading space the command doesn't end up in your shell history (with <code>HISTCONTROL=ignorespace</code>). The script creates <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (readable by root only) and a systemd timer, and reports once right away."
+
+msgid "Token"
+msgstr "Token"
+
+#, python-format
+msgid "Token <code>%(hint)s…</code> ist hinterlegt"
+msgstr "Token <code>%(hint)s…</code> is stored"
+
+msgid "Token bei GitHub anlegen"
+msgstr "Create a token on GitHub"
+
+msgid "Token eintragen"
+msgstr "Enter the token"
+
+msgid "Token gespeichert – noch keine Repositories ausgewählt"
+msgstr "Token saved – no repositories selected yet"
+
+msgid "Token kopieren (beginnt mit <code>ghp_</code>). Benutzer ist dein GitHub-Benutzername"
+msgstr "Copy the token (starts with <code>ghp_</code>). The user is your GitHub user name"
+
+msgid "Token prüfen. Erwartet Dockhand ihn in einem anderen Header, unter „Erweitert“ anpassen."
+msgstr "Check the token. If Dockhand expects it in a different header, adjust it under “Advanced”."
+
+msgid "Token prüfen: Feingranularer Token mit Recht „Contents: Read-only“ und den gewünschten Repositories freigegeben – oder abgelaufen?"
+msgstr "Check the token: a fine-grained token with “Contents: Read-only” and the repositories you want granted – or has it expired?"
+
+msgid "Token-Geheimnis (value)"
+msgstr "Token secret (value)"
+
+msgid "Token-ID"
+msgstr "Token ID"
+
+msgid "Token-ID und Geheimnis prüfen. Fehlt die Rolle, die Befehle aus Schritt 1 einfach noch einmal ausführen (bis auf „token add“)."
+msgstr "Check token ID and secret. If the role is missing, simply run the commands from step 1 again (except “token add”)."
+
+msgid "Topic"
+msgstr "Topic"
+
+msgid "Topic in der App abonnieren"
+msgstr "Subscribe to the topic in the app"
+
+msgid "Topic: nur Buchstaben, Ziffern, - und _ (max. 64)"
+msgstr "Topic: letters, digits, - and _ only (max. 64)"
+
+msgid "Trivy darf eine Datei im Moni-Container nicht lesen oder schreiben."
+msgstr "Trivy may not read or write a file in the Moni container."
+
+msgid "Trivy findet nichts mit verfügbarem Fix."
+msgstr "Trivy finds nothing with an available fix."
+
+msgid "Trivy lieferte kein JSON"
+msgstr "Trivy returned no JSON"
+
+msgid "Trivy lädt die Images selbst aus der Registry. Ohne Zugang kann es private Images nicht scannen"
+msgstr "Trivy downloads the images itself from the registry. Without access it can't scan private images"
+
+#, python-brace-format
+msgid "Trivy nicht gefunden ({path})"
+msgstr "Trivy not found ({path})"
+
+msgid "Trivy vergleicht laufendes und neues Image – gemeldet wird, was das Update behebt"
+msgstr "Trivy compares the running and the new image – Moni reports what the update fixes"
+
+msgid "Trivy-Fehler"
+msgstr "Trivy error"
+
+#, python-brace-format
+msgid "Trivy-Fehler bei der Prüfung der Abhängigkeiten: {error}"
+msgstr "Trivy error while checking the dependencies: {error}"
+
+#, python-format
+msgid "Trivy-Scan %(when)s"
+msgstr "Trivy scan %(when)s"
+
+msgid "Trivy-Server (nur ohne Scanner-Container)"
+msgstr "Trivy server (only without the scanner container)"
+
+#, python-brace-format
+msgid "Trivy-Server {url} nicht erreichbar – läuft der Container moni-trivy? (Log prüfen, z. B. Rechte am Cache-Ordner)"
+msgstr "Trivy server {url} unreachable – is the moni-trivy container running? (Check the log, e.g. permissions on the cache folder)"
+
+msgid "Typ"
+msgstr "Type"
+
+msgid "Täglich senden"
+msgstr "Send daily"
+
+msgid "URL muss mit http:// oder https:// beginnen"
+msgstr "URL must start with http:// or https://"
+
+msgid "Ubuntu-Release"
+msgstr "Ubuntu release"
+
+#, python-format
+msgid "Ubuntu: welche CVEs ein Update behebt, kommt aus den Sicherheitsdaten von Canonical (über OSV.dev, %(eco)s). Neue Ubuntu-Hinweise erscheinen dort meist innerhalb eines Tages; Moni rechnet bei jeder Meldung und täglich neu."
+msgstr "Ubuntu: which CVEs an update fixes comes from Canonical's security data (via OSV.dev, %(eco)s). New Ubuntu notices usually appear there within a day; Moni recalculates with every report and daily."
+
+msgid "Uhrzeit"
+msgstr "Time"
+
+msgid "Uhrzeit im Format HH:MM angeben"
+msgstr "Enter the time as HH:MM"
+
+msgid "Umgebung"
+msgstr "Environment"
+
+#, python-format
+msgid "Umgebung %(name)s"
+msgstr "Environment %(name)s"
+
+msgid "Ungetestet"
+msgstr "Untested"
+
+#, python-brace-format
+msgid "Ungültige Image-Referenz: {ref}"
+msgstr "Invalid image reference: {ref}"
+
+msgid "Unten links auf den Namen klicken (Profil) → Reiter <strong>Sicherheit</strong>"
+msgstr "Click your name at the bottom left (profile) → <strong>Security</strong> tab"
+
+msgid "Unter <a href=\"/container\">Container</a> für jeden Container wählen, wie er über Pangolin erreichbar ist – davon hängt ab, welche Lücken sofort gepusht werden. Container mit Pangolin-Docker-Labels stuft Moni selbst ein."
+msgstr "Under <a href=\"/container\">Containers</a>, choose for every container how it is reachable via Pangolin – this decides which vulnerabilities are pushed right away. Moni rates containers with Pangolin Docker labels by itself."
+
+msgid "Unter Einrichtung → GitHub-Repositories einen Lese-Token hinterlegen und die Repos auswählen, z. B. deine iOS-Apps."
+msgstr "Under Setup → GitHub repositories, add a read-only token and select the repos, e.g. your iOS apps."
+
+msgid "Unter Einrichtung → ntfy kannst du einen Test-Push senden."
+msgstr "You can send a test push under Setup → ntfy."
+
+#, python-format
+msgid "Update behebt %(num)s CVE"
+msgid_plural "Update behebt %(num)s CVEs"
+msgstr[0] "Update fixes %(num)s CVE"
+msgstr[1] "Update fixes %(num)s CVEs"
+
+msgid "Update einspielen – Details in Moni."
+msgstr "Install the update – details in Moni."
+
+msgid "Update in Dockhand einspielen – Details in Moni."
+msgstr "Install the update in Dockhand – details in Moni."
+
+msgid "Update selbst in Dockhand einspielen"
+msgstr "Install the update yourself in Dockhand"
+
+msgid "Updates"
+msgstr "Updates"
+
+msgid "Updates (Add-ons/HACS)"
+msgstr "Updates (add-ons/HACS)"
+
+msgid "Updates der Proxmox-Knoten, nur lesend"
+msgstr "Updates of the Proxmox nodes, read-only"
+
+msgid "VM, LXC oder VPS meldet seine Updates per Push-Script"
+msgstr "A VM, LXC or VPS reports its updates via push script"
+
+msgid "VMs, LXCs und VPS melden ihre Updates per Push-Script"
+msgstr "VMs, LXCs and VPS report their updates via push script"
+
+msgid "Verbindung entfernen"
+msgstr "Remove connection"
+
+msgid "Verbindung prüfen"
+msgstr "Check connection"
+
+msgid "Verbindungen"
+msgstr "Connections"
+
+msgid "Verbindungen, Pushes, Sammelbericht und Zeitplan"
+msgstr "Connections, pushes, daily report and schedule"
+
+msgid "Verbunden"
+msgstr "Connected"
+
+msgid "Version"
+msgstr "Version"
+
+msgid "Version nicht prüfbar"
+msgstr "Version can't be checked"
+
+msgid "Versionen und Updates von Core, Supervisor, OS und Add-ons"
+msgstr "Versions and updates of Core, Supervisor, OS and add-ons"
+
+#, python-format
+msgid "Vom Update behoben (%(n)s)"
+msgstr "Fixed by the update (%(n)s)"
+
+msgid "Von der 2-Faktor-Pflicht ausnehmen"
+msgstr "Exempt from mandatory two-factor"
+
+msgid "Wahrscheinlichkeit einer Ausnutzung in den nächsten 30 Tagen (FIRST EPSS)"
+msgstr "Probability of exploitation in the next 30 days (FIRST EPSS)"
+
+#, python-format
+msgid "Warte auf die erste Meldung von %(name)s …"
+msgstr "Waiting for the first report from %(name)s …"
+
+msgid "Wartet"
+msgstr "Waiting"
+
+msgid "Was Moni überwachen soll – jede Quelle mit Schritt-für-Schritt-Anleitung"
+msgstr "What Moni should monitor – every source with a step-by-step guide"
+
+msgid "Was nicht sofort gemeldet wird, landet im Sammelbericht"
+msgstr "What isn't pushed right away goes into the daily report"
+
+msgid "Was wann gepusht wird, stellst du unter Einstellungen → Sofort-Pushes ein"
+msgstr "You set what gets pushed when under Settings → Instant pushes"
+
+#, python-brace-format
+msgid "Wechsel auf {version} empfohlen (kein Patch für {product})"
+msgstr "Switching to {version} recommended (no patch for {product})"
+
+msgid "Weder Digest noch Tag des laufenden Images bekannt – kein Scan."
+msgstr "Neither digest nor tag of the running image known – no scan."
+
+msgid "Weiter: Quellen verbinden"
+msgstr "Next: connect sources"
+
+msgid "Weiteren Host hinzufügen"
+msgstr "Add another host"
+
+msgid "Willkommen bei Moni"
+msgstr "Welcome to Moni"
+
+msgid "Wird nach 7 Tagen entfernt"
+msgstr "Removed after 7 days"
+
+msgid "Wozu"
+msgstr "Why"
+
+msgid "Wähle in der Spalte „Erreichbarkeit“, wie jeder Container über Pangolin erreichbar ist – davon hängt ab, welche Lücken sofort gepusht werden. Bis dahin rechnet Moni mit Stufe 3 (privat). Container mit Pangolin-Labels stuft Moni selbst ein."
+msgstr "In the “Exposure” column, choose how each container is reachable via Pangolin – this decides which vulnerabilities are pushed right away. Until then Moni assumes tier 3 (private). Moni rates containers with Pangolin labels by itself."
+
+msgid "Zeitplan"
+msgstr "Schedule"
+
+#, python-format
+msgid "Zeitzone: %(tz)s"
+msgstr "Time zone: %(tz)s"
+
+msgid "Zeitüberschreitung – neuer Versuch bei der nächsten Abfrage"
+msgstr "Timeout – trying again at the next poll"
+
+msgid "Zertifikat hinterlegen"
+msgstr "Add the certificate"
+
+msgid "Zertifikat prüfen (MONI_PROXMOX_CA oder MONI_PROXMOX_VERIFY_TLS)"
+msgstr "check the certificate (MONI_PROXMOX_CA or MONI_PROXMOX_VERIFY_TLS)"
+
+msgid "Zu den Containern"
+msgstr "To the containers"
+
+msgid "Zu den Repositories"
+msgstr "To the repositories"
+
+msgid "Zu den Systemen"
+msgstr "To the systems"
+
+msgid "Zugang gespeichert"
+msgstr "Access saved"
+
+msgid "Zugangsdaten prüfen."
+msgstr "Check the credentials."
+
+msgid "Zugriffstoken"
+msgstr "Access token"
+
+msgid "Zugriffstoken erzeugen"
+msgstr "Create an access token"
+
+msgid "Zum Abgleich mit der Dockhand-API (<code>/api/docs</code> deiner Instanz). Werte werden nicht gespeichert."
+msgstr "For comparison with the Dockhand API (<code>/api/docs</code> of your instance). Values are not stored."
+
+msgid "Zum Host"
+msgstr "To the host"
+
+msgid "Zuordnen"
+msgstr "Assign"
+
+#, python-format
+msgid "Zuordnung für %(name)s"
+msgstr "Assignment for %(name)s"
+
+msgid "Zur Einrichtung"
+msgstr "To setup"
+
+msgid "Zur Übersicht"
+msgstr "To the overview"
+
+#, python-format
+msgid "abgefragt %(when)s"
+msgstr "polled %(when)s"
+
+msgid "abgeschaltet"
+msgstr "turned off"
+
+msgid "aktiv"
+msgstr "active"
+
+msgid "aktuell"
+msgstr "up to date"
+
+msgid "als „eigenes Image“ markierte Container: Abhängigkeit mit Fix – Image neu bauen"
+msgstr "containers marked as “own image”: dependency with a fix – rebuild the image"
+
+msgid "angemeldet"
+msgstr "signed in"
+
+msgid "auf GitHub öffnen"
+msgstr "open on GitHub"
+
+msgid "aus"
+msgstr "off"
+
+msgid "aus Pangolin-Labels"
+msgstr "from Pangolin labels"
+
+msgid "ausstehend"
+msgstr "pending"
+
+msgid "automatisch"
+msgstr "automatic"
+
+msgid "automatische Sicherheitsupdates aktiv"
+msgstr "automatic security updates active"
+
+msgid "automatische Sicherheitsupdates aus – Anleitung auf der Host-Seite"
+msgstr "automatic security updates off – instructions on the host page"
+
+msgid "bei Diensten in"
+msgstr "for services in"
+
+msgid "bekannt aus Ransomware-Kampagnen"
+msgstr "known from ransomware campaigns"
+
+msgid "betroffen"
+msgstr "affected"
+
+msgid "bewusst nicht überwacht"
+msgstr "deliberately not monitored"
+
+#, python-format
+msgid "davon %(n)s in KEV"
+msgstr "%(n)s of them in KEV"
+
+msgid "davon Security"
+msgstr "of them security"
+
+msgid "dein GitHub-Benutzer"
+msgstr "your GitHub user"
+
+msgid "die erste Abfrage läuft im Hintergrund."
+msgstr "the first poll runs in the background."
+
+msgid "dringend"
+msgstr "urgent"
+
+msgid "eigene Images"
+msgstr "own images"
+
+msgid "eigene öffentliche IP oder Portfreigaben, z. B. ein VPS"
+msgstr "own public IP or port forwards, e.g. a VPS"
+
+msgid "eigenes Image"
+msgstr "own image"
+
+msgid "eingeschaltet, läuft aber nicht"
+msgstr "turned on, but not running"
+
+msgid "eingeschaltet, läuft aber nicht (noch nie gelaufen)"
+msgstr "turned on, but not running (has never run)"
+
+msgid "einmal pro Ausfall"
+msgstr "once per outage"
+
+msgid "einstufen …"
+msgstr "rate …"
+
+msgid "entfernen"
+msgstr "remove"
+
+#, python-format
+msgid "etwa %(n)s Minuten"
+msgstr "about %(n)s minutes"
+
+msgid "fehlgeschlagen"
+msgstr "failed"
+
+#, python-format
+msgid "fehlt seit %(when)s"
+msgstr "missing since %(when)s"
+
+msgid "für CocoaPods gibt es keine Lücken-Datenbank, Moni kann hier nichts melden"
+msgstr "there is no vulnerability database for CocoaPods, Moni can't report anything here"
+
+#, python-format
+msgid "gemeldet %(when)s"
+msgstr "reported %(when)s"
+
+#, python-format
+msgid "geprüft %(when)s"
+msgstr "checked %(when)s"
+
+msgid "gerade eben"
+msgstr "just now"
+
+msgid "gesendet"
+msgstr "sent"
+
+#, python-format
+msgid "gesendet %(when)s"
+msgstr "sent %(when)s"
+
+#, python-brace-format
+msgid "gestern {time}"
+msgstr "yesterday {time}"
+
+msgid "gestoppt"
+msgstr "stopped"
+
+msgid "github.com → Profilbild → <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</strong>"
+msgstr "github.com → profile picture → <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</strong>"
+
+msgid "github.com → Profilbild → <strong>Settings → Developer settings → Personal access tokens → Tokens (classic)</strong>"
+msgstr "github.com → profile picture → <strong>Settings → Developer settings → Personal access tokens → Tokens (classic)</strong>"
+
+msgid "gleicher Name"
+msgstr "same name"
+
+msgid "heute"
+msgstr "less than a day"
+
+#, python-brace-format
+msgid "heute {time}"
+msgstr "today {time}"
+
+msgid "hoch"
+msgstr "high"
+
+msgid "hohes Risiko"
+msgstr "high risk"
+
+msgid "installiert, aber ausgeschaltet"
+msgstr "installed, but turned off"
+
+#, python-brace-format
+msgid "jetzt Stufe {stage} (vorher {before})"
+msgstr "now tier {stage} (before {before})"
+
+msgid "jetzt in KEV"
+msgstr "now in KEV"
+
+msgid "jetzt in Schritt 3 die Repositories auswählen."
+msgstr "now select the repositories in step 3."
+
+msgid "kein Feed"
+msgstr "no feed"
+
+msgid "kein Reboot nötig"
+msgstr "no reboot required"
+
+msgid "keine"
+msgstr "none"
+
+msgid "keine Lockfiles gefunden"
+msgstr "no lockfiles found"
+
+msgid "keine Portfreigabe – erreichbar höchstens über Pangolin-Ressourcen"
+msgstr "no port forwards – reachable at most via Pangolin resources"
+
+msgid "keine davon in KEV"
+msgstr "none of them in KEV"
+
+msgid "kritisch"
+msgstr "critical"
+
+#, python-brace-format
+msgid "letzte Meldung vor {since}"
+msgstr "no report for {since}"
+
+msgid "läuft"
+msgstr "running"
+
+msgid "läuft nicht"
+msgstr "not running"
+
+msgid "löschen"
+msgstr "delete"
+
+#, python-format
+msgid "meldet alle %(n)s h an %(url)s"
+msgstr "reports every %(n)s h to %(url)s"
+
+msgid "minimal"
+msgstr "minimal"
+
+msgid "mittel"
+msgstr "medium"
+
+#, python-brace-format
+msgid "morgen {time}"
+msgstr "tomorrow {time}"
+
+msgid "nennt DSM oder ein installiertes Paket"
+msgstr "mentions DSM or an installed package"
+
+msgid "neu"
+msgstr "new"
+
+msgid "neu bauen:"
+msgstr "rebuild:"
+
+msgid "neue Images"
+msgstr "new images"
+
+#, python-brace-format
+msgid "neues Image ({pkg} {version})"
+msgstr "new image ({pkg} {version})"
+
+msgid "nicht bewertet"
+msgstr "not rated"
+
+#, python-brace-format
+msgid "nicht erreichbar ({error})"
+msgstr "unreachable ({error})"
+
+msgid "nicht installiert"
+msgstr "not installed"
+
+msgid "nicht prüfbar"
+msgstr "can't be checked"
+
+msgid "nicht überwachen"
+msgstr "don't monitor"
+
+msgid "nicht überwacht"
+msgstr "not monitored"
+
+msgid "nichts Kritisches"
+msgstr "nothing critical"
+
+msgid "niedrig"
+msgstr "low"
+
+msgid "noch kein Patch"
+msgstr "no patch yet"
+
+msgid "noch nicht abgefragt"
+msgstr "not polled yet"
+
+msgid "noch nicht geladen"
+msgstr "not loaded yet"
+
+msgid "noch unbekannt – wird beim nächsten Scan über den Tag ermittelt"
+msgstr "unknown yet – determined from the tag at the next scan"
+
+msgid "normal"
+msgstr "normal"
+
+#, python-brace-format
+msgid "ntfy antwortet mit HTTP {code}: {text}"
+msgstr "ntfy responds with HTTP {code}: {text}"
+
+msgid "ntfy aufs iPhone"
+msgstr "ntfy to your iPhone"
+
+msgid "ntfy aus dem App Store installieren und Mitteilungen erlauben"
+msgstr "Install ntfy from the App Store and allow notifications"
+
+#, python-brace-format
+msgid "ntfy nicht erreichbar: {error}"
+msgstr "ntfy unreachable: {error}"
+
+msgid "ntfy richtest du unter Einrichtung → Benachrichtigungen ein."
+msgstr "Set up ntfy under Setup → Notifications."
+
+msgid "ntfy-ID"
+msgstr "ntfy ID"
+
+msgid "ntfy-ID nicht übermittelt"
+msgstr "ntfy ID not returned"
+
+msgid "nur Anzeige · kein Push"
+msgstr "display only · no push"
+
+msgid "nur nötig für private Images, z. B. auf ghcr.io"
+msgstr "only needed for private images, e.g. on ghcr.io"
+
+#, python-format
+msgid "nächster Bericht %(when)s"
+msgstr "next report %(when)s"
+
+msgid "nötig"
+msgstr "required"
+
+#, python-format
+msgid "oder EPSS ab (%%)"
+msgstr "or EPSS from (%%)"
+
+#, python-brace-format
+msgid "offen seit {since}"
+msgstr "open for {since}"
+
+msgid "ohne Key: 5 Abfragen je 30 Sekunden"
+msgstr "without a key: 5 requests per 30 seconds"
+
+msgid "ohne Lücken-Daten"
+msgstr "no vulnerability data"
+
+msgid "optional"
+msgstr "optional"
+
+msgid "optional, schnellere Bewertung"
+msgstr "optional, faster scoring"
+
+msgid "per Scan des Tags ermittelt"
+msgstr "determined by scanning the tag"
+
+msgid "privat"
+msgstr "private"
+
+msgid "prüfe Token …"
+msgstr "checking token …"
+
+msgid "prüfe Verbindung …"
+msgstr "checking connection …"
+
+msgid "sende …"
+msgstr "sending …"
+
+msgid "still"
+msgstr "silent"
+
+#, python-format
+msgid "still seit %(when)s"
+msgstr "silent for %(when)s"
+
+msgid "unattended-upgrades ist installiert, aber ausgeschaltet."
+msgstr "unattended-upgrades is installed, but turned off."
+
+msgid "unattended-upgrades ist nicht installiert."
+msgstr "unattended-upgrades is not installed."
+
+#, python-format
+msgid "unattended-upgrades spielt Sicherheitsupdates täglich selbst ein, zuletzt %(when)s."
+msgstr "unattended-upgrades installs security updates by itself every day, last %(when)s."
+
+msgid "unattended-upgrades spielt Sicherheitsupdates täglich selbst ein."
+msgstr "unattended-upgrades installs security updates by itself every day."
+
+msgid "unbekannt"
+msgstr "unknown"
+
+msgid "unbekannt – Agent zu alt, bitte aktualisieren"
+msgstr "unknown – agent too old, please update it"
+
+msgid "unklar"
+msgstr "unclear"
+
+msgid "unwichtig"
+msgstr "negligible"
+
+msgid "verbunden"
+msgstr "connected"
+
+msgid "verfügbar"
+msgstr "available"
+
+msgid "von Dockhand"
+msgstr "from Dockhand"
+
+#, python-brace-format
+msgid "vor {n} Tagen"
+msgstr "{n} days ago"
+
+#, python-brace-format
+msgid "vor {n} h"
+msgstr "{n} h ago"
+
+#, python-brace-format
+msgid "vor {n} min"
+msgstr "{n} min ago"
+
+msgid "wartet"
+msgstr "waiting"
+
+msgid "wartet auf erste Abfrage"
+msgstr "waiting for the first poll"
+
+msgid "wartet auf erste Meldung"
+msgstr "waiting for the first report"
+
+msgid "wird geprüft"
+msgstr "being checked"
+
+msgid "z. B. https://moni.example.org oder http://192.168.33.50:8000"
+msgstr "e.g. https://moni.example.org or http://192.168.33.50:8000"
+
+msgid "z. B. vps-1"
+msgstr "e.g. vps-1"
+
+#, python-format
+msgid "zuletzt %(date)s"
+msgstr "last %(date)s"
+
+#, python-brace-format
+msgid "{hosts} · noch keine Meldung"
+msgstr "{hosts} · no report yet"
+
+#, python-brace-format
+msgid "{hosts} · {names} meldet sich nicht"
+msgstr "{hosts} · {names} not reporting"
+
+#, python-brace-format
+msgid "{name} meldet sich nicht mehr"
+msgstr "{name} stopped reporting"
+
+#, python-brace-format
+msgid "{name} wird nicht mehr abgefragt"
+msgstr "{name} is no longer polled"
+
+#, python-brace-format
+msgid "{name} wurde entfernt."
+msgstr "{name} was removed."
+
+#, python-brace-format
+msgid "{name}: neuer Synology-Sicherheitshinweis"
+msgstr "{name}: new Synology security advisory"
+
+#, python-brace-format
+msgid "{name}: neues Image behebt {n} kritische Lücke"
+msgid_plural "{name}: neues Image behebt {n} kritische Lücken"
+msgstr[0] "{name}: new image fixes {n} critical vulnerability"
+msgstr[1] "{name}: new image fixes {n} critical vulnerabilities"
+
+#, python-brace-format
+msgid "{name}: {n} Lücke im eigenen Image"
+msgid_plural "{name}: {n} Lücken im eigenen Image"
+msgstr[0] "{name}: {n} vulnerability in own image"
+msgstr[1] "{name}: {n} vulnerabilities in own image"
+
+#, python-brace-format
+msgid "{name}: {n} Lücke in Abhängigkeiten"
+msgid_plural "{name}: {n} Lücken in Abhängigkeiten"
+msgstr[0] "{name}: {n} vulnerability in dependencies"
+msgstr[1] "{name}: {n} vulnerabilities in dependencies"
+
+#, python-brace-format
+msgid "{name}: {n} kritische Lücke mit Fix (Stufe {stage})"
+msgid_plural "{name}: {n} kritische Lücken mit Fix (Stufe {stage})"
+msgstr[0] "{name}: {n} critical vulnerability with a fix (tier {stage})"
+msgstr[1] "{name}: {n} critical vulnerabilities with a fix (tier {stage})"
+
+#, python-brace-format
+msgid "{n} Host"
+msgid_plural "{n} Hosts"
+msgstr[0] "{n} host"
+msgstr[1] "{n} hosts"
+
+#, python-brace-format
+msgid "{n} Knoten"
+msgid_plural "{n} Knoten"
+msgstr[0] "{n} node"
+msgstr[1] "{n} nodes"
+
+#, python-brace-format
+msgid "{n} Repositories lesbar"
+msgstr "{n} repositories readable"
+
+#, python-brace-format
+msgid "{n} Repository"
+msgid_plural "{n} Repositories"
+msgstr[0] "{n} repository"
+msgstr[1] "{n} repositories"
+
+#, python-brace-format
+msgid "{n} Tag"
+msgid_plural "{n} Tagen"
+msgstr[0] "{n} day"
+msgstr[1] "{n} days"
+
+#, python-brace-format
+msgid "{n} Umgebung"
+msgid_plural "{n} Umgebungen"
+msgstr[0] "{n} environment"
+msgstr[1] "{n} environments"
+
+#, python-brace-format
+msgid "{n} Updates ohne bekannte CVE"
+msgstr "{n} updates without a known CVE"
+
+#, python-brace-format
+msgid "{n} ausgewählt, die Prüfung läuft im Hintergrund."
+msgstr "{n} selected, the check runs in the background."
+
+#, python-brace-format
+msgid "{n} neu"
+msgstr "{n} new"
+
+#, python-brace-format
+msgid "{n} still"
+msgstr "{n} silent"
+
+#, python-brace-format
+msgid "{n} wartet"
+msgstr "{n} waiting"
+
+#, python-brace-format
+msgid "{n} {label} ohne Security-Feed"
+msgstr "{n} {label} without a security feed"
+
+#, python-brace-format
+msgid "{products} – Hinweis lesen"
+msgstr "{products} – read the advisory"
+
+#, python-brace-format
+msgid "{products} – Version nicht prüfbar, Hinweis lesen"
+msgstr "{products} – version can't be checked, read the advisory"
+
+#, python-brace-format
+msgid "{products}: Detailseite wird noch gelesen"
+msgstr "{products}: details page is still being read"
+
+#, python-brace-format
+msgid "{products}: deine Version ist nicht aufgeführt"
+msgstr "{products}: your version is not listed"
+
+#, python-brace-format
+msgid "{product} auf {version} aktualisieren"
+msgstr "update {product} to {version}"
+
+#, python-brace-format
+msgid "{product}: installierte Version unbekannt"
+msgstr "{product}: installed version unknown"
+
+#, python-brace-format
+msgid "{product}: nicht betroffen"
+msgstr "{product}: not affected"
+
+#, python-brace-format
+msgid "{product}: noch kein Patch"
+msgstr "{product}: no patch yet"
+
+#, python-brace-format
+msgid "{product}: {version} betroffen – behoben ab {fixed}"
+msgstr "{product}: {version} affected – fixed in {fixed}"
+
+#, python-brace-format
+msgid "{product}: {version} ist aktuell (behoben ab {fixed})"
+msgstr "{product}: {version} is up to date (fixed in {fixed})"
+
+#, python-brace-format
+msgid "{url} · noch nicht abgefragt"
+msgstr "{url} · not polled yet"
+
+#, python-brace-format
+msgid "{url} · {n} Container"
+msgstr "{url} · {n} containers"
+
+#, python-brace-format
+msgid "{what} · noch nicht geprüft"
+msgstr "{what} · not checked yet"
+
+#, python-brace-format
+msgid "{where} · noch kein Push gesendet"
+msgstr "{where} · no push sent yet"
+
+msgid "Ändern"
+msgstr "Change"
+
+msgid "Überwacht durch"
+msgstr "Monitored by"
+
+msgid "– wählen –"
+msgstr "– choose –"
+
+msgid "„Administrator“ einschalten – nur dann sieht Moni die Supervisor- und OS-Updates. Moni liest trotzdem nur."
+msgstr "Turn on “Administrator” – only then does Moni see the Supervisor and OS updates. Moni still only reads."
+
+msgid "„Darf sich nur aus dem lokalen Netzwerk anmelden“ einschalten"
+msgstr "Turn on “Can only log in from the local network”"
+
+msgid "„Generate new token (classic)“, nur das Recht <code>read:packages</code> ankreuzen"
+msgstr "“Generate new token (classic)”, tick only the <code>read:packages</code> scope"
+
+msgid "„Generate token“ und den Token kopieren – er beginnt mit <code>github_pat_</code>"
+msgstr "“Generate token” and copy the token – it starts with <code>github_pat_</code>"
+
+#, python-format
+msgid "„Gesendet“ heißt: ntfy hat die Nachricht angenommen (mit der angezeigten ID). Kommt sie nicht aufs Gerät, im <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\">Verlauf des Topics %(topic)s</a> nachsehen – steht sie dort, liegt es an der Zustellung von ntfy ans Gerät, nicht an Moni."
+msgstr "“Sent” means ntfy accepted the message (with the ID shown). If it doesn’t reach your device, check the <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\">history of topic %(topic)s</a> – if it’s there, the problem is ntfy’s delivery to the device, not Moni."
+
+msgid "„Permissions“ → Repository permissions → <strong>Contents: Read-only</strong> (Metadata wird automatisch lesend)"
+msgstr "“Permissions” → Repository permissions → <strong>Contents: Read-only</strong> (Metadata becomes read-only automatically)"
+
+msgid "„Repository access“: <strong>Only select repositories</strong> und die Repos auswählen, die Moni prüfen soll"
+msgstr "“Repository access”: <strong>Only select repositories</strong> and select the repos Moni should check"
+
+#, python-brace-format
+msgid "„{name}“ gibt es in keiner Registry (Docker Hub kennt es nicht), daher kann Moni es nicht laden. Abhilfe: das Image in eine Registry pushen, z. B. per GitHub Actions nach ghcr.io/<benutzer>/{name}, den Container mit diesem Namen starten und unter Einrichtung → Private Registries einen Lese-Zugang eintragen."
+msgstr "“{name}” is in no registry (Docker Hub doesn't know it), so Moni can't load it. Fix: push the image to a registry, e.g. via GitHub Actions to ghcr.io/<user>/{name}, run the container with that name and add read access under Setup → Private registries."
+
+msgid "••••••••  gespeichert"
+msgstr "••••••••  saved"
+
+#, python-brace-format
+msgid "… und {n} weitere"
+msgstr "… and {n} more"
+

@@ -2,42 +2,42 @@
 {% set topic = settings.ntfy.topic or ntfy_defaults.topic or topic_suggestion %}
 <div class="setup-needs">
   <div>
-    <h2 class="needs-title">Das brauchst du</h2>
+    <h2 class="needs-title">{{ _("Das brauchst du") }}</h2>
     <ul class="needs">
-      <li>Die App <strong>ntfy</strong> auf iPhone oder iPad (kostenlos im App Store)</li>
-      <li>Einen ntfy-Server – <code>ntfy.sh</code> oder deinen eigenen</li>
+      <li>{% trans %}Die App <strong>ntfy</strong> auf iPhone oder iPad (kostenlos im App Store){% endtrans %}</li>
+      <li>{% trans %}Einen ntfy-Server – <code>ntfy.sh</code> oder deinen eigenen{% endtrans %}</li>
     </ul>
   </div>
   <div>
-    <h2 class="needs-title">So funktioniert es</h2>
+    <h2 class="needs-title">{{ _("So funktioniert es") }}</h2>
     <ul class="needs">
-      <li>Moni sendet an ein <strong>Topic</strong>; jedes Gerät, das es abonniert, bekommt die Pushes</li>
-      <li>Was wann gepusht wird, stellst du unter Einstellungen → Sofort-Pushes ein</li>
+      <li>{% trans %}Moni sendet an ein <strong>Topic</strong>; jedes Gerät, das es abonniert, bekommt die Pushes{% endtrans %}</li>
+      <li>{{ _("Was wann gepusht wird, stellst du unter Einstellungen → Sofort-Pushes ein") }}</li>
     </ul>
   </div>
 </div>
 <ol class="steps">
-  {% call step(1, "Topic in der App abonnieren") %}
+  {% call step(1, _("Topic in der App abonnieren")) %}
   <ol class="howto">
-    <li>ntfy aus dem App Store installieren und Mitteilungen erlauben</li>
-    <li>In der App auf <strong>+</strong> tippen und den Topic-Namen eingeben, z. B. <code>{{ topic }}</code></li>
-    <li>Eigener Server: „Use another server“ einschalten und dessen Adresse eintragen</li>
+    <li>{{ _("ntfy aus dem App Store installieren und Mitteilungen erlauben") }}</li>
+    <li>{% trans %}In der App auf <strong>+</strong> tippen und den Topic-Namen eingeben, z. B. <code>{{ topic }}</code>{% endtrans %}</li>
+    <li>{{ _("Eigener Server: „Use another server“ einschalten und dessen Adresse eintragen") }}</li>
   </ol>
-  <p class="muted small">Bei ntfy.sh kann jeder ein Topic lesen, der den Namen kennt – deshalb einen schwer zu erratenden Namen wählen.</p>
+  <p class="muted small">{{ _("Bei ntfy.sh kann jeder ein Topic lesen, der den Namen kennt – deshalb einen schwer zu erratenden Namen wählen.") }}</p>
   {% endcall %}
 
-  {% call step(2, "Server und Topic eintragen") %}
+  {% call step(2, _("Server und Topic eintragen")) %}
   <div class="field-row">
-    {{ text("ntfy", "url", "Server", settings.ntfy.url, ntfy_defaults.url, "https://ntfy.sh", "url") }}
-    {{ text("ntfy", "topic", "Topic", settings.ntfy.topic or ("" if ntfy_defaults.topic else topic), ntfy_defaults.topic, topic_suggestion) }}
+    {{ text("ntfy", "url", _("Server"), settings.ntfy.url, ntfy_defaults.url, "https://ntfy.sh", "url") }}
+    {{ text("ntfy", "topic", _("Topic"), settings.ntfy.topic or ("" if ntfy_defaults.topic else topic), ntfy_defaults.topic, topic_suggestion) }}
   </div>
   {% endcall %}
 
-  {% call step(3, "Zugriffstoken", optional=True) %}
-  <p>Nur nötig, wenn das Topic geschützt ist (empfohlen bei eigenem Server). Auf dem ntfy-Server:</p>
+  {% call step(3, _("Zugriffstoken"), optional=True) %}
+  <p>{{ _("Nur nötig, wenn das Topic geschützt ist (empfohlen bei eigenem Server). Auf dem ntfy-Server:") }}</p>
   {{ code("ntfy-cmd", "ntfy user add moni\nntfy access moni " ~ topic ~ " write-only\nntfy token add moni") }}
-  {{ secret("general", "ntfy_token", "Token", conn.ntfy_token, env.ntfy_token, "tk_…") }}
+  {{ secret("general", "ntfy_token", _("Token"), conn.ntfy_token, env.ntfy_token, "tk_…") }}
   {% endcall %}
 
-  {% call check_step(4, "Test-Push senden", "Speichern & Test-Push senden", "sende …") %}{% endcall %}
+  {% call check_step(4, _("Test-Push senden"), _("Speichern &amp; Test-Push senden"), _("sende …")) %}{% endcall %}
 </ol>

@@ -1,6 +1,6 @@
-# Moni – Deployment mit eigenem Build (für Dockhand: compose.dockhand.yaml).
-# Secrets liegen als Dateien in ./secrets/ (nicht im Repo, siehe README; leere Datei = nicht genutzt),
-# alles andere in .env (Vorlage: .env.example).
+# Moni – deployment with a local build (for Dockhand: compose.dockhand.yaml).
+# Secrets are files in ./secrets/ (not in the repo, see README; empty file = not used),
+# everything else is in .env (template: .env.example).
 services:
   moni:
     build: .
@@ -31,15 +31,15 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:          # nur für den Start: /data übernehmen, dann zu UID 10001 wechseln
+    cap_add:          # only at startup: take over /data, then switch to UID 10001
       - CHOWN
       - SETUID
       - SETGID
 
-  # Trivy im Server-Modus: hält die Schwachstellen-Datenbank, nur intern erreichbar
+  # Scanner: runs Trivy for Moni, only reachable inside the Compose network
   scanner:
-    # Trivy läuft hier, getrennt von Moni: keine Zugangsdaten, kein Datenverzeichnis, kein Port
-    # nach außen. Gleiches Image wie Moni, anderer Startbefehl.
+    # Trivy runs here, separate from Moni: no credentials, no data directory, no published
+    # port. Same image as Moni, different command.
     build: .
     image: moni:local
     container_name: moni-scanner
@@ -56,7 +56,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:          # nur für den Start: /cache übernehmen, dann zu UID 10001 wechseln
+    cap_add:          # only at startup: take over /cache, then switch to UID 10001
       - CHOWN
       - SETUID
       - SETGID

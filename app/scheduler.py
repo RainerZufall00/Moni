@@ -2,6 +2,7 @@
 Speichern sofort neu eingeplant."""
 
 import asyncio
+import functools
 import logging
 from datetime import datetime, timedelta
 
@@ -11,7 +12,7 @@ from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy import select
 
-from app import debian, dockhand, enrich, homeassistant, notify, proxmox, rules, synology
+from app import debian, dockhand, enrich, homeassistant, i18n, notify, proxmox, rules, synology
 from app.config import Config
 from app.db import session_factory
 from app.models import FeedStatus, Host, utcnow
@@ -29,6 +30,29 @@ AFTER_CHANGE_JOB = "after_change"
 _scheduler: AsyncIOScheduler | None = None
 
 
+def _push_lang() -> str:
+    from app.settings import push_language
+
+    with session_factory()() as session:
+        return push_language(session)
+
+
+def in_push_language(fn):
+    """Job in der Sprache für Pushes/Bericht ausführen (Texte, Fehlermeldungen in der DB)."""
+    if asyncio.iscoroutinefunction(fn):
+        @functools.wraps(fn)
+        async def run_async(*args, **kwargs):
+            with i18n.use(_push_lang()):
+                return await fn(*args, **kwargs)
+        return run_async
+
+    @functools.wraps(fn)
+    def run(*args, **kwargs):
+        with i18n.use(_push_lang()):
+            return fn(*args, **kwargs)
+    return run
+
+
 def eff(cfg: Config) -> Config:
     """Wirksame Konfiguration: Umgebung + Verbindungen aus der Oberfläche (zur Laufzeit gelesen)."""
     from app.connections import effective_config
@@ -37,6 +61,7 @@ def eff(cfg: Config) -> Config:
         return effective_config(session, cfg)
 
 
+@in_push_language
 def refresh_feeds(cfg: Config | None = None, *, nvd: bool = True) -> None:
     """Täglich: Debian-Tracker und (für Proxmox) die Paketindizes laden, dann die
     CVEs aller Hosts neu berechnen (später kommen KEV und EPSS dazu). Läuft im Thread-Pool."""
@@ -59,18 +84,21 @@ def refresh_feeds(cfg: Config | None = None, *, nvd: bool = True) -> None:
                 enrich.refresh_epss(session, cves)
 
 
+@in_push_language
 def enrich_new_cves(cfg: Config) -> None:
     key = eff(cfg).nvd_api_key.get_secret_value()
     with session_factory()() as session:
         enrich.enrich_new(session, key)
 
 
+@in_push_language
 async def evaluate_rules(cfg: Config) -> None:
     cfg = eff(cfg)
     with session_factory()() as session:
         await rules.evaluate(session, cfg)
 
 
+@in_push_language
 def housekeeping() -> None:
     from app.housekeeping import cleanup
 
@@ -78,12 +106,14 @@ def housekeeping() -> None:
         cleanup(session)
 
 
+@in_push_language
 async def daily_feeds(cfg: Config) -> None:
     await asyncio.to_thread(refresh_feeds, cfg)
     await evaluate_rules(cfg)
     await asyncio.to_thread(housekeeping)
 
 
+@in_push_language
 async def after_change(cfg: Config) -> None:
     """Nach einem Host-Push bzw. einer Abfrage: neue CVEs bewerten und ggf. sofort melden."""
     await asyncio.to_thread(enrich_new_cves, cfg)
@@ -98,6 +128,7 @@ def trigger_after_change(cfg: Config, delay: int = 5) -> None:
                        id=AFTER_CHANGE_JOB, args=[cfg], replace_existing=True)
 
 
+@in_push_language
 def poll_ha(cfg: Config) -> None:
     current = eff(cfg)
     if not _configured("homeassistant", current):
@@ -107,6 +138,7 @@ def poll_ha(cfg: Config) -> None:
     trigger_after_change(cfg)
 
 
+@in_push_language
 def poll_synology(cfg: Config) -> None:
     current = eff(cfg)
     if not _configured("synology", current):
@@ -116,6 +148,7 @@ def poll_synology(cfg: Config) -> None:
     trigger_after_change(cfg)
 
 
+@in_push_language
 def poll_dockhand(cfg: Config) -> None:
     current = eff(cfg)
     if not _configured("dockhand", current):
@@ -125,6 +158,7 @@ def poll_dockhand(cfg: Config) -> None:
     trigger_after_change(cfg)
 
 
+@in_push_language
 def poll_github(cfg: Config) -> None:
     from app import connections, repos
 
@@ -137,6 +171,7 @@ def poll_github(cfg: Config) -> None:
     trigger_after_change(cfg)
 
 
+@in_push_language
 def poll_proxmox(cfg: Config) -> None:
     current = eff(cfg)
     if not _configured("proxmox", current):
@@ -228,6 +263,7 @@ def apply_schedule(scheduler: AsyncIOScheduler, cfg: Config, settings: AppSettin
     )
 
 
+@in_push_language
 async def run_daily_report(cfg: Config, *, force: bool = False) -> notify.SendResult | None:
     cfg = eff(cfg)
     with session_factory()() as session:

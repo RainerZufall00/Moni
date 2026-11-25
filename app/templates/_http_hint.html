@@ -1,0 +1,4 @@
+<p class="muted small">{{ _("Der Befehl lädt das Script, prüft es gegen die Prüfsumme hier in Moni und führt erst dann etwas als root aus.") }}</p>
+{% if host.moni_url.startswith("http://") %}
+<p class="alert alert-high small" role="status">{% trans url=host.moni_url %}{{ url }} ist unverschlüsselt: Token und Paketliste gehen im Klartext übers Netz. Das ist nur im Heimnetz oder durch einen verschlüsselten Tunnel (z. B. Pangolin) vertretbar – sonst eine https://-Adresse nehmen.{% endtrans %}</p>
+{% endif %}

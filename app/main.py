@@ -8,13 +8,13 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import __version__, api, auth, ingest, pwa, repos, secretbox, web, web_containers, web_hosts, web_repos, web_setup
+from app import __version__, api, auth, i18n, ingest, pwa, repos, secretbox, web, web_containers, web_hosts, web_repos, web_setup
 from app.auth import NotAuthenticated, not_authenticated_response
 from app.config import Config, get_config
 from app.connections import effective_config
 from app.db import get_session, init_engine, session_factory
 from app.scheduler import apply_schedule, create_scheduler, schedule_startup_jobs
-from app.settings import load_settings
+from app.settings import load_settings, request_language
 from app.templating import STATIC_DIR
 
 log = logging.getLogger("moni")
@@ -31,6 +31,10 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
     logging.getLogger("httpx").setLevel(logging.WARNING)  # keine Request-Zeilen (URLs) im Log
     if cfg.auth_disabled:
         log.warning("MONI_AUTH_DISABLED ist gesetzt – Login abgeschaltet. Nur für die Entwicklung!")
+
+    if cfg.oidc_configured and not cfg.auth_disabled and not cfg.allowed_groups:
+        log.warning("MONI_OIDC_ALLOWED_GROUPS ist leer – jeder Pocket-ID-Benutzer darf sich anmelden "
+                    "und Zugangsdaten ändern. Besser auf eine Gruppe beschränken.")
 
     init_engine(cfg.database_url)
     from app import containers, synology
@@ -88,10 +92,6 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
     @app.middleware("http")
     async def security(request: Request, call_next):
         # Einfacher CSRF-Schutz zusätzlich zu SameSite=Lax: fremde Origins abweisen.
-        if request.url.path == "/api/v1/ingest":
-            length = request.headers.get("content-length", "")
-            if length.isdigit() and int(length) > ingest.MAX_BODY:
-                return PlainTextResponse("Zu groß", status_code=413)
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             origin = request.headers.get("origin")
             if origin and urlsplit(origin).netloc != request.headers.get("host"):
@@ -107,6 +107,25 @@ def create_app(cfg: Config | None = None, *, start_scheduler: bool = True) -> Fa
         elif "Cache-Control" not in response.headers:
             response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.middleware("http")
+    async def language(request: Request, call_next):
+        # Sprache der Oberfläche: Einstellung, bei „automatisch“ der Browser (Accept-Language)
+        if request.url.path.startswith("/static/") or request.url.path == "/api/v1/ingest":
+            return await call_next(request)
+        with session_factory()() as session:
+            lang = request_language(session, request.headers.get("accept-language"))
+        token = i18n.set_language(lang)
+        try:
+            response = await call_next(request)
+        finally:
+            i18n.reset(token)
+        response.headers.setdefault("Content-Language", lang)
+        response.headers.setdefault("Vary", "Accept-Language")
+        return response
+
+    # Ganz außen: Push-Endpunkt prüft Token und Größe, bevor irgendetwas den Body liest
+    app.add_middleware(ingest.IngestGuard)
 
     @app.exception_handler(NotAuthenticated)
     async def _not_authenticated(request: Request, _exc: NotAuthenticated):

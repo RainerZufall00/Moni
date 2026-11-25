@@ -1,27 +1,32 @@
-# Änderungen
+# Changelog
 
 ## 0.10.0 – 2026-11-25
 
-**Sicherheit**
-- Trivy läuft im eigenen Container `moni-scanner` – ohne Zugangsdaten, Datenverzeichnis oder Port
-  nach außen; der Trivy-Server entfällt (Compose anpassen, siehe README)
-- Moni-Image gehärtet: Trivy 0.76.2, pip/setuptools entfernt, Debian-Sicherheitsupdates beim Bauen
-  (u. a. libzstd1, zlib); wöchentlicher Neubau montags
-- Melde-Status gelöschter Systeme wird entfernt – eine wiederverwendete Datenbank-ID erbt kein
-  „gesendet“ mehr
+**Security**
+- Trivy runs in its own `moni-scanner` container – no credentials, no data directory, no published
+  port; the separate Trivy server is gone (update your compose, see README)
+- Hardened image: base images pinned by digest (updates via Dependabot), Python dependencies
+  installed from `uv.lock` with hash checking, pip/setuptools removed, Debian security updates
+  applied at build time (e.g. libzstd1, zlib); weekly rebuild on Mondays
+- Ingest guard, credentials bound to their address, push script verified by checksum
+- Notification state of deleted systems is removed – a reused database ID no longer inherits
+  “sent” and gets reported again
 
-**Neu**
-- GitHub-Repositories: Abhängigkeiten eigener Apps (z. B. iOS, Swift Package Manager) prüfen
-- Proxmox: VMs und LXCs anzeigen, nicht überwachte Gäste markieren und zuordnen
-- Debian-Hosts: Status von unattended-upgrades (Agent v2, `moni-agent update`)
-- Container als „Eigenes Image“ markieren: alle Lücken im laufenden Image melden
-- Private Registries für Trivy
-- Synology-Hinweise werden gegen die installierte DSM-/Paketversion geprüft
-- Pushes: Inhalt, ntfy-ID und „Erneut senden“; Fund im Dashboard verlinkt auf seinen Push
+**New**
+- English user interface, language selectable (German/English)
+- Ubuntu hosts: fixed CVEs from Canonical's data via OSV.dev
+- GitHub repositories: check the dependencies of your own apps (e.g. iOS, Swift Package Manager)
+- Proxmox: list VMs and LXCs, flag guests that aren't monitored and assign them
+- Debian/Ubuntu hosts: status of unattended-upgrades (agent v2, `moni-agent update`)
+- Mark containers as “own image”: report every fixable vulnerability in the running image
+- Private registries for Trivy
+- Synology advisories are checked against the installed DSM/package version
+- Pushes: message content, ntfy ID and “send again”; a finding on the dashboard links to its push
 
-**Behoben**
-- Container, die bei einer Abfrage fehlen (z. B. während eines Redeploys), werden erst nach
-  7 Tagen entfernt – Einstufung und „Eigenes Image“ bleiben erhalten
-- Image-Scans scheiterten als „privates Image“ (HOME=/root), Scans ohne Image-ID in Dockhand
-- Dashboard-Kachel zählt alle Sofort-Regeln
-- Home Assistant: Aussetzer bei GitHub/OSV werden wiederholt
+**Fixed**
+- Containers missing from a single Dockhand poll (e.g. during a redeploy) are only removed after
+  7 days – reachability and “own image” survive a restart
+- Resolved CVEs disappear faster (containers after an image change, hosts after an apt run)
+- Locally built images are detected correctly; image scans no longer fail as “private image”
+- Dashboard tile counts every instant-push rule
+- Home Assistant: GitHub/OSV hiccups are retried

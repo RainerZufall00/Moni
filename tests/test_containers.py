@@ -303,6 +303,113 @@ def test_digest_learned_by_tag_scan_when_dockhand_has_no_image_id(dh, cfg):
         PENDING["1"], IMAGES["1"] = saved_pending, saved_images
 
 
+def test_local_only_image_is_not_retried_until_image_changes(dh, cfg):
+    """Nur lokal gebautes Image: verständliche Meldung, kein vergeblicher Scan bei jeder Abfrage,
+    aber sofort ein neuer Versuch, wenn der Container auf ein Registry-Image umgestellt wird."""
+    fake, scans = dh
+    keys = {"status": "Up", "state": "running"}
+    CONTAINERS["1"] = [{**keys, "id": "v1", "name": "voya", "image": "voya"}]
+    saved_pending, saved_images = PENDING["1"], IMAGES["1"]
+    PENDING["1"], IMAGES["1"] = [], []
+    unauthorized = ("remote error: GET https://index.docker.io/v2/library/voya/manifests/latest: UNAUTHORIZED: "
+                    "authentication required")
+
+    def runner(_cfg, ref):
+        scans.append(ref)
+        if ref.startswith("voya"):
+            raise trivy.TrivyError(trivy.explain_error(_cfg, ref, unauthorized))
+        return OLD
+
+    trivy.runner = runner
+    try:
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            c = s.query(Container).filter_by(name="voya").one()
+            assert c.scan_error.startswith(trivy.LOCAL_ONLY_MARKERS) and "privat" not in c.scan_error
+            dockhand.poll(s, cfg)
+        assert scans == ["voya"]  # kein zweiter, vergeblicher Versuch
+
+        CONTAINERS["1"] = [{**keys, "id": "v1", "name": "voya", "image": "ghcr.io/me/voya:latest"}]
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            c = s.query(Container).filter_by(name="voya").one()
+            assert not c.scan_error
+        assert scans[-1] == "ghcr.io/me/voya:latest"
+    finally:
+        CONTAINERS["1"] = CONTAINERS_DEFAULT
+        PENDING["1"], IMAGES["1"] = saved_pending, saved_images
+
+
+def test_new_running_image_is_rescanned_right_away(dh, cfg):
+    """Eigenes Image neu gebaut und ausgerollt: die Lücken des alten Images verschwinden mit der
+    nächsten Abfrage, nicht erst nach dem nächsten regulären Scan (bis zu 20 h bzw. 7 Tage)."""
+    fake, scans = dh
+    CONTAINERS["1"] = [{"id": "a1", "name": "app", "image": "ghcr.io/me/app:latest", "state": "running",
+                        "imageId": "sha256:imgA"}]
+    saved_pending, saved_images = PENDING["1"], IMAGES["1"]
+    PENDING["1"] = []
+    IMAGES["1"] = [{"Id": "sha256:imgA", "RepoDigests": [f"ghcr.io/me/app@{OLD_DIGEST}"]}]
+
+    def runner(_cfg, ref):
+        scans.append(ref)
+        return OLD if ref.endswith(OLD_DIGEST) else NEW
+
+    trivy.runner = runner
+    try:
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            app = s.query(Container).filter_by(name="app").one()
+            app.watch_all = True
+            s.commit()
+            old_cves = {v.cve for v in app.cves}
+            assert old_cves and scans == [f"ghcr.io/me/app@{OLD_DIGEST}"]
+            dockhand.poll(s, cfg)
+            assert len(scans) == 1  # gerade gescannt → kein neuer Scan
+            # Eine Abfrage später (Standard 6 h): eigenes Image wird erneut gescannt (neue Lücken)
+            from datetime import timedelta
+
+            from app.models import ImageScan, utcnow
+
+            app.scanned_at = utcnow() - timedelta(hours=6)
+            s.get(ImageScan, f"ghcr.io/me/app@{OLD_DIGEST}").scanned_at = utcnow() - timedelta(hours=6)
+            s.commit()
+            dockhand.poll(s, cfg)
+            assert len(scans) == 2
+
+        # Neu gebaut und ausgerollt: anderes Image, anderer Digest
+        CONTAINERS["1"][0]["imageId"] = "sha256:imgB"
+        IMAGES["1"] = [{"Id": "sha256:imgB", "RepoDigests": [f"ghcr.io/me/app@{NEW_DIGEST}"]}]
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            app = s.query(Container).filter_by(name="app").one()
+            assert scans[-1] == f"ghcr.io/me/app@{NEW_DIGEST}" and app.current_digest == NEW_DIGEST
+            assert {v.cve for v in app.cves} != old_cves
+    finally:
+        CONTAINERS["1"] = CONTAINERS_DEFAULT
+        PENDING["1"], IMAGES["1"] = saved_pending, saved_images
+
+
+def test_new_update_is_compared_right_away(dh, cfg):
+    fake, scans = dh
+    CONTAINERS["1"] = [{"id": "w1", "name": "web", "image": "alpine:3.20", "state": "running", "imageId": "sha256:imgW"}]
+    saved_pending, saved_images = PENDING["1"], IMAGES["1"]
+    PENDING["1"] = []
+    IMAGES["1"] = [{"Id": "sha256:imgW", "RepoDigests": [f"alpine@{OLD_DIGEST}"]}]
+    trivy.runner = lambda _cfg, ref: scans.append(ref) or (OLD if ref.endswith(OLD_DIGEST) else NEW)
+    try:
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            assert scans == [f"alpine@{OLD_DIGEST}"]
+        PENDING["1"] = [{"containerId": "w1", "hasImageUpdate": True, "newDigest": NEW_DIGEST}]
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)  # direkt danach: neues Update → sofort vergleichen
+            web = s.query(Container).filter_by(name="web").one()
+            assert f"alpine@{NEW_DIGEST}" in scans and web.has_update and {v.status for v in web.cves} >= {"fixed"}
+    finally:
+        CONTAINERS["1"] = CONTAINERS_DEFAULT
+        PENDING["1"], IMAGES["1"] = saved_pending, saved_images
+
+
 def test_stage_from_labels():
     assert dockhand.stage_from_labels({"pangolin.public-resources.a.full-domain": "a.example.org"}) == 1
     assert dockhand.stage_from_labels(["pangolin.public-resources.a.auth.pincode=1234"]) == 2
@@ -360,7 +467,7 @@ def test_own_image_reports_all_open_vulns(dh, cfg, client, ntfy_calls):
     assert len(pushes) == 1 and pushes[0]["title"].startswith("db (nas):")
     assert "neu bauen" in pushes[0]["message"]
     dash = client.get("/").text
-    assert "Sofort · weitere Regeln" in dash and " eigene Images" in dash  # in der Kachel gezählt, nicht im Bericht
+    assert "Sofort · weitere Regeln" in dash and "eigene Images: " in dash  # in der Kachel gezählt, nicht im Bericht
     page = client.get(f"/container/{db_id}").text
     assert "Lücken im eigenen Image" in page and "eigenes Image" in client.get("/container").text
 
@@ -376,6 +483,15 @@ def test_trivy_errors_are_not_misread_as_private(cfg):
     msg = trivy.explain_error(cfg, ref, 'Get "https://pkg-containers.githubusercontent.com/ghcr1/blobs/sha256:1?hmac=REDACTED&se=REDACTED": Forbidden')
     assert "pkg-containers.githubusercontent.com" in msg and "REDACTED" not in msg
     assert "lokal gebaut" in trivy.explain_error(cfg, ref, "MANIFEST_UNKNOWN: manifest unknown")
+    # Docker Hub antwortet bei unbekannten Images mit UNAUTHORIZED – library/… ist aber nie privat
+    local = ("remote error: GET https://index.docker.io/v2/library/voya/manifests/sha256:ad1e: UNAUTHORIZED: "
+             "authentication required; [map[Action:pull Class: Name:library/voya Type:repository]]")
+    for r in ("voya@sha256:" + "a" * 64, "docker.io/library/voya:latest", "voya"):
+        msg = trivy.explain_error(cfg, r, local)
+        assert msg.startswith(trivy.LOCAL_ONLY_MARKERS) and "„voya“" in msg and "ghcr.io/<benutzer>/voya" in msg, msg
+    msg = trivy.explain_error(cfg, "someone/private@sha256:" + "a" * 64, local)
+    assert "privates Image?" in msg and "gar nicht gibt" in msg  # Benutzer-Repo: kann wirklich privat sein
+    cfg.trivy_server = "http://trivy:4954"  # alte Compose mit Trivy-Server
     msg = trivy.explain_error(cfg, ref, 'Post "http://trivy:4954/twirp/trivy.cache.v1.Cache/MissingBlobs": dial tcp: '
                                         "lookup trivy on 127.0.0.11:53: no such host")
     assert "moni-trivy" in msg

@@ -1,4 +1,4 @@
-<nav class="tabs" aria-label="Bereich">
-  <a href="/container"{% if tab == "container" %} class="is-active" aria-current="page"{% endif %}>Container</a>
-  <a href="/repos"{% if tab == "repos" %} class="is-active" aria-current="page"{% endif %}>Repositories</a>
+<nav class="tabs" aria-label="{{ _('Bereich') }}">
+  <a href="/container"{% if tab == "container" %} class="is-active" aria-current="page"{% endif %}>{{ _("Container") }}</a>
+  <a href="/repos"{% if tab == "repos" %} class="is-active" aria-current="page"{% endif %}>{{ _("Repositories") }}</a>
 </nav>
