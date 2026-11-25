@@ -61,6 +61,8 @@ class NotificationLog(Base):
     message: Mapped[str] = mapped_column(Text, default="")
     ok: Mapped[bool] = mapped_column(Boolean, default=False)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ntfy_id: Mapped[str] = mapped_column(String(32), default="")  # ID, die ntfy zurückgibt
+    subject: Mapped[str] = mapped_column(String(64), default="")  # z. B. "ctr:7"
 
 
 # ---------------------------------------------------------------------------
@@ -273,6 +275,7 @@ class NotificationState(Base):
     epss: Mapped[float] = mapped_column(default=0.0)
     stage: Mapped[int] = mapped_column(Integer, default=4)
     notified_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    log_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # NotificationLog des Pushes
 
 
 # ---------------------------------------------------------------------------
@@ -302,6 +305,8 @@ class Container(Base):
     stage: Mapped[int] = mapped_column(Integer, default=3)
     # "user" = von Hand eingestuft, "labels" = aus Pangolin-Labels, "" = Vorgabe (noch nicht eingestuft)
     stage_source: Mapped[str] = mapped_column(String(16), default="")
+    # Fehlt in Dockhand seit … (z. B. während eines Redeploys); gelöscht wird erst nach 7 Tagen
+    missing_since: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     # Eigenes Image: alle Lücken mit Fix im laufenden Image melden, nicht nur die, die ein Update behebt
     watch_all: Mapped[bool] = mapped_column(Boolean, default=False)
     last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

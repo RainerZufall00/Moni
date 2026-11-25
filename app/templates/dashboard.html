@@ -78,7 +78,7 @@
             <td data-label="CVSS">{{ cvss_badge(f.cvss) }}</td>
             <td data-label="EPSS">{{ epss_bar(f.epss) }}</td>
             <td data-label="Offen seit" class="nowrap">{{ f.first_seen | ago }}</td>
-            <td data-label="Push" class="push-state">{% if st %}<span class="text-{{ 'crit' if st.level == 'kev' else 'high' }}">gesendet {{ st.notified_at | local_dt }}</span>{% elif not instant(f) %}{% set why = report_reason(f) %}<span class="muted"{% if why %} title="{{ why }}"{% endif %}>Bericht</span>{% if why %}<span class="muted small push-why"><a href="/einstellungen#settings-form">{{ why }}</a></span>{% endif %}{% else %}<span class="text-med">ausstehend</span>{% endif %}</td>
+            <td data-label="Push" class="push-state">{% if st %}{% if st.log_id %}<a class="text-{{ 'crit' if st.level == 'kev' else 'high' }}" href="/pushes#push-{{ st.log_id }}">gesendet {{ st.notified_at | local_dt }}</a>{% else %}<span class="text-{{ 'crit' if st.level == 'kev' else 'high' }}">gesendet {{ st.notified_at | local_dt }}</span>{% endif %}{% elif not instant(f) %}{% set why = report_reason(f) %}<span class="muted"{% if why %} title="{{ why }}"{% endif %}>Bericht</span>{% if why %}<span class="muted small push-why"><a href="/einstellungen#settings-form">{{ why }}</a></span>{% endif %}{% else %}<span class="text-med">ausstehend</span>{% endif %}</td>
           </tr>
           {% endfor %}
         </tbody>

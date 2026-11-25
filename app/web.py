@@ -136,11 +136,28 @@ def cve_detail(cve_id: str, request: Request, user: dict = Depends(current_user)
 
 
 @router.get("/pushes", response_class=HTMLResponse)
-def pushes(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session)):
+def pushes(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session),
+           cfg: Config = Depends(get_config)):
     rows = db.scalars(select(NotificationLog).order_by(NotificationLog.created_at.desc()).limit(200)).all()
+    target = notify.resolve_target(cfg, load_settings(db))
     return render(request, "pushes.html", {
         "user": user, "active": "pushes", "page_title": "Pushes", "pushes": rows, "kind_labels": KIND_LABELS,
+        "topic_url": f"{target.url}/{target.topic}" if target.configured else "", "topic": target.topic,
     })
+
+
+@router.post("/pushes/{log_id}/erneut", response_class=HTMLResponse)
+async def push_resend(log_id: int, request: Request, user: dict = Depends(current_user),
+                      db: Session = Depends(get_session), cfg: Config = Depends(get_config)):
+    """Push mit gleichem Inhalt noch einmal senden – zum Prüfen, ob er ankommt."""
+    entry = db.get(NotificationLog, log_id)
+    if entry is None:
+        return _toast(request, False, "Push nicht gefunden")
+    result = await notify.send(db, notify.resolve_target(cfg, load_settings(db)), kind=entry.kind,
+                               title=f"{entry.title} (erneut)", message=entry.message, priority=entry.priority,
+                               subject=entry.subject, click=cfg.base_url or None)
+    text = f"Erneut gesendet – ntfy-ID {result.ntfy_id}" if result.ok else (result.error or "Fehler")
+    return _toast(request, result.ok, text)
 
 
 def _settings_ctx(request: Request, cfg: Config, s: AppSettings, **extra) -> dict:

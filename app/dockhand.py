@@ -33,6 +33,7 @@ from app.config import Config
 from app.models import Container, ContainerCVE, FeedStatus, utcnow
 
 FEED_NAME = "dockhand"
+MISSING_GRACE = timedelta(days=7)
 
 log = logging.getLogger(__name__)
 
@@ -238,6 +239,7 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
         row.state = str(pick(raw, "state", "State", "status", "Status"))[:32]
         row.image_id = str(pick(raw, "imageId", "ImageID", "image_id"))
         row.last_seen_at = now
+        row.missing_since = None
         if row.stage_source != "user":
             stage = stage_from_labels(pick(raw, "labels", "Labels", default={}))
             if stage:
@@ -273,8 +275,17 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
         seen.add(row.id)
 
     for name, row in existing.items():
-        if row.id not in seen:
-            session.delete(row)  # Container gibt es nicht mehr
+        if row.id in seen:
+            continue
+        # Fehlt in dieser Abfrage – z. B. während eines Redeploys. Erst nach einer Woche löschen,
+        # damit Einstufung und „Eigenes Image“ einen Neustart überstehen.
+        if row.missing_since is None:
+            row.missing_since = now
+        elif now - row.missing_since > MISSING_GRACE:
+            from app.rules import forget_subject
+
+            forget_subject(session, f"ctr:{row.id}")
+            session.delete(row)
     return seen
 
 
@@ -383,8 +394,9 @@ def _poll(session: Session, cfg: Config) -> list[str]:
 
     # Scans: Container mit Update zuerst, dann eigene Images, dann die übrigen (öffentlichere Stufe zuerst)
     budget = cfg.scans_per_run
-    todo = session.scalars(select(Container).order_by(Container.has_update.desc(), Container.watch_all.desc(),
-                                                      Container.stage, Container.name)).all()
+    todo = session.scalars(select(Container).where(Container.missing_since.is_(None))
+                           .order_by(Container.has_update.desc(), Container.watch_all.desc(),
+                                     Container.stage, Container.name)).all()
     for container in todo:
         if budget <= 0:
             break

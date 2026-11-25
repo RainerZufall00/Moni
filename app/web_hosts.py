@@ -378,6 +378,7 @@ async def host_guest_link(host_id: int, request: Request, user: dict = Depends(c
 @router.post("/systeme/{host_id}/loeschen")
 def host_delete(host_id: int, user: dict = Depends(current_user), db: Session = Depends(get_session)):
     host = _load_host(db, host_id)
+    rules.forget_subject(db, f"host:{host.id}")
     db.delete(host)
     db.commit()
     return Response(status_code=204, headers={"HX-Redirect": "/systeme"})

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import notify
@@ -221,7 +221,29 @@ def plan_pushes(session: Session, s: AppSettings) -> list[PendingPush]:
     return sorted(pushes.values(), key=lambda p: (order.get(p.level, 9), p.stage, p.subject_name))
 
 
-def _record(session: Session, f: Finding, level: str) -> None:
+def forget_subject(session: Session, subject: str) -> None:
+    """Melde-Status eines gelöschten Systems entfernen – sonst erbt ein neues System mit derselben
+    Datenbank-ID den Vermerk „gesendet“ und wird nie gemeldet."""
+    session.execute(delete(NotificationState).where(NotificationState.subject == subject))
+
+
+def forget_orphans(session: Session) -> int:
+    """Melde-Status von Systemen entfernen, die es nicht mehr gibt."""
+    from app.models import Container, Host, Repo
+
+    alive = {f"host:{i}" for i in session.scalars(select(Host.id))}
+    alive |= {f"ctr:{i}" for i in session.scalars(select(Container.id))}
+    alive |= {f"repo:{i}" for i in session.scalars(select(Repo.id))}
+    orphans = [n.id for n in session.scalars(select(NotificationState))
+               if n.subject.split(":", 1)[0] in ("host", "ctr", "repo") and n.subject not in alive]
+    if orphans:
+        session.execute(delete(NotificationState).where(NotificationState.id.in_(orphans)))
+        session.commit()
+        log.info("Melde-Status von %d gelöschten Systemen entfernt", len(orphans))
+    return len(orphans)
+
+
+def _record(session: Session, f: Finding, level: str, log_id: int | None = None) -> None:
     state = session.scalar(select(NotificationState).where(
         NotificationState.subject == f.subject, NotificationState.item == f.cve))
     if state is None:
@@ -232,11 +254,13 @@ def _record(session: Session, f: Finding, level: str) -> None:
     state.epss = f.epss or 0.0
     state.stage = f.stage
     state.notified_at = utcnow()
+    state.log_id = log_id
 
 
 async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
     """Sofort-Pushes und Alarme für stille Systeme senden. Idempotent."""
     s = load_settings(session)
+    forget_orphans(session)
     target = notify.resolve_target(cfg, s)
     base = (cfg.base_url or "").rstrip("/")
     results = []
@@ -283,12 +307,12 @@ async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
             lines.append("Update einspielen – Details in Moni.")
         result = await notify.send(
             session, target, kind=push.level, title=title, message="\n".join(lines),
-            priority=rule.priority, tags=tags, click=f"{base}{push.url}" if base else None,
+            priority=rule.priority, tags=tags, click=f"{base}{push.url}" if base else None, subject=push.subject,
         )
         results.append(result)
         if result.ok:
             for f, _ in push.items:
-                _record(session, f, push.level)
+                _record(session, f, push.level, result.log_id)
             session.commit()
 
     results.extend(await check_stale(session, cfg, s, target, base))

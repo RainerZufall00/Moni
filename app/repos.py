@@ -161,6 +161,9 @@ def poll(session: Session, cfg: Config, selected: list[str], force: bool = False
     existing = {r.full_name: r for r in session.scalars(select(Repo).options(selectinload(Repo.cves)))}
     for name, repo in existing.items():
         if name not in selected:
+            from app.rules import forget_subject
+
+            forget_subject(session, f"repo:{repo.id}")
             session.delete(repo)  # abgewählt
     with client(token) as c:
         for name in selected:

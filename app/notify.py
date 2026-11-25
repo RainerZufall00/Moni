@@ -39,6 +39,8 @@ def resolve_target(cfg: Config, settings: AppSettings) -> NtfyTarget:
 class SendResult:
     ok: bool
     error: str | None = None
+    log_id: int | None = None
+    ntfy_id: str = ""
 
 
 async def send(
@@ -51,9 +53,10 @@ async def send(
     priority: int = 3,
     tags: list[str] | None = None,
     click: str | None = None,
+    subject: str = "",
 ) -> SendResult:
-    """Nachricht senden und im Push-Protokoll vermerken."""
-    entry = NotificationLog(kind=kind, priority=priority, title=title, message=message)
+    """Nachricht senden und im Push-Protokoll vermerken (mit der Nachrichten-ID von ntfy)."""
+    entry = NotificationLog(kind=kind, priority=priority, title=title, message=message, subject=subject[:64])
     session.add(entry)
 
     if not target.configured:
@@ -75,7 +78,11 @@ async def send(
             async with httpx.AsyncClient(transport=transport, timeout=10) as client:
                 resp = await client.post(target.url, json=payload, headers=headers)
             if resp.is_success:
-                result = SendResult(True)
+                try:
+                    ntfy_id = str(resp.json().get("id") or "")[:32]
+                except ValueError:
+                    ntfy_id = ""
+                result = SendResult(True, ntfy_id=ntfy_id)
             else:
                 result = SendResult(False, f"ntfy antwortet mit HTTP {resp.status_code}: {resp.text[:200]}")
         except httpx.HTTPError as exc:
@@ -83,7 +90,9 @@ async def send(
 
     entry.ok = result.ok
     entry.error = result.error
+    entry.ntfy_id = result.ntfy_id
     session.commit()
+    result.log_id = entry.id
     if not result.ok:
         log.warning("Push fehlgeschlagen (%s): %s", kind, result.error)
     return result
