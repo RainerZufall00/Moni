@@ -18,7 +18,7 @@ def container_findings(session: Session) -> list[Finding]:
     Images zusätzlich alle Lücken im laufenden Image, für die es einen Fix in der Abhängigkeit gibt."""
     rows = session.execute(
         select(ContainerCVE, Container).join(Container)
-        .where(Container.has_update.is_(True), ContainerCVE.status == "fixed")
+        .where(Container.has_update.is_(True), ContainerCVE.status == "fixed", Container.missing_since.is_(None))
     ).all()
     out = [
         Finding(subject=f"ctr:{c.id}", subject_name=f"{c.name} ({c.env_name})", url=f"/container/{c.id}",
@@ -29,7 +29,7 @@ def container_findings(session: Session) -> list[Finding]:
     ]
     own = session.execute(
         select(ContainerCVE, Container).join(Container)
-        .where(Container.watch_all.is_(True), ContainerCVE.status == "open")
+        .where(Container.watch_all.is_(True), ContainerCVE.status == "open", Container.missing_since.is_(None))
     ).all()
     out += [
         Finding(subject=f"ctr:{c.id}", subject_name=f"{c.name} ({c.env_name})", url=f"/container/{c.id}",

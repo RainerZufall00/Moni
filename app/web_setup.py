@@ -496,6 +496,9 @@ def setup_remove(key: str, request: Request, user: dict = Depends(current_user),
             for host in db.scalars(select(Host).where(Host.kind == HOST_KIND[key])):
                 db.delete(host)
         db.commit()
+        from app.rules import forget_orphans
+
+        forget_orphans(db)
         target = f"/einrichtung?entfernt={key}"
     else:
         target = f"/einrichtung?entfernt={key}"

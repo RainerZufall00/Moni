@@ -25,7 +25,7 @@
       <tbody>
         {% for c, n in items %}
         <tr{% if c.has_update and n.fixed_critical %} class="row-sec"{% endif %}>
-          <td data-label="{{ _('Container') }}"><a class="strong" href="/container/{{ c.id }}">{{ c.name }}</a>{% if c.watch_all %} <span class="badge badge-info">{{ _("eigenes Image") }}</span>{% endif %}{% if c.state and c.state not in ("running", "Running") %} <span class="badge badge-neutral">{{ c.state }}</span>{% endif %}</td>
+          <td data-label="{{ _('Container') }}"><a class="strong" href="/container/{{ c.id }}">{{ c.name }}</a>{% if c.watch_all %} <span class="badge badge-info">{{ _("eigenes Image") }}</span>{% endif %}{% if c.missing_since %} <span class="badge badge-neutral" title="{{ _('Wird nach 7 Tagen entfernt') }}">{{ _("fehlt seit %(when)s", when=c.missing_since | ago) }}</span>{% endif %}{% if c.state and c.state not in ("running", "Running") %} <span class="badge badge-neutral">{{ c.state }}</span>{% endif %}</td>
           <td data-label="{{ _('Image') }}" class="mono small">{{ c.image }}</td>
           <td data-label="{{ _('Erreichbarkeit') }}">{% include "_container_stage_cell.html" %}</td>
           <td data-label="{{ _('Neues Image') }}">{% if c.has_update %}<span class="badge badge-high">{{ _("verfügbar") }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>

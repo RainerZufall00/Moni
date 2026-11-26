@@ -164,17 +164,54 @@ def test_pages(dh, cfg, client):
     assert "Container folgen" not in dash  # Kachel „Ohne Fix“ zeigt jetzt Zahlen
 
 
-def test_removed_container_disappears(dh, cfg):
+def test_missing_container_kept_for_a_week(dh, cfg, monkeypatch):
+    """Fehlt ein Container kurz (Redeploy), bleiben Einstufung und „Eigenes Image“ erhalten."""
+    from datetime import timedelta
+
+    from app.models import NotificationState, utcnow
+
     with session_factory()() as s:
         dockhand.poll(s, cfg)
+        db = s.query(Container).filter_by(name="db").one()
+        db.watch_all, db.stage, db.stage_source = True, 1, "user"
+        s.add(NotificationState(subject=f"ctr:{db.id}", item="CVE-1", level="own"))
+        s.commit()
+        db_id = db.id
     saved = CONTAINERS["1"]
     CONTAINERS["1"] = saved[:1]
     try:
         with session_factory()() as s:
             dockhand.poll(s, cfg)
-            assert s.query(Container).filter_by(name="db").count() == 0
+            db = s.get(Container, db_id)
+            assert db.missing_since is not None and db.watch_all
+            assert not [f for f in rules.all_findings(s) if f.subject == f"ctr:{db_id}"]  # keine Funde/Pushes
+        CONTAINERS["1"] = saved  # wieder da
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            db = s.get(Container, db_id)
+            assert db.missing_since is None and db.watch_all and db.stage == 1
+        CONTAINERS["1"] = saved[:1]
+        with session_factory()() as s:
+            dockhand.poll(s, cfg)
+            s.get(Container, db_id).missing_since = utcnow() - timedelta(days=8)
+            s.commit()
+            dockhand.poll(s, cfg)
+            assert s.get(Container, db_id) is None
+            assert s.query(NotificationState).filter_by(subject=f"ctr:{db_id}").count() == 0  # Vermerk weg
     finally:
         CONTAINERS["1"] = saved
+
+
+def test_orphan_states_are_forgotten(cfg, client):
+    """Eine wiederverwendete ID darf den Vermerk „gesendet“ nicht erben."""
+    from app.models import NotificationState
+
+    with session_factory()() as s:
+        s.add(NotificationState(subject="ctr:999", item="CVE-2026-1", level="own"))
+        s.add(NotificationState(subject="other:1", item="X", level="dsm"))
+        s.commit()
+        assert rules.forget_orphans(s) == 1
+        assert [n.subject for n in s.query(NotificationState)] == ["other:1"]
 
 
 def test_bad_token(dh, cfg):
@@ -469,3 +506,26 @@ def test_trivy_gets_writable_home(monkeypatch, tmp_path):
         monkeypatch.setenv("HOME", "")
     env = trivy._base_env()
     assert os.access(env["HOME"], os.W_OK)
+
+
+def test_push_log_links_ntfy_id_and_resend(dh, cfg, client, ntfy_calls):
+    from app.models import NotificationLog, NotificationState
+
+    with session_factory()() as s:
+        dockhand.poll(s, cfg)
+        web = s.query(Container).filter_by(name="web").one()
+        web.stage, web.watch_all = 4, True  # eigene Image-Regel greift sicher
+        s.commit()
+        asyncio.run(rules.evaluate(s, cfg))
+        entry = s.query(NotificationLog).filter(NotificationLog.subject == f"ctr:{web.id}").first()
+        assert entry.ok and entry.ntfy_id == "abc" and entry.subject == f"ctr:{web.id}"
+        state = s.query(NotificationState).filter_by(subject=f"ctr:{web.id}").first()
+        assert state.log_id == entry.id
+        log_id = entry.id
+    page = client.get("/pushes").text
+    assert f'id="push-{log_id}"' in page and "ntfy-ID" in page and "abc" in page
+    assert f'href="/pushes#push-{log_id}"' in client.get("/").text  # Fund → Push
+    n = len(ntfy_calls)
+    r = client.post(f"/pushes/{log_id}/erneut")
+    assert "Erneut gesendet" in r.text and len(ntfy_calls) == n + 1
+    assert json.loads(ntfy_calls[-1].content)["title"].endswith("(erneut)")

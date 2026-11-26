@@ -1,29 +1,38 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head, priority_badge, empty_state %}
+{% from "_macros.html" import icon, page_head, priority_badge, empty_state %}
 {% block content %}
 {{ page_head(_("Pushes"), _("Alle Nachrichten an ntfy, neueste zuerst")) }}
+{% if topic_url %}
+<p class="muted small">{% trans url=topic_url | safe_url, topic=topic %}„Gesendet“ heißt: ntfy hat die Nachricht angenommen (mit der angezeigten ID). Kommt sie nicht aufs Gerät, im <a href="{{ url }}" target="_blank" rel="noopener noreferrer">Verlauf des Topics {{ topic }}</a> nachsehen – steht sie dort, liegt es an der Zustellung von ntfy ans Gerät, nicht an Moni.{% endtrans %}</p>
+{% endif %}
 <section class="card">
   {% if pushes %}
-  <div class="table-wrap">
-    <table class="data">
-      <thead>
-        <tr><th scope="col">{{ _("Zeit") }}</th><th scope="col">{{ _("Art") }}</th><th scope="col">{{ _("Priorität") }}</th><th scope="col">{{ _("Titel") }}</th><th scope="col">{{ _("Status") }}</th></tr>
-      </thead>
-      <tbody>
-        {% for p in pushes %}
-        <tr>
-          <td class="nowrap">{{ p.created_at | local_dt }}</td>
-          <td>{{ kind_labels.get(p.kind, p.kind) }}</td>
-          <td>{{ priority_badge(p.priority) }}</td>
-          <td>{{ p.title }}</td>
-          <td>{% if p.ok %}<span class="text-ok">{{ _("gesendet") }}</span>{% else %}<span class="text-crit" title="{{ p.error }}">{{ _("Fehler") }}</span> <span class="muted small">{{ p.error }}</span>{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <ul class="push-list">
+    {% for p in pushes %}
+    <li id="push-{{ p.id }}" class="push-item">
+      <details>
+        <summary>
+          <span class="push-main">
+            <span class="push-title">{{ p.title }}</span>
+            <span class="muted small">{{ p.created_at | local_dt }} · {{ kind_labels.get(p.kind, p.kind) }}</span>
+          </span>
+          <span class="push-meta">{{ priority_badge(p.priority) }}
+            {% if p.ok %}<span class="text-ok small">{{ _("gesendet") }}</span>{% else %}<span class="text-crit small">{{ _("Fehler") }}</span>{% endif %}</span>
+        </summary>
+        <div class="push-body">
+          {% if not p.ok %}<p class="alert alert-crit small">{{ p.error }}</p>{% endif %}
+          <pre class="push-message">{{ p.message }}</pre>
+          <p class="muted small">{% if p.ntfy_id %}{{ _("ntfy-ID") }} <span class="mono">{{ p.ntfy_id }}</span>{% elif p.ok %}{{ _("ntfy-ID nicht übermittelt") }}{% endif %}</p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" hx-post="/pushes/{{ p.id }}/erneut" hx-target="#toast" hx-swap="innerHTML">{{ icon("send", 14) }} {{ _("Erneut senden") }}</button>
+          </div>
+        </div>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
   {% else %}
-  {{ empty_state("bell", _("Noch keine Pushes"), _("Unter Einstellungen kannst du einen Test-Push senden.")) }}
+  {{ empty_state("bell", _("Noch keine Pushes"), _("Unter Einrichtung → ntfy kannst du einen Test-Push senden.")) }}
   {% endif %}
 </section>
 {% endblock %}

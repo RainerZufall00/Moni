@@ -647,3 +647,16 @@ details.card > summary { list-style: revert; }
 .tabs a { padding: 10px 14px; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs a:hover { text-decoration: none; color: var(--text); }
 .tabs a.is-active { color: var(--link); border-bottom-color: var(--link); font-weight: 600; }
+
+/* ---------- Pushes ---------- */
+.push-list { list-style: none; margin: 0; padding: 0; }
+.push-item + .push-item { border-top: 1px solid var(--border); }
+.push-item:target { background: var(--info-bg); }
+.push-item summary { display: flex; align-items: center; gap: 12px; padding: 12px 18px; cursor: pointer; list-style: none; }
+.push-item summary::-webkit-details-marker { display: none; }
+.push-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.push-title { font-weight: 600; }
+.push-meta { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.push-body { padding: 0 18px 14px; display: flex; flex-direction: column; gap: 8px; }
+.push-message { margin: 0; padding: 10px 12px; border-radius: 6px; background: var(--surface-2); font-family: var(--font);
+  font-size: 13px; white-space: pre-wrap; word-break: break-word; }

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Moni \n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-24 05:39+0000\n"
+"POT-Creation-Date: 2026-11-25 21:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -14,7 +14,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
 #, python-format
 msgid "%(crit)s kritische, %(high)s hohe"
@@ -99,6 +99,9 @@ msgstr "%(total)s containers · %(updates)s with a new image"
 #, python-format
 msgid "%(url)s ist unverschlüsselt: Token und Paketliste gehen im Klartext übers Netz. Das ist nur im Heimnetz oder durch einen verschlüsselten Tunnel (z. B. Pangolin) vertretbar – sonst eine https://-Adresse nehmen."
 msgstr "%(url)s is unencrypted: the token and the package list travel over the network in plain text. That is only acceptable on your home network or through an encrypted tunnel (e.g. Pangolin) – otherwise use an https:// address."
+
+msgid "(erneut)"
+msgstr "(resent)"
 
 msgid "(inkl. Kernel)"
 msgstr "(incl. kernel)"
@@ -308,9 +311,6 @@ msgstr "Signed in successfully at {hosts}"
 
 msgid "Anmeldung prüfen"
 msgstr "Check sign-in"
-
-msgid "Art"
-msgstr "Type"
 
 msgid "Auch senden, wenn nichts ansteht"
 msgstr "Send even when nothing is pending"
@@ -835,8 +835,15 @@ msgstr "Remove on the host: <code>sudo moni-agent uninstall</code>"
 msgid "Ergebnis des Trivy-Vergleichs alt/neu"
 msgstr "Result of the Trivy old/new comparison"
 
+#, python-brace-format
+msgid "Erneut gesendet – ntfy-ID {id}"
+msgstr "Sent again – ntfy ID {id}"
+
 msgid "Erneut melden bei Eskalation"
 msgstr "Notify again on escalation"
+
+msgid "Erneut senden"
+msgstr "Send again"
 
 msgid "Erneut versuchen"
 msgstr "Try again"
@@ -1679,6 +1686,9 @@ msgstr "Push"
 msgid "Push ausstehend"
 msgstr "Push pending"
 
+msgid "Push nicht gefunden"
+msgstr "Push not found"
+
 msgid "Push-Intervall (Stunden)"
 msgstr "Push interval (hours)"
 
@@ -2000,9 +2010,6 @@ msgstr "Send test push"
 msgid "Tipp: mit einem Leerzeichen am Anfang landet der Befehl nicht in der Shell-History (bei <code>HISTCONTROL=ignorespace</code>). Das Script legt <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (nur root lesbar) und einen systemd-Timer an und meldet sich sofort einmal."
 msgstr "Tip: with a leading space the command doesn't end up in your shell history (with <code>HISTCONTROL=ignorespace</code>). The script creates <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (readable by root only) and a systemd timer, and reports once right away."
 
-msgid "Titel"
-msgstr "Title"
-
 msgid "Token"
 msgstr "Token"
 
@@ -2128,8 +2135,8 @@ msgstr "Under <a href=\"/container\">Containers</a>, choose for every container 
 msgid "Unter Einrichtung → GitHub-Repositories einen Lese-Token hinterlegen und die Repos auswählen, z. B. deine iOS-Apps."
 msgstr "Under Setup → GitHub repositories, add a read-only token and select the repos, e.g. your iOS apps."
 
-msgid "Unter Einstellungen kannst du einen Test-Push senden."
-msgstr "You can send a test push under Settings."
+msgid "Unter Einrichtung → ntfy kannst du einen Test-Push senden."
+msgstr "You can send a test push under Setup → ntfy."
 
 #, python-format
 msgid "Update behebt %(num)s CVE"
@@ -2227,14 +2234,14 @@ msgstr "Add another host"
 msgid "Willkommen bei Moni"
 msgstr "Welcome to Moni"
 
+msgid "Wird nach 7 Tagen entfernt"
+msgstr "Removed after 7 days"
+
 msgid "Wozu"
 msgstr "Why"
 
 msgid "Wähle in der Spalte „Erreichbarkeit“, wie jeder Container über Pangolin erreichbar ist – davon hängt ab, welche Lücken sofort gepusht werden. Bis dahin rechnet Moni mit Stufe 3 (privat). Container mit Pangolin-Labels stuft Moni selbst ein."
 msgstr "In the “Exposure” column, choose how each container is reachable via Pangolin – this decides which vulnerabilities are pushed right away. Until then Moni assumes tier 3 (private). Moni rates containers with Pangolin labels by itself."
-
-msgid "Zeit"
-msgstr "Time"
 
 msgid "Zeitplan"
 msgstr "Schedule"
@@ -2390,6 +2397,10 @@ msgstr "about %(n)s minutes"
 
 msgid "fehlgeschlagen"
 msgstr "failed"
+
+#, python-format
+msgid "fehlt seit %(when)s"
+msgstr "missing since %(when)s"
 
 msgid "für CocoaPods gibt es keine Lücken-Datenbank, Moni kann hier nichts melden"
 msgstr "there is no vulnerability database for CocoaPods, Moni can't report anything here"
@@ -2574,6 +2585,12 @@ msgstr "ntfy unreachable: {error}"
 
 msgid "ntfy richtest du unter Einrichtung → Benachrichtigungen ein."
 msgstr "Set up ntfy under Setup → Notifications."
+
+msgid "ntfy-ID"
+msgstr "ntfy ID"
+
+msgid "ntfy-ID nicht übermittelt"
+msgstr "ntfy ID not returned"
 
 msgid "nur Anzeige · kein Push"
 msgstr "display only · no push"
@@ -2880,6 +2897,10 @@ msgstr "“Generate new token (classic)”, tick only the <code>read:packages</c
 
 msgid "„Generate token“ und den Token kopieren – er beginnt mit <code>github_pat_</code>"
 msgstr "“Generate token” and copy the token – it starts with <code>github_pat_</code>"
+
+#, python-format
+msgid "„Gesendet“ heißt: ntfy hat die Nachricht angenommen (mit der angezeigten ID). Kommt sie nicht aufs Gerät, im <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\">Verlauf des Topics %(topic)s</a> nachsehen – steht sie dort, liegt es an der Zustellung von ntfy ans Gerät, nicht an Moni."
+msgstr "“Sent” means ntfy accepted the message (with the ID shown). If it doesn’t reach your device, check the <a href=\"%(url)s\" target=\"_blank\" rel=\"noopener noreferrer\">history of topic %(topic)s</a> – if it’s there, the problem is ntfy’s delivery to the device, not Moni."
 
 msgid "„Permissions“ → Repository permissions → <strong>Contents: Read-only</strong> (Metadata wird automatisch lesend)"
 msgstr "“Permissions” → Repository permissions → <strong>Contents: Read-only</strong> (Metadata becomes read-only automatically)"
