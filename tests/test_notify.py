@@ -39,7 +39,7 @@ def test_failed_push_is_logged(client):
     assert "Fehler" in client.get("/pushes").text
 
 
-def test_report_now_sends_even_if_empty(client, ntfy_calls):
+def test_report_now_sends_even_if_empty(client, ntfy_calls, full_report):
     r = client.post("/einstellungen/bericht-senden")
     assert "Sammelbericht gesendet" in r.text
     payload = json.loads(ntfy_calls[0].content)

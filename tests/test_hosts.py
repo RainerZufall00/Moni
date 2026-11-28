@@ -220,7 +220,7 @@ def test_stale_detection():
     assert not is_stale(host, default_hours=6, factor=2.0)
 
 
-def test_report_lists_security_updates(client, tracker_loaded, ntfy_calls):
+def test_report_lists_security_updates(client, tracker_loaded, ntfy_calls, full_report):
     import json
 
     _, token, _ = create_host(client)

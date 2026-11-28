@@ -39,3 +39,15 @@ def ntfy_calls():
     notify.transport = httpx.MockTransport(handler)
     yield calls
     notify.transport = None
+
+
+@pytest.fixture
+def full_report(client):
+    """Sammelbericht im Modus „ausführlich“ (Standard ist „nur Wichtiges“)."""
+    from app.db import session_factory
+    from app.settings import load_settings, save_settings
+
+    with session_factory()() as s:
+        st = load_settings(s)
+        st.report.detail = "full"
+        save_settings(s, st)

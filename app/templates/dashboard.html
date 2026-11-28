@@ -46,8 +46,13 @@
   </div>
   <div class="tile tile-info">
     <span class="tile-label">{{ _("Sammelbericht") }}</span>
+    {% if settings.report.detail == "full" %}
     <span class="tile-value">{{ count(counts.report) }}</span>
     <span class="tile-sub">{{ next_report or _("abgeschaltet") }}</span>
+    {% else %}
+    <span class="tile-value">{{ count(counts.report_systems) }}</span>
+    <span class="tile-sub">{{ _("Systeme mit Wichtigem") }} · {{ next_report or _("abgeschaltet") }}</span>
+    {% endif %}
   </div>
   <div class="tile">
     <span class="tile-label">{{ _("Ohne Fix") }}</span>

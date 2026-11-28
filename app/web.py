@@ -29,6 +29,7 @@ from app.settings import (
 from app.i18n import N_, _
 from app.templating import local_dt, templates
 from app.web_setup import overview
+from app.report import important as report_important
 
 router = APIRouter(include_in_schema=False)
 
@@ -101,7 +102,8 @@ def dashboard(request: Request, user: dict = Depends(current_user), db: Session 
         "user": user, "active": "risk", "page_title": _("Risiko"), "settings": settings, "pushes": pushes,
         "counts": {"kev": data["counts"]["kev"], "high": data["counts"]["high"], "instant": data["counts"]["instant"],
                    "levels": {k.removeprefix("level_"): v for k, v in data["counts"].items() if k.startswith("level_")},
-                   "report": data["counts"]["report"], "unfixed": unfixed_count(db)},
+                   "report": data["counts"]["report"], "unfixed": unfixed_count(db),
+                   "report_systems": len({f.subject for f in findings if report_important(f, settings)})},
         "next_report": next_report_text(request) if settings.report.enabled else None,
         "stand": stand, "views": views, "findings": findings[:60], "more": max(0, len(findings) - 60),
         "states": data["states"], "classify": lambda f: rules.classify(f, settings),

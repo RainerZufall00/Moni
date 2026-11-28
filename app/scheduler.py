@@ -16,7 +16,7 @@ from app import debian, dockhand, enrich, homeassistant, i18n, notify, proxmox, 
 from app.config import Config
 from app.db import session_factory
 from app.models import FeedStatus, Host, utcnow
-from app.report import build_daily_report
+from app.report import build_report, remember, should_send
 from app.settings import AppSettings, load_settings
 
 log = logging.getLogger(__name__)
@@ -268,11 +268,16 @@ async def run_daily_report(cfg: Config, *, force: bool = False) -> notify.SendRe
     cfg = eff(cfg)
     with session_factory()() as session:
         settings = load_settings(session)
-        report = build_daily_report(session, cfg)
-        if report.empty and not settings.report.send_when_empty and not force:
-            log.info("Sammelbericht leer – nicht gesendet")
-            return None
-        return await notify.send(
+        compact = settings.report.detail != "full"
+        report = build_report(session, cfg)
+        if not force:
+            if compact and not should_send(session, report, settings):
+                log.info("Sammelbericht: nichts Neues Wichtiges – nicht gesendet")
+                return None
+            if not compact and report.empty and not settings.report.send_when_empty:
+                log.info("Sammelbericht leer – nicht gesendet")
+                return None
+        result = await notify.send(
             session,
             notify.resolve_target(cfg, settings),
             kind="report",
@@ -282,3 +287,6 @@ async def run_daily_report(cfg: Config, *, force: bool = False) -> notify.SendRe
             tags=["clipboard"],
             click=cfg.base_url or None,
         )
+        if result.ok and compact:
+            remember(session, report)
+        return result
