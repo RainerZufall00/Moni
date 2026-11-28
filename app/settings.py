@@ -71,7 +71,12 @@ class ReportSettings(BaseModel):
     enabled: bool = True
     time: str = "07:00"
     priority: Priority = 3
-    send_when_empty: bool = False
+    send_when_empty: bool = False  # nur „ausführlich“
+    # „important“: nur Wichtiges, eine Zeile je System; „full“: alles wie bisher
+    detail: Literal["important", "full"] = "important"
+    min_cvss: float = Field(default=7.0, ge=0, le=10)  # ab hier ist eine Lücke „wichtig“
+    only_new: bool = True  # nur senden, wenn Wichtiges dazukommt …
+    remind_days: int = Field(default=7, ge=1, le=60)  # … sonst Erinnerung nach so vielen Tagen
 
     @field_validator("time")
     @classmethod

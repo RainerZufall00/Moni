@@ -248,7 +248,7 @@ def test_dashboard_and_cve_page(setup_host, client, cfg, ntfy_calls):
     assert 'href="/cve/CVE-2026-0001"' in host
 
 
-def test_report_has_critical_section(setup_host, client, ntfy_calls):
+def test_report_has_critical_section(setup_host, client, ntfy_calls, full_report):
     add_kev("CVE-2026-0001")
     client.post("/einstellungen/bericht-senden")
     msg = json.loads(ntfy_calls[-1].content)["message"]
@@ -266,3 +266,43 @@ def test_report_reason_explains_stage():
     assert report_reason(f, AppSettings()) == "Stufe 4 – Sofort-Push nur bei Stufe 1/2"
     f.stage = 1
     assert report_reason(f, AppSettings()) == ""
+
+
+def test_compact_report_only_important_and_only_new(setup_host, client, cfg, ntfy_calls):
+    """Standard: eine Zeile je System, nur Wichtiges, nur bei Neuem – sonst Erinnerung nach 7 Tagen."""
+    from datetime import timedelta
+
+    from app.models import SettingRow, utcnow
+    from app.report import STATE_KEY
+    from app.scheduler import run_daily_report
+
+    set_info("CVE-2026-0001", cvss=5.0)  # unter der Schwelle → nicht wichtig
+    set_info("CVE-2026-0100", cvss=5.0)
+    assert run(run_daily_report(cfg)) is None and ntfy_calls == []
+
+    set_info("CVE-2026-0100", cvss=8.1)  # jetzt wichtig
+    result = run(run_daily_report(cfg))
+    assert result and result.ok
+    payload = json.loads(ntfy_calls[-1].content)
+    assert payload["title"] == "Moni: 1 System mit wichtigen Updates"
+    lines = payload["message"].splitlines()
+    assert lines[0].startswith("- **vps-1**: 1 Lücke – ") and "CVSS 8.1" in lines[0]
+    assert "Security-Updates" not in payload["message"] and len(lines) <= 3
+
+    n = len(ntfy_calls)
+    assert run(run_daily_report(cfg)) is None and len(ntfy_calls) == n  # nichts Neues → kein Bericht
+
+    add_kev("CVE-2026-0001")  # neu wichtig (KEV) → wieder senden
+    run(run_daily_report(cfg))
+    assert len(ntfy_calls) == n + 1 and "KEV" in json.loads(ntfy_calls[-1].content)["message"]
+
+    with session_factory()() as s:  # eine Woche später: Erinnerung, auch ohne Neues
+        row = s.get(SettingRow, STATE_KEY)
+        row.value = {**row.value, "sent_at": (utcnow() - timedelta(days=8)).isoformat()}
+        s.commit()
+    run(run_daily_report(cfg))
+    assert len(ntfy_calls) == n + 2
+
+    r = client.post("/einstellungen/bericht-senden")  # „jetzt senden“ geht immer
+    assert len(ntfy_calls) == n + 3
+    assert "Sammelbericht" in client.get("/").text and "Systeme mit Wichtigem" in client.get("/").text

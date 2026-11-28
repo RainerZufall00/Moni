@@ -221,7 +221,7 @@ def test_bad_token(dh, cfg):
     assert "Token ungültig" in errors[0]
 
 
-def test_report_section(dh, cfg, client, ntfy_calls):
+def test_report_section(dh, cfg, client, ntfy_calls, full_report):
     with session_factory()() as s:
         dockhand.poll(s, cfg)
     client.post("/einstellungen/bericht-senden")

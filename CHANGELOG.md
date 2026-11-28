@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 – 2026-11-28
+
+**Daily report: important only**
+- New default “important only”: one line per system, at most 8 lines plus a short “Also: …” line
+  with counts. Important means KEV, anything with an instant push, vulnerabilities from a CVSS
+  threshold (default 7.0), affected DSM versions and systems that stopped reporting
+- Only sent when something important is new since the last report; if items stay open, a
+  reminder after 7 days. “Send report now” always sends
+- “Detailed” keeps the previous full report (Settings → Daily report → Scope)
+- Dashboard tile shows the number of systems with important updates
+
 ## 0.10.0 – 2026-11-25
 
 **Security**

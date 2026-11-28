@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Moni \n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-25 21:11+0000\n"
+"POT-Creation-Date: 2026-11-28 06:06+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -134,6 +134,12 @@ msgstr "+ %(n)s more"
 msgid "+ %(n)s weitere – siehe die einzelnen Systeme"
 msgstr "+ %(n)s more – see the individual systems"
 
+#, python-brace-format
+msgid "- … und {n} weiteres System"
+msgid_plural "- … und {n} weitere Systeme"
+msgstr[0] "- … and {n} more system"
+msgstr[1] "- … and {n} more systems"
+
 msgid "1 bis 48 Stunden"
 msgstr "1 to 48 hours"
 
@@ -212,6 +218,9 @@ msgstr "Update the dependency and rebuild"
 
 msgid "Abhängigkeiten"
 msgstr "Dependencies"
+
+msgid "Abhängigkeiten aktualisieren"
+msgstr "update dependencies"
 
 msgid "Abhängigkeiten aktualisieren und das Image neu bauen – Details in Moni."
 msgstr "Update the dependencies and rebuild the image – details in Moni."
@@ -312,9 +321,6 @@ msgstr "Signed in successfully at {hosts}"
 msgid "Anmeldung prüfen"
 msgstr "Check sign-in"
 
-msgid "Auch senden, wenn nichts ansteht"
-msgstr "Send even when nothing is pending"
-
 #, python-format
 msgid "Auf <strong>%(name)s</strong> ausführen. Der Token steckt im Befehl und wird <strong>nur jetzt</strong> angezeigt – gespeichert wird nur sein Hash."
 msgstr "Run on <strong>%(name)s</strong>. The token is part of the command and is shown <strong>only now</strong> – Moni stores only its hash."
@@ -338,6 +344,12 @@ msgstr "Reachable from the internet"
 
 msgid "Aus den Pangolin-Labels des Containers übernommen."
 msgstr "Taken from the container's Pangolin labels."
+
+msgid "Ausführlich – alle offenen Updates"
+msgstr "Detailed – all pending updates"
+
+msgid "Ausführlich: auch senden, wenn nichts ansteht"
+msgstr "Detailed: also send when nothing is pending"
 
 msgid "Ausgeschaltet."
 msgstr "Turned off."
@@ -374,6 +386,10 @@ msgstr "Automatic: the interface follows the browser's language; pushes and the 
 
 msgid "Automatische Sicherheitsupdates"
 msgstr "Automatic security updates"
+
+#, python-brace-format
+msgid "Außerdem: {what}"
+msgstr "Also: {what}"
 
 msgid "Befehl kopieren"
 msgstr "Copy command"
@@ -438,6 +454,10 @@ msgstr "Please check the highlighted fields – nothing was saved."
 
 msgid "Bitte ein Topic eintragen."
 msgstr "Please enter a topic."
+
+#, python-format
+msgid "Bleibt etwas offen, erinnert Moni nach %(n)s Tagen erneut."
+msgstr "If something stays open, Moni reminds you again after %(n)s days."
 
 #, python-format
 msgid "Bleibt offen (%(n)s)"
@@ -1412,6 +1432,15 @@ msgstr "Moni address as seen from the host"
 msgid "Moni: Test-Push"
 msgstr "Moni: test push"
 
+msgid "Moni: nichts Wichtiges offen"
+msgstr "Moni: nothing important pending"
+
+#, python-brace-format
+msgid "Moni: {n} System mit wichtigen Updates"
+msgid_plural "Moni: {n} Systeme mit wichtigen Updates"
+msgstr[0] "Moni: {n} system with important updates"
+msgstr[1] "Moni: {n} systems with important updates"
+
 msgid "NVD-API-Key"
 msgstr "NVD API key"
 
@@ -1550,6 +1579,9 @@ msgstr "Nothing sent yet"
 msgid "Nur CVEs mit verfügbarem Fix"
 msgstr "Only CVEs with an available fix"
 
+msgid "Nur Wichtiges – eine Zeile je System"
+msgstr "Important only – one line per system"
+
 msgid "Nur bei https relevant."
 msgstr "Only relevant for https."
 
@@ -1573,6 +1605,9 @@ msgstr "Trivy can't scan images that were only built locally (in no registry) �
 
 msgid "Nur nötig, wenn das Topic geschützt ist (empfohlen bei eigenem Server). Auf dem ntfy-Server:"
 msgstr "Only needed if the topic is protected (recommended on your own server). On the ntfy server:"
+
+msgid "Nur senden, wenn Wichtiges dazukommt"
+msgstr "Only send when something important is new"
 
 msgid "OIDC ist nicht konfiguriert. Setze <code>MONI_OIDC_ISSUER</code> und <code>MONI_OIDC_CLIENT_ID</code>."
 msgstr "OIDC is not configured. Set <code>MONI_OIDC_ISSUER</code> and <code>MONI_OIDC_CLIENT_ID</code>."
@@ -1983,6 +2018,9 @@ msgstr "System"
 msgid "Systeme"
 msgstr "Systems"
 
+msgid "Systeme mit Wichtigem"
+msgstr "systems with important updates"
+
 msgid "Systemstatus"
 msgstr "System status"
 
@@ -2112,6 +2150,9 @@ msgstr "Time"
 msgid "Uhrzeit im Format HH:MM angeben"
 msgstr "Enter the time as HH:MM"
 
+msgid "Umfang"
+msgstr "Scope"
+
 msgid "Umgebung"
 msgstr "Environment"
 
@@ -2230,6 +2271,12 @@ msgstr "Next: connect sources"
 
 msgid "Weiteren Host hinzufügen"
 msgstr "Add another host"
+
+msgid "Wichtig ab CVSS"
+msgstr "Important from CVSS"
+
+msgid "Wichtig sind außerdem KEV, alles mit Sofort-Push, betroffene DSM-Versionen und Systeme, die sich nicht melden."
+msgstr "Also important: KEV, everything with an instant push, affected DSM versions and systems that stopped reporting."
 
 msgid "Willkommen bei Moni"
 msgstr "Welcome to Moni"
@@ -2376,6 +2423,9 @@ msgstr "own public IP or port forwards, e.g. a VPS"
 msgid "eigenes Image"
 msgstr "own image"
 
+msgid "eigenes Image neu bauen"
+msgstr "rebuild own image"
+
 msgid "eingeschaltet, läuft aber nicht"
 msgstr "turned on, but not running"
 
@@ -2503,6 +2553,10 @@ msgstr "delete"
 msgid "meldet alle %(n)s h an %(url)s"
 msgstr "reports every %(n)s h to %(url)s"
 
+#, python-brace-format
+msgid "meldet sich seit {since} nicht"
+msgstr "silent for {since}"
+
 msgid "minimal"
 msgstr "minimal"
 
@@ -2528,6 +2582,12 @@ msgstr "new images"
 #, python-brace-format
 msgid "neues Image ({pkg} {version})"
 msgstr "new image ({pkg} {version})"
+
+#, python-brace-format
+msgid "neues Image behebt {n} Lücke"
+msgid_plural "neues Image behebt {n} Lücken"
+msgstr[0] "new image fixes {n} vulnerability"
+msgstr[1] "new image fixes {n} vulnerabilities"
 
 msgid "nicht bewertet"
 msgstr "not rated"
@@ -2776,6 +2836,18 @@ msgstr[0] "{n} node"
 msgstr[1] "{n} nodes"
 
 #, python-brace-format
+msgid "{n} Lücke"
+msgid_plural "{n} Lücken"
+msgstr[0] "{n} vulnerability"
+msgstr[1] "{n} vulnerabilities"
+
+#, python-brace-format
+msgid "{n} Neustart nötig"
+msgid_plural "{n} Neustarts nötig"
+msgstr[0] "{n} reboot needed"
+msgstr[1] "{n} reboots needed"
+
+#, python-brace-format
 msgid "{n} Repositories lesbar"
 msgstr "{n} repositories readable"
 
@@ -2784,6 +2856,12 @@ msgid "{n} Repository"
 msgid_plural "{n} Repositories"
 msgstr[0] "{n} repository"
 msgstr[1] "{n} repositories"
+
+#, python-brace-format
+msgid "{n} System mit kleineren Updates"
+msgid_plural "{n} Systeme mit kleineren Updates"
+msgstr[0] "{n} system with minor updates"
+msgstr[1] "{n} systems with minor updates"
 
 #, python-brace-format
 msgid "{n} Tag"

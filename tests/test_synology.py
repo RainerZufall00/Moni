@@ -169,7 +169,7 @@ def test_wrong_password(syno, client):
     assert "Benutzer oder Passwort falsch" in client.get("/systeme").text
 
 
-def test_pages_and_report(syno, client, ntfy_calls):
+def test_pages_and_report(syno, client, ntfy_calls, full_report):
     r = client.post("/systeme/synology")
     assert "Abfrage erfolgreich" in r.text
     with session_factory()() as s:

@@ -179,7 +179,7 @@ def test_not_configured_card(client):
     assert "Nicht eingerichtet" in page and 'href="/einrichtung/proxmox"' in page
 
 
-def test_report_mentions_proxmox_packages(pve_client, pve_cfg, ntfy_calls):
+def test_report_mentions_proxmox_packages(pve_client, pve_cfg, ntfy_calls, full_report):
     import json
 
     with session_factory()() as s:

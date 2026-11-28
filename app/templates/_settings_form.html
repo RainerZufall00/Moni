@@ -56,7 +56,25 @@
           {{ priority_select("report.priority", s.report.priority, "report-prio") }}
         </div>
       </div>
-      <label class="check"><input type="checkbox" name="report.send_when_empty"{% if s.report.send_when_empty %} checked{% endif %}> {{ _("Auch senden, wenn nichts ansteht") }}</label>
+      <div class="field-row">
+        <div class="field">
+          <label for="report-detail">{{ _("Umfang") }}</label>
+          <select id="report-detail" name="report.detail">
+            <option value="important"{% if s.report.detail == "important" %} selected{% endif %}>{{ _("Nur Wichtiges – eine Zeile je System") }}</option>
+            <option value="full"{% if s.report.detail == "full" %} selected{% endif %}>{{ _("Ausführlich – alle offenen Updates") }}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="report-cvss">{{ _("Wichtig ab CVSS") }}</label>
+          <input id="report-cvss" name="report.min_cvss" type="text" inputmode="decimal" value="{{ s.report.min_cvss | de_number }}">
+          {{ err("report.min_cvss") }}
+        </div>
+      </div>
+      <p class="muted small">{{ _("Wichtig sind außerdem KEV, alles mit Sofort-Push, betroffene DSM-Versionen und Systeme, die sich nicht melden.") }}</p>
+      <label class="check"><input type="checkbox" name="report.only_new"{% if s.report.only_new %} checked{% endif %}>
+        <span>{{ _("Nur senden, wenn Wichtiges dazukommt") }}<span class="muted small check-hint">{{ _("Bleibt etwas offen, erinnert Moni nach %(n)s Tagen erneut.", n=s.report.remind_days) }}</span></span></label>
+      <input type="hidden" name="report.remind_days" value="{{ s.report.remind_days }}">
+      <label class="check"><input type="checkbox" name="report.send_when_empty"{% if s.report.send_when_empty %} checked{% endif %}> {{ _("Ausführlich: auch senden, wenn nichts ansteht") }}</label>
       <p class="muted small">{{ _("Zeitzone: %(tz)s", tz=defaults.timezone) }}{% if next_report %} · {{ _("nächster Bericht %(when)s", when=next_report) }}{% endif %}</p>
       <div class="btn-row">
         <button type="button" class="btn" hx-post="/einstellungen/bericht-senden" hx-target="#toast" hx-swap="innerHTML">{{ icon("file-text", 16) }} {{ _("Bericht jetzt senden") }}</button>
