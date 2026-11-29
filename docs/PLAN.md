@@ -13,7 +13,7 @@ What's new compared with existing tools (Dockhand, PatchMon etc.):
 ## Environment
 - **Proxmox VE host** (`proxmox.local`), community repo `pve-no-subscription`, several VMs (**Debian**, plus **Home Assistant OS**)
 - **2 VPS** at an external provider, containers managed by Dockhand through the Hawser agent
-- **Dockhand** runs on a local VM (192.168.33.222); Hawser agents connect through the Pangolin CLI (systemd service)
+- **Dockhand** runs on a local VM (192.168.1.222); Hawser agents connect through the Pangolin CLI (systemd service)
 - **Synology NAS** with DSM, containers there also managed by Dockhand
 - **Pangolin** (reverse proxy on a VPS) with **Pocket ID** as identity provider
 - Notifications: **ntfy** (self-hosted)

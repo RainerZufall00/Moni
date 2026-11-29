@@ -32,7 +32,7 @@ _URL_RE = re.compile(r"^https?://[A-Za-z0-9.\-_:\[\]/]+$")
 def _url(v: str) -> str:
     v = (v or "").strip().rstrip("/")
     if v and not _URL_RE.match(v):
-        raise ValueError(_("Adresse mit http:// oder https:// angeben, z. B. https://192.168.33.10:8006"))
+        raise ValueError(_("Adresse mit http:// oder https:// angeben, z. B. https://192.168.1.10:8006"))
     return v
 
 

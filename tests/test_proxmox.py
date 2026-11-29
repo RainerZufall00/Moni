@@ -87,7 +87,7 @@ def mirror(request: httpx.Request) -> httpx.Response:
 
 @pytest.fixture
 def pve_cfg(cfg):
-    cfg.proxmox_url = "https://192.168.33.10:8006"
+    cfg.proxmox_url = "https://192.168.1.10:8006"
     cfg.proxmox_token = SecretStr("moni@pve!moni=00000000-1111-2222-3333-444444444444")
     return cfg
 

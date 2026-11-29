@@ -254,7 +254,7 @@ def _validate_host_form(db: Session, form, host: Host | None = None) -> tuple[di
     else:
         data["interval"] = int(data["interval"])
     if not _URL_RE.match(data["moni_url"]):
-        errors["moni_url"] = _("z. B. https://moni.example.org oder http://192.168.33.50:8000")
+        errors["moni_url"] = _("z. B. https://moni.example.org oder http://192.168.1.50:8000")
     return data, errors
 
 

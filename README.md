@@ -305,6 +305,9 @@ MONI_AUTH_DISABLED=true uv run uvicorn app.main:create_app --factory --reload
   `app/locale/en/LC_MESSAGES/messages.po`. After changing texts run `uv run python scripts/i18n.py`, translate
   the entries it lists and run it again. A test fails if a text has no translation.
 - **Dependencies:** add them to `pyproject.toml`, then `uv lock` and commit `uv.lock`.
+- **Releases:** raise the version in `app/__init__.py` and `pyproject.toml` (and `uv lock`), add a section to
+  [CHANGELOG.md](CHANGELOG.md) and merge to `main`. CI publishes the image as `:latest` and `:<version>`, and the
+  release workflow creates the GitHub release `v<version>` with the changelog section as notes.
 - `MONI_AUTH_DISABLED=true` turns off sign-in – local development only.
 - PWA icons are generated from `app/static/icons/icon.svg`: `node scripts/make_icons.mjs` (needs Playwright).
 

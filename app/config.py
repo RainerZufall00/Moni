@@ -51,13 +51,13 @@ class Config(BaseSettings):
     ntfy_token: SecretStr = SecretStr("")
 
     # Proxmox VE (nur lesend: API-Token mit Rolle PVEAuditor bzw. Sys.Audit)
-    proxmox_url: str = Field(default="", description="z. B. https://192.168.33.10:8006")
+    proxmox_url: str = Field(default="", description="z. B. https://192.168.1.10:8006")
     proxmox_token: SecretStr = Field(default=SecretStr(""), description="user@realm!tokenid=geheimnis")
     proxmox_verify_tls: bool = True
     proxmox_ca: SecretStr = Field(default=SecretStr(""), description="PEM der Proxmox-CA (pve-root-ca.pem)")
 
     # Dockhand (nur GET-Aufrufe) und Trivy
-    dockhand_url: str = Field(default="", description="z. B. http://192.168.33.222:3000")
+    dockhand_url: str = Field(default="", description="z. B. http://192.168.1.222:3000")
     dockhand_token: SecretStr = SecretStr("")
     dockhand_auth_header: str = "Authorization"
     dockhand_auth_prefix: str = "Bearer "
@@ -72,12 +72,12 @@ class Config(BaseSettings):
     scans_per_run: int = Field(default=20, description="Höchstzahl Trivy-Scans je Abfrage (Registry-Limits)")
 
     # Home Assistant (REST-API, Long-Lived Access Token eines eigenen Benutzers)
-    ha_url: str = Field(default="", description="z. B. http://192.168.33.40:8123")
+    ha_url: str = Field(default="", description="z. B. http://192.168.1.40:8123")
     ha_token: SecretStr = SecretStr("")
     ha_verify_tls: bool = True
 
     # Synology DSM (eigener Admin-Account nur für Moni, ohne 2FA)
-    synology_url: str = Field(default="", description="z. B. https://192.168.33.20:5001")
+    synology_url: str = Field(default="", description="z. B. https://192.168.1.20:5001")
     synology_user: str = ""
     synology_password: SecretStr = SecretStr("")
     synology_verify_tls: bool = True

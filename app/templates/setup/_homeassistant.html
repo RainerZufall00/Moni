@@ -5,7 +5,7 @@
     <h2 class="needs-title">{{ _("Das brauchst du") }}</h2>
     <ul class="needs">
       <li>{{ _("Einen Administrator-Zugang zu Home Assistant") }}</li>
-      <li>{% trans %}Die Adresse im LAN, z. B. <code>http://192.168.33.40:8123</code>{% endtrans %}</li>
+      <li>{% trans %}Die Adresse im LAN, z. B. <code>http://192.168.1.40:8123</code>{% endtrans %}</li>
     </ul>
   </div>
   <div>
@@ -36,7 +36,7 @@
   {% endcall %}
 
   {% call step(3, _("Adresse und Token eintragen")) %}
-  {{ text("homeassistant", "url", _("Adresse im LAN"), h.url, env.ha_url, "http://192.168.33.40:8123", "url",
+  {{ text("homeassistant", "url", _("Adresse im LAN"), h.url, env.ha_url, "http://192.168.1.40:8123", "url",
           hint=_("Nicht die Pangolin-Adresse – deren Anmeldung würde die API-Aufrufe abfangen.")) }}
   {{ secret("homeassistant", "token", _("Zugriffstoken"), h.token, env.ha_token, "eyJhbGciOi…") }}
   {{ verify("homeassistant", h, env.ha_verify_tls, _("Nur bei https relevant.")) }}
