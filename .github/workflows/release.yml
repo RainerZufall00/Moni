@@ -1,0 +1,47 @@
+name: Release
+
+# Legt das GitHub-Release v<Version> an, sobald auf main eine neue Version steht
+# (app/__init__.py). Die Notizen kommen aus dem passenden Abschnitt in CHANGELOG.md.
+# Gibt es das Release schon, passiert nichts – neue Releases entstehen also durch das
+# Hochsetzen der Version.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # Tag und Release anlegen
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Version aus app/__init__.py
+        id: ver
+        run: echo "version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' app/__init__.py)" >> "$GITHUB_OUTPUT"
+      - name: Release anlegen, falls es v<Version> noch nicht gibt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          set -eu
+          case "$VERSION" in ''|*[!0-9.]*) echo "Ungültige Version: '$VERSION'"; exit 1 ;; esac
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$VERSION gibt es schon – nichts zu tun."
+            exit 0
+          fi
+          # Abschnitt „## <Version> – …“ bis zum nächsten „## “ aus dem Changelog
+          awk -v v="$VERSION" '/^## /{p = (index($0, "## " v " ") == 1); next} p' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
+          {
+            echo
+            echo "**Image:** \`ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION\` (also \`:latest\`)"
+          } >> notes.md
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Moni $VERSION" --notes-file notes.md --latest
