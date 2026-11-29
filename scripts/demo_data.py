@@ -137,7 +137,7 @@ def build(directory: Path) -> Path:
         container("vaultwarden", "vaultwarden/server:latest", 1, True, [("CVE-2026-91004", "openssl", "fixed", "HIGH")])
         container("paperless", "ghcr.io/paperless-ngx/paperless-ngx:latest", 2, False,
                   [("CVE-2026-91002", "openssl", "open", "HIGH")])
-        container("voya", "ghcr.io/rainerzufall00/voya:latest", 2, False,
+        container("my-app", "ghcr.io/example/my-app:latest", 2, False,
                   [("CVE-2026-91009", "undici", "open", "HIGH")], watch_all=True)
         container("mealie", "ghcr.io/mealie-recipes/mealie:latest", 2, False, [])
         container("pangolin-newt", "fosrl/newt:latest", 4, False, [])
@@ -158,10 +158,10 @@ def build(directory: Path) -> Path:
         settings.ntfy.url, settings.ntfy.topic = "https://ntfy.example.org", "moni-demo"
         save_settings(s, settings)
         conn = connections.Connections()
-        conn.proxmox.url, conn.proxmox.token = "https://192.168.33.10:8006", "moni@pve!moni=demo"
-        conn.homeassistant.url, conn.homeassistant.token = "http://192.168.33.40:8123", "demo"
-        conn.synology.url, conn.synology.user, conn.synology.password = "https://192.168.33.20:5001", "moni", "demo"
-        conn.dockhand.url, conn.dockhand.token = "http://192.168.33.222:3000", "demo"
+        conn.proxmox.url, conn.proxmox.token = "https://192.168.1.10:8006", "moni@pve!moni=demo"
+        conn.homeassistant.url, conn.homeassistant.token = "http://192.168.1.40:8123", "demo"
+        conn.synology.url, conn.synology.user, conn.synology.password = "https://192.168.1.20:5001", "moni", "demo"
+        conn.dockhand.url, conn.dockhand.token = "http://192.168.1.222:3000", "demo"
         conn.nvd_api_key = "demo"
         connections.save(s, cfg, conn)
         s.commit()

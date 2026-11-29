@@ -55,7 +55,7 @@ def test_testing_codename_from_debian_version():
     assert report.codename == "forky"
 
 
-def create_host(client, name="vps-1", stage="1", url="http://192.168.33.50:8000"):
+def create_host(client, name="vps-1", stage="1", url="http://192.168.1.50:8000"):
     r = client.post("/systeme/neu", data={"name": name, "stage": stage, "interval": "6", "moni_url": url})
     assert r.status_code == 200, r.text
     m = re.search(r"MONI_TOKEN=(mn_[A-Za-z0-9_-]+)", r.text)
@@ -85,8 +85,8 @@ def test_create_host_shows_install_command_once(client):
     assert r.headers["hx-push-url"] == f"/systeme/{host_id}"
     import html
     text = html.unescape(r.text)
-    assert "curl -fsSL 'http://192.168.33.50:8000/agent/install.sh?interval=6' -o \"$f\"" in text
-    assert "sudo MONI_URL='http://192.168.33.50:8000' MONI_TOKEN=" in text
+    assert "curl -fsSL 'http://192.168.1.50:8000/agent/install.sh?interval=6' -o \"$f\"" in text
+    assert "sudo MONI_URL='http://192.168.1.50:8000' MONI_TOKEN=" in text
     # Prüfsumme im Befehl = Prüfsumme des ausgelieferten Scripts
     digest = re.search(r'echo "([0-9a-f]{64})  \$f" \| sha256sum -c --quiet', text).group(1)
     served = client.get("/agent/install.sh?interval=6").content

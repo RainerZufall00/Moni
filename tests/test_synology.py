@@ -55,7 +55,7 @@ def handler(request: httpx.Request) -> httpx.Response:
 
 @pytest.fixture
 def syno(cfg, client, monkeypatch):
-    cfg.synology_url = "https://192.168.33.20:5001"
+    cfg.synology_url = "https://192.168.1.20:5001"
     cfg.synology_user = "moni"
     cfg.synology_password = SecretStr("geheim")
     synology.transport = httpx.MockTransport(handler)

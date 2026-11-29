@@ -5,7 +5,7 @@
     <h2 class="needs-title">{{ _("Das brauchst du") }}</h2>
     <ul class="needs">
       <li>{{ _("Root-Shell auf dem Proxmox-Host – in der Weboberfläche den Knoten auswählen und oben rechts auf „Shell“") }}</li>
-      <li>{% trans %}Die Adresse der Weboberfläche, z. B. <code>https://192.168.33.10:8006</code>{% endtrans %}</li>
+      <li>{% trans %}Die Adresse der Weboberfläche, z. B. <code>https://192.168.1.10:8006</code>{% endtrans %}</li>
     </ul>
   </div>
   <div>
@@ -26,7 +26,7 @@
   {% endcall %}
 
   {% call step(2, _("Adresse und Token eintragen")) %}
-  {{ text("proxmox", "url", _("Adresse der Weboberfläche"), p.url, env.proxmox_url, "https://192.168.33.10:8006", "url") }}
+  {{ text("proxmox", "url", _("Adresse der Weboberfläche"), p.url, env.proxmox_url, "https://192.168.1.10:8006", "url") }}
   <div class="field-row">
     {{ text("proxmox", "token_id", _("Token-ID"), pve_token_id, hint=_("So heißt der Token aus Schritt 1")) }}
     {{ secret("proxmox", "token", _("Token-Geheimnis (value)"), p.token, env.proxmox_token, "1a2b3c4d-…") }}

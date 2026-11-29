@@ -5,7 +5,7 @@
     <h2 class="needs-title">{{ _("Das brauchst du") }}</h2>
     <ul class="needs">
       <li>{{ _("Einen Administrator-Zugang zu Dockhand") }}</li>
-      <li>{% trans %}Die Adresse, z. B. <code>http://192.168.33.222:3000</code>{% endtrans %}</li>
+      <li>{% trans %}Die Adresse, z. B. <code>http://192.168.1.222:3000</code>{% endtrans %}</li>
     </ul>
   </div>
   <div>
@@ -27,7 +27,7 @@
   {% endcall %}
 
   {% call step(2, _("Adresse und Token eintragen")) %}
-  {{ text("dockhand", "url", _("Adresse"), d.url, env.dockhand_url, "http://192.168.33.222:3000", "url") }}
+  {{ text("dockhand", "url", _("Adresse"), d.url, env.dockhand_url, "http://192.168.1.222:3000", "url") }}
   {{ secret("dockhand", "token", _("API-Token"), d.token, env.dockhand_token) }}
   {{ verify("dockhand", d, env.dockhand_verify_tls, _("Nur bei https relevant.")) }}
   <details class="advanced">

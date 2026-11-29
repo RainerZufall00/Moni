@@ -21,7 +21,7 @@ def test_save_encrypts_and_effective_overlays(client, cfg):
     cfg.ha_token = SecretStr("env-token")
     with session_factory()() as s:
         conn = connections.Connections()
-        conn.proxmox.url = "https://192.168.33.10:8006"
+        conn.proxmox.url = "https://192.168.1.10:8006"
         conn.proxmox.token = "moni@pve!moni=abc"
         conn.ntfy_token = "tk_123"
         connections.save(s, cfg, conn)
@@ -39,7 +39,7 @@ def test_save_encrypts_and_effective_overlays(client, cfg):
 def test_form_keeps_or_clears_secrets(cfg):
     conn = connections.Connections()
     conn.homeassistant.token = "alt"
-    form = {"homeassistant.url": "http://192.168.33.40:8123", "homeassistant.token": ""}
+    form = {"homeassistant.url": "http://192.168.1.40:8123", "homeassistant.token": ""}
     conn = connections.apply_form(conn, "homeassistant", form)
     assert conn.homeassistant.token == "alt" and conn.homeassistant.verify_tls is False
     conn = connections.apply_form(conn, "homeassistant", {**form, "homeassistant.token.clear": "on"})
@@ -68,7 +68,7 @@ def test_setup_page_shows_instructions_and_saves_with_check(client, cfg):
     proxmox.transport = httpx.MockTransport(FakePve())
     try:  # nur das Geheimnis eingegeben → Token wird zu „id=geheimnis“ zusammengesetzt
         r = client.post("/einrichtung/proxmox", data={
-            "proxmox.url": "https://192.168.33.10:8006", "proxmox.token_id": "moni@pve!moni",
+            "proxmox.url": "https://192.168.1.10:8006", "proxmox.token_id": "moni@pve!moni",
             "proxmox.token": "xyz", "proxmox.verify_tls": "on"})
     finally:
         proxmox.transport = None
@@ -90,7 +90,7 @@ def test_failed_check_shows_hints(client, cfg):
     proxmox.transport = httpx.MockTransport(FakePve(fail_status=401))
     try:
         r = client.post("/einrichtung/proxmox", data={
-            "proxmox.url": "https://192.168.33.10:8006", "proxmox.token": "moni@pve!moni=falsch"})
+            "proxmox.url": "https://192.168.1.10:8006", "proxmox.token": "moni@pve!moni=falsch"})
     finally:
         proxmox.transport = None
     assert "noch nicht geklappt" in r.text and "Sys.Audit" in r.text
@@ -119,7 +119,7 @@ def test_remove_source_deletes_its_systems(client, cfg):
     debian.transport = httpx.MockTransport(mirror)
     try:
         client.post("/einrichtung/proxmox", data={
-            "proxmox.url": "https://192.168.33.10:8006", "proxmox.token": "moni@pve!moni=xyz"})
+            "proxmox.url": "https://192.168.1.10:8006", "proxmox.token": "moni@pve!moni=xyz"})
         with session_factory()() as s:
             proxmox.poll(s, connections.effective_config(s, cfg))
             assert s.query(Host).filter_by(kind="proxmox").count() == 1
@@ -161,7 +161,7 @@ def test_scheduler_poll_uses_ui_connection(client, cfg):
 
     with session_factory()() as s:
         conn = connections.Connections()
-        conn.proxmox.url, conn.proxmox.token = "https://192.168.33.10:8006", "moni@pve!moni=abc"
+        conn.proxmox.url, conn.proxmox.token = "https://192.168.1.10:8006", "moni@pve!moni=abc"
         connections.save(s, cfg, conn)
     proxmox.transport = httpx.MockTransport(FakePve())
     debian.transport = httpx.MockTransport(mirror)
@@ -233,7 +233,7 @@ def test_changed_url_drops_stored_credentials(client, cfg):
     proxmox.transport = httpx.MockTransport(recorder)
     try:
         client.post("/einrichtung/proxmox", data={
-            "proxmox.url": "https://192.168.33.10:8006", "proxmox.token_id": "moni@pve!moni",
+            "proxmox.url": "https://192.168.1.10:8006", "proxmox.token_id": "moni@pve!moni",
             "proxmox.token": "geheim", "proxmox.verify_tls": "on"})
         assert any("geheim" in auth for _, auth in sent)
         sent.clear()
@@ -250,8 +250,8 @@ def test_changed_url_drops_stored_credentials(client, cfg):
 
     # Gleiche Adresse, nur TLS umgestellt: Token bleibt
     conn = connections.Connections()
-    conn.homeassistant.url, conn.homeassistant.token = "http://192.168.33.40:8123", "alt"
-    same = connections.apply_form(conn, "homeassistant", {"homeassistant.url": "http://192.168.33.40:8123/",
+    conn.homeassistant.url, conn.homeassistant.token = "http://192.168.1.40:8123", "alt"
+    same = connections.apply_form(conn, "homeassistant", {"homeassistant.url": "http://192.168.1.40:8123/",
                                                            "homeassistant.token": ""})
     assert same.homeassistant.token == "alt"
     moved = connections.apply_form(conn, "homeassistant", {"homeassistant.url": "http://10.0.0.9:8123",

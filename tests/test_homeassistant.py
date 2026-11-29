@@ -54,7 +54,7 @@ def handler(request: httpx.Request) -> httpx.Response:
 
 @pytest.fixture
 def ha_cfg(cfg, client):
-    cfg.ha_url = "http://192.168.33.40:8123"
+    cfg.ha_url = "http://192.168.1.40:8123"
     cfg.ha_token = SecretStr("ha-token")
     ha.transport = httpx.MockTransport(handler)
     yield cfg

@@ -184,7 +184,7 @@ LOCAL_ONLY_MARKERS = ("Nur lokal gebaut", "Only built locally")  # Erkennung una
 
 
 def _docker_library_name(ref: str) -> str:
-    """'voya@sha256:…' bzw. 'docker.io/library/voya:1' → 'voya'; sonst ''."""
+    """'my-app@sha256:…' bzw. 'docker.io/library/my-app:1' → 'my-app'; sonst ''."""
     name = re.split(r"[@:]", ref.split("@", 1)[0].rsplit("/", 1)[-1], maxsplit=1)[0]
     path = ref.split("@", 1)[0]
     for prefix in ("docker.io/", "index.docker.io/", "registry-1.docker.io/"):

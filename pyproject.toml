@@ -1,7 +1,7 @@
 [project]
 name = "moni"
 version = "0.11.0"
-description = "Homelab Update-Dashboard: ausstehende Updates und CVEs bewerten und per ntfy melden (nur lesend)."
+description = "Self-hosted homelab update dashboard: which pending updates fix a vulnerability (CVSS, EPSS, KEV), with ntfy pushes – read-only."
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
