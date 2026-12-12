@@ -33,18 +33,18 @@
 {% endif %}
 
 <section class="tiles" aria-label="{{ _('Risikostufen') }}">
-  <div class="tile tile-crit">
+  <a class="tile tile-link tile-crit{{ ' is-active' if filter == 'kev' else '' }}" href="/?filter=kev#cves"{% if filter == 'kev' %} aria-current="true"{% endif %}>
     <span class="tile-label">{{ _("Sofort · KEV") }}</span>
     <span class="tile-value">{{ count(counts.kev) }}</span>
     <span class="tile-sub">{% if settings.rules.kev.enabled %}{{ _("Sofort-Push mit Priorität %(p)s", p=settings.rules.kev.priority) }}{% else %}{{ _("Sofort-Push abgeschaltet") }}{% endif %}</span>
-  </div>
-  <div class="tile tile-high">
+  </a>
+  <a class="tile tile-link tile-high{{ ' is-active' if filter == 'instant' else '' }}" href="/?filter=instant#cves"{% if filter == 'instant' %} aria-current="true"{% endif %}>
     <span class="tile-label">{{ _("Sofort · weitere Regeln") }}</span>
     <span class="tile-value">{{ count(counts.high + counts.instant) }}</span>
     {% set names = {"high": _("hohes Risiko"), "own": _("eigene Images"), "image": _("neue Images"), "repo": _("Repositories"), "dsm": "DSM"} %}
     <span class="tile-sub">{% if counts.levels %}{% for k, v in counts.levels.items() %}{{ names.get(k, k) }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}{{ _("CVSS ≥ %(cvss)s oder EPSS ≥ %(epss)s %% in Stufe %(stages)s, eigene Images, DSM", cvss=settings.rules.high_risk.cvss_min | de_number, epss=settings.rules.high_risk.epss_min_percent | de_number, stages=settings.rules.high_risk.stages | join("–") or "–") }}{% endif %}</span>
-  </div>
-  <div class="tile tile-info">
+  </a>
+  <a class="tile tile-link tile-info{{ ' is-active' if filter == 'report' else '' }}" href="/?filter=report#cves"{% if filter == 'report' %} aria-current="true"{% endif %}>
     <span class="tile-label">{{ _("Sammelbericht") }}</span>
     {% if settings.report.detail == "full" %}
     <span class="tile-value">{{ count(counts.report) }}</span>
@@ -53,19 +53,24 @@
     <span class="tile-value">{{ count(counts.report_systems) }}</span>
     <span class="tile-sub">{{ _("Systeme mit Wichtigem") }} · {{ next_report or _("abgeschaltet") }}</span>
     {% endif %}
-  </div>
-  <div class="tile">
+  </a>
+  {% if counts.unfixed is none %}<div class="tile">{% else %}<a class="tile tile-link" href="/container">{% endif %}
     <span class="tile-label">{{ _("Ohne Fix") }}</span>
     <span class="tile-value">{{ count(counts.unfixed) }}</span>
     <span class="tile-sub">{% if counts.unfixed is none %}{{ _("Container folgen") }}{% else %}{{ _("nur Anzeige · kein Push") }}{% endif %}</span>
-  </div>
+  {% if counts.unfixed is none %}</div>{% else %}</a>{% endif %}
 </section>
 
 <div class="split">
-  <section class="card split-main split-main-wide">
+  <section class="card split-main split-main-wide" id="cves">
     <div class="card-head">
       <h2>{{ _("Priorisierte CVEs") }}</h2>
+      {% if filter %}
+      {% set filter_names = {"kev": _("Sofort · KEV"), "instant": _("Sofort · weitere Regeln"), "report": _("Sammelbericht") if settings.report.detail == "full" else _("Wichtiges im Sammelbericht")} %}
+      <span class="muted">{{ _("Gefiltert: %(name)s", name=filter_names[filter]) }} · <a href="/#cves">{{ _("alle %(n)s anzeigen", n=total) }}</a></span>
+      {% else %}
       <span class="muted">{{ _("KEV zuerst, dann CVSS/EPSS und Erreichbarkeit") }}</span>
+      {% endif %}
     </div>
     {% if findings %}
     <div class="table-wrap">
@@ -90,6 +95,8 @@
       </table>
     </div>
     {% if more %}<p class="muted small card-foot">{{ _("+ %(n)s weitere – siehe die einzelnen Systeme", n=more) }}</p>{% endif %}
+    {% elif filter %}
+    {{ empty_state("shield-check", _("Nichts in dieser Kategorie"), _("Für diese Kachel gibt es gerade keine offenen CVEs mit Fix.")) }}
     {% elif views %}
     {{ empty_state("shield-check", _("Keine offenen CVEs mit Fix"), _("Die ausstehenden Updates beheben keine bekannten Sicherheitslücken – oder die Tracker-Daten fehlen noch.")) }}
     {% else %}

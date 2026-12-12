@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Moni \n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-29 10:40+0000\n"
+"POT-Creation-Date: 2026-12-12 12:13+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -936,6 +936,9 @@ msgstr "There is no machine-readable security feed for Proxmox's own packages (k
 msgid "Für Supervisor- und OS-Updates braucht der Moni-Benutzer Administratorrechte (Schritt 1)."
 msgstr "For Supervisor and OS updates the Moni user needs administrator rights (step 1)."
 
+msgid "Für diese Kachel gibt es gerade keine offenen CVEs mit Fix."
+msgstr "There are currently no open CVEs with a fix for this tile."
+
 msgid "Für eine Registry Benutzer und Token eintragen."
 msgstr "Enter user and token for a registry."
 
@@ -947,6 +950,10 @@ msgstr "At the very bottom under <strong>Long-lived access tokens</strong>, clic
 
 msgid "Gast"
 msgstr "Guest"
+
+#, python-format
+msgid "Gefiltert: %(name)s"
+msgstr "Filtered: %(name)s"
 
 msgid "Gefundene Lockfiles"
 msgstr "Lockfiles found"
@@ -1533,6 +1540,9 @@ msgstr "Not set up"
 
 msgid "Nichts Kritisches behoben"
 msgstr "Nothing critical fixed"
+
+msgid "Nichts in dieser Kategorie"
+msgstr "Nothing in this category"
 
 msgid "Noch ist nichts verbunden. Die Einrichtung führt dich Schritt für Schritt durch jede Quelle – Moni liest überall nur."
 msgstr "Nothing is connected yet. Setup walks you through every source step by step – Moni only ever reads."
@@ -2278,6 +2288,9 @@ msgstr "Important from CVSS"
 msgid "Wichtig sind außerdem KEV, alles mit Sofort-Push, betroffene DSM-Versionen und Systeme, die sich nicht melden."
 msgstr "Also important: KEV, everything with an instant push, affected DSM versions and systems that stopped reporting."
 
+msgid "Wichtiges im Sammelbericht"
+msgstr "Important in daily report"
+
 msgid "Willkommen bei Moni"
 msgstr "Welcome to Moni"
 
@@ -2358,6 +2371,10 @@ msgstr "active"
 
 msgid "aktuell"
 msgstr "up to date"
+
+#, python-format
+msgid "alle %(n)s anzeigen"
+msgstr "show all %(n)s"
 
 msgid "als „eigenes Image“ markierte Container: Abhängigkeit mit Fix – Image neu bauen"
 msgstr "containers marked as “own image”: dependency with a fix – rebuild the image"

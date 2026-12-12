@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.1 – 2026-12-12
+
+**Security**
+- Trivy 0.77.0 (fixes CVE-2026-116591 in github.com/klauspost/compress)
+- New python:3.13-slim base image (fixes CVE-2026-136270 in libc-bin)
+
+**Dashboard**
+- The tiles are clickable: KEV, other instant rules and daily report filter the CVE list to exactly
+  those findings; “Without fix” opens the container overview
 ## 0.11.0 – 2026-11-28
 
 **Daily report: important only**

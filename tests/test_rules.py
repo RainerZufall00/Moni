@@ -248,6 +248,19 @@ def test_dashboard_and_cve_page(setup_host, client, cfg, ntfy_calls):
     assert 'href="/cve/CVE-2026-0001"' in host
 
 
+def test_dashboard_tiles_filter_findings(setup_host, client):
+    add_kev("CVE-2026-0001")
+    page = client.get("/").text
+    assert 'href="/?filter=kev#cves"' in page and 'id="cves"' in page
+    assert "CVE-2026-0001" in page and "CVE-2026-0100" in page
+    kev = client.get("/?filter=kev").text
+    assert "CVE-2026-0001" in kev and "CVE-2026-0100" not in kev
+    assert 'aria-current="true"' in kev and 'href="/#cves"' in kev
+    instant = client.get("/?filter=instant").text
+    assert "CVE-2026-0001" not in instant
+    assert "CVE-2026-0100" in client.get("/?filter=unsinn").text  # Unbekannter Filter: alles zeigen
+
+
 def test_report_has_critical_section(setup_host, client, ntfy_calls, full_report):
     add_kev("CVE-2026-0001")
     client.post("/einstellungen/bericht-senden")

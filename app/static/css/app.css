@@ -251,6 +251,9 @@ html:not([data-theme-pref]) [data-theme-icon="auto"] { display: inline-flex; }
 .tile-high { border-color: var(--high-border); }
 .tile-high .tile-label { color: var(--high-text); }
 .tile-info .tile-label { color: var(--info-text); }
+a.tile-link { color: inherit; text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s; }
+a.tile-link:hover { border-color: var(--primary); }
+a.tile-link.is-active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 @media (max-width: 767px) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tile { padding: 12px; border-radius: 12px; }
