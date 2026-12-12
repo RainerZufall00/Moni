@@ -84,7 +84,7 @@ def offline_page(request: Request):
 
 @router.get("/", response_class=HTMLResponse)
 def dashboard(request: Request, user: dict = Depends(current_user), db: Session = Depends(get_session),
-              cfg: Config = Depends(get_config)):
+              cfg: Config = Depends(get_config), filter: str | None = None):
     from app.web_hosts import STAGE_BADGE, STAGE_SHORT, URGENCY_BADGE, URGENCY_LABEL, host_view
 
     settings = load_settings(db)
@@ -96,6 +96,16 @@ def dashboard(request: Request, user: dict = Depends(current_user), db: Session 
                    key=lambda v: ({"still": 0, "ok": 1, "wartet": 2}[v.status], v.host.name))
     data = rules.summary(db, settings)
     findings = data["findings"]
+    # Klick auf eine Kachel: Liste auf genau die Funde dieser Kachel einschränken
+    matches = {
+        "kev": lambda f: rules.classify(f, settings) == "kev",
+        "instant": lambda f: rules.classify(f, settings) in ("high", "instant"),
+        "report": (lambda f: report_important(f, settings)) if settings.report.detail != "full"
+        else (lambda f: rules.classify(f, settings) == "report"),
+    }
+    if filter not in matches:
+        filter = None
+    shown = [f for f in findings if matches[filter](f)] if filter else findings
     first_run = not hosts and db.scalar(select(Container.id).limit(1)) is None
     return render(request, "dashboard.html", {
         "first_run": first_run, **(overview(request, db) if first_run else {}),
@@ -104,8 +114,9 @@ def dashboard(request: Request, user: dict = Depends(current_user), db: Session 
                    "levels": {k.removeprefix("level_"): v for k, v in data["counts"].items() if k.startswith("level_")},
                    "report": data["counts"]["report"], "unfixed": unfixed_count(db),
                    "report_systems": len({f.subject for f in findings if report_important(f, settings)})},
+        "filter": filter, "total": len(findings),
         "next_report": next_report_text(request) if settings.report.enabled else None,
-        "stand": stand, "views": views, "findings": findings[:60], "more": max(0, len(findings) - 60),
+        "stand": stand, "views": views, "findings": shown[:60], "more": max(0, len(shown) - 60),
         "states": data["states"], "classify": lambda f: rules.classify(f, settings),
         "instant": lambda f: rules.instant_level(f, settings),
         "report_reason": lambda f: rules.report_reason(f, settings),
