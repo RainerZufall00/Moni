@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.2 – 2026-12-17
+
+**Security**
+- Trivy is now built from source (release 0.77.0) with Go 1.27.5 and golang.org/x/net 0.64.0 –
+  fixes CVE-2026-97044, -97047, -97048, -97049, -97050 and -97053 before an official Trivy release
+  ships them
+- Rebuilt image picks up the Debian security update for login.defs/passwd 1:4.17.5-0+deb13u1
+  (CVE-2026-150246)
 ## 0.11.1 – 2026-12-12
 
 **Security**
