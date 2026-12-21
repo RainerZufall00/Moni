@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.3 – 2026-12-21
+
+**Security**
+- The self-built Trivy now carries its real version (v0.77.0) in the Go build info. Before, it had a
+  pseudo-version (v0.0.0-…), so the scan reported Moni with old Trivy CVEs (CVE-2026-55092,
+  CVE-2026-54448, fixed in Trivy 0.71) – false positives
 ## 0.11.2 – 2026-12-17
 
 **Security**

@@ -6,6 +6,8 @@
 # Image hinkt bei Go- und Bibliotheks-Fixes oft hinterher. Fester Commit des Release-Tags; Module
 # werden über go.sum geprüft. Neue Trivy-Version: TRIVY_VERSION und TRIVY_COMMIT von Hand anheben,
 # die Zeile mit `go get` anpassen oder streichen, sobald das Release die Fixes selbst mitbringt.
+# Der Tag wird mitgeholt, damit Go die Version (v0.77.0+dirty) in die Build-Info schreibt – ohne ihn
+# steht dort eine Pseudo-Version v0.0.0-…, und Trivy meldet sich selbst mit alten Trivy-CVEs.
 FROM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS trivy
 ARG TRIVY_VERSION=0.77.0
 ARG TRIVY_COMMIT=4443afacf0ed5869ea54462418ba06d9aaecdc0d
@@ -13,8 +15,9 @@ ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-trimpath
 WORKDIR /src
 RUN --mount=type=cache,target=/go/pkg/mod \
     git init -q . \
- && git fetch -q --depth 1 https://github.com/aquasecurity/trivy "$TRIVY_COMMIT" \
- && git checkout -q FETCH_HEAD \
+ && git fetch -q --depth 1 https://github.com/aquasecurity/trivy "refs/tags/v${TRIVY_VERSION}:refs/tags/v${TRIVY_VERSION}" \
+ && test "$(git rev-parse "v${TRIVY_VERSION}^{commit}")" = "$TRIVY_COMMIT" \
+ && git checkout -q "$TRIVY_COMMIT" \
  && go get golang.org/x/net@v0.64.0 \
  && go build -ldflags "-s -w -X github.com/aquasecurity/trivy/pkg/version/app.ver=${TRIVY_VERSION}" \
       -o /usr/local/bin/trivy ./cmd/trivy
