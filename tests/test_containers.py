@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import timedelta
 from pathlib import Path
 
 import httpx
@@ -559,3 +560,24 @@ def test_failing_scans_do_not_starve_other_containers(dh, cfg):
         dockhand.poll(s, cfg)
         dockhand.poll(s, cfg)
     assert any("nginx" in ref for ref in scanned)
+
+
+def test_containers_of_removed_environment_expire(dh, cfg):
+    """In Dockhand gelöschte Umgebung: Container gelten als fehlend und verschwinden nach der Frist."""
+    from app.models import utcnow
+
+    web = [{"id": "w", "name": "web", "image": "nginx:1"}]
+    with session_factory()() as s:
+        s.add(Container(env_id="9", env_name="alt", name="alt", image="nginx", scanned_at=utcnow()))
+        s.commit()
+        dockhand.transport = _dockhand_with([], envs=[])  # leere Antwort: lieber nichts verwerfen
+        dockhand.poll(s, cfg)
+        assert s.query(Container).filter_by(name="alt").one().missing_since is None
+        dockhand.transport = _dockhand_with(web)
+        dockhand.poll(s, cfg)
+        gone = s.query(Container).filter_by(name="alt").one()
+        assert gone.missing_since is not None
+        gone.missing_since -= dockhand.MISSING_GRACE + timedelta(hours=1)
+        s.commit()
+        dockhand.poll(s, cfg)
+        assert [c.name for c in s.query(Container)] == ["web"]

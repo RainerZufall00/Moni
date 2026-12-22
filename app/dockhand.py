@@ -21,7 +21,7 @@ welche Felder deine Dockhand-Version liefert, zeigt die Diagnose auf der Contain
 """
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -282,19 +282,22 @@ def _upsert(session: Session, env_id: str, env_name: str, containers: list[dict]
         session.flush()
         seen.add(row.id)
 
-    for name, row in existing.items():
-        if row.id in seen:
-            continue
-        # Fehlt in dieser Abfrage – z. B. während eines Redeploys. Erst nach einer Woche löschen,
-        # damit Einstufung und „Eigenes Image“ einen Neustart überstehen.
-        if row.missing_since is None:
-            row.missing_since = now
-        elif now - row.missing_since > MISSING_GRACE:
-            from app.rules import forget_subject
-
-            forget_subject(session, f"ctr:{row.id}")
-            session.delete(row)
+    for row in existing.values():
+        if row.id not in seen:
+            _mark_missing(session, row, now)
     return seen
+
+
+def _mark_missing(session: Session, row: Container, now: datetime) -> None:
+    """Fehlt in dieser Abfrage – z. B. während eines Redeploys. Erst nach einer Woche löschen,
+    damit Einstufung und „Eigenes Image“ einen Neustart überstehen."""
+    if row.missing_since is None:
+        row.missing_since = now
+    elif now - row.missing_since > MISSING_GRACE:
+        from app.rules import forget_subject
+
+        forget_subject(session, f"ctr:{row.id}")
+        session.delete(row)
 
 
 def _store_cves(container: Container, fixed: list[dict], added: list[dict], remaining: list[dict]) -> None:
@@ -395,6 +398,7 @@ def poll(session: Session, cfg: Config) -> list[str]:
 
 def _poll(session: Session, cfg: Config) -> list[str]:
     errors: list[str] = []
+    known: set[str] = set()
     try:
         with client(cfg) as c:
             envs = as_list(_get(c, "/api/environments"), "environments")
@@ -403,6 +407,7 @@ def _poll(session: Session, cfg: Config) -> list[str]:
                 env_name = str(pick(env, "name", "Name", default=env_id))
                 if not env_id:
                     continue
+                known.add(env_id)
                 try:
                     _upsert(session, env_id, env_name, *fetch_env(c, env_id))
                     session.commit()
@@ -413,6 +418,11 @@ def _poll(session: Session, cfg: Config) -> list[str]:
         session.rollback()
         errors.append(str(exc))
         return errors
+
+    if known:  # Umgebung in Dockhand gelöscht: ihre Container gelten als fehlend
+        for row in session.scalars(select(Container).where(Container.env_id.not_in(known))):
+            _mark_missing(session, row, utcnow())
+        session.commit()
 
     # Scans: Container mit Update zuerst, dann eigene Images, dann die übrigen (öffentlichere Stufe zuerst).
     # Zuletzt fehlgeschlagene kommen ans Ende, sonst brauchen sie das Budget bei jedem Lauf auf.
