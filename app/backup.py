@@ -16,6 +16,7 @@ from datetime import date
 from pathlib import Path
 
 from app.config import get_config
+from app.secretbox import write_private
 
 KEEP = 7
 
@@ -36,8 +37,7 @@ def backup(target_dir: Path | None = None) -> Path:
     # einer Wiederherstellung unlesbar. Die Sicherung enthält damit Zugangsdaten: sicher ablegen!
     key = source.parent / ".secret_key"
     if key.exists():
-        (target_dir / "moni-secret.key").write_bytes(key.read_bytes())
-        (target_dir / "moni-secret.key").chmod(0o600)
+        write_private(target_dir / "moni-secret.key", key.read_bytes())
     return target
 
 

@@ -304,3 +304,29 @@ def test_open_login_warning(client, cfg):
     cfg2 = cfg.model_copy(update={"auth_disabled": False, "oidc_issuer": "https://id.example", "oidc_client_id": "x"})
     assert open_login(cfg2)
     assert not open_login(cfg2.model_copy(update={"oidc_allowed_groups": "moni-admins"}))
+
+
+def test_key_files_are_never_world_readable(cfg, monkeypatch, tmp_path):
+    """Schlüssel entstehen gleich mit Rechten 0600, nicht erst nach einem chmod."""
+    import os
+    from pathlib import Path
+
+    from app import backup
+
+    monkeypatch.setattr(Path, "chmod", lambda *a, **k: None)  # Zustand vor einem nachträglichen chmod
+    old = os.umask(0o022)
+    try:
+        key = secretbox._key_file(cfg, ".secret_key", lambda: "schluessel")
+        assert key == "schluessel" and secretbox._key_file(cfg, ".secret_key", lambda: "neu") == key  # bleibt gleich
+        assert (tmp_path / ".secret_key").stat().st_mode & 0o777 == 0o600
+
+        import sqlite3
+
+        sqlite3.connect(tmp_path / "moni.db").close()
+        monkeypatch.setattr(backup, "get_config", lambda: cfg)
+        for _ in range(2):  # zweite Sicherung überschreibt die vorhandene Kopie
+            backup.backup()
+        copy = tmp_path / "backup" / "moni-secret.key"
+        assert copy.read_text() == key and copy.stat().st_mode & 0o777 == 0o600
+    finally:
+        os.umask(old)

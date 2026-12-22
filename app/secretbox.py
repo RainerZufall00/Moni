@@ -4,6 +4,7 @@ Der Schlüssel liegt als Datei im Datenordner (``.secret_key``), getrennt von de
 Eine kopierte Datenbankdatei allein enthält die Tokens also nicht im Klartext.
 """
 
+import os
 import secrets
 from functools import lru_cache
 from pathlib import Path
@@ -22,6 +23,13 @@ def data_dir(cfg: Config) -> Path | None:
     return None if path in ("", ":memory:") else Path(path).parent
 
 
+def write_private(path: Path, data: bytes) -> None:
+    """Datei schreiben, die von Anfang an nur der eigene Benutzer lesen darf."""
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as fh:
+        path.chmod(0o600)  # falls die Datei schon mit anderen Rechten da war
+        fh.write(data)
+
+
 def _key_file(cfg: Config, name: str, generate) -> str:
     directory = data_dir(cfg)
     if directory is None:
@@ -29,8 +37,7 @@ def _key_file(cfg: Config, name: str, generate) -> str:
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / name
     if not path.exists():
-        path.write_text(generate())
-        path.chmod(0o600)
+        write_private(path, generate().encode())
     return path.read_text().strip()
 
 
