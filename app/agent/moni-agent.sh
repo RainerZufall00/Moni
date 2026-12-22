@@ -13,7 +13,7 @@
 # erledigt erscheinen. Abschalten: MONI_APT_HOOK=0 in /etc/moni-agent.conf.
 set -eu
 
-AGENT_VERSION=4
+AGENT_VERSION=5
 CONF=/etc/moni-agent.conf
 APT_HOOK=/etc/apt/apt.conf.d/99moni-agent
 
@@ -74,7 +74,9 @@ if [ "${MONI_APT_UPDATE:-1}" = "1" ]; then
         || echo "moni-agent: apt-get update fehlgeschlagen: $(head -c 300 "$tmp/apt-err")" >&2
 fi
 
-LC_ALL=C apt list --upgradable 2>/dev/null >"$tmp/upgradable" || true
+# Ohne verlässliche Liste nichts melden: Eine leere hieße in Moni „alles aktuell“
+LC_ALL=C apt list --upgradable 2>"$tmp/apt-err" >"$tmp/upgradable" \
+    || { echo "moni-agent: apt list fehlgeschlagen, nichts gemeldet: $(tail -c 300 "$tmp/apt-err")" >&2; exit 1; }
 
 # Quellpaket zu jedem Binärpaket (für den Abgleich mit dem Debian Security Tracker)
 names=$(sed -n 's#^\([^/ ]*\)/.*#\1#p' "$tmp/upgradable" | sort -u)

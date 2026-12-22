@@ -238,7 +238,7 @@ def test_install_script_rendering_and_syntax(client, tmp_path):
     assert "__" not in script.replace("__name__", "")  # alle Platzhalter ersetzt
     assert 'MONI_URL="${MONI_URL:-}"' in script  # Adresse kommt aus dem Befehl, nicht aus der Anfrage
     assert 'MONI_INTERVAL="${MONI_INTERVAL:-12}"' in script
-    assert "AGENT_VERSION=4" in script
+    assert "AGENT_VERSION=5" in script
     assert "99moni-agent" in script and "DPkg::Post-Invoke" in script  # apt-Hook: Meldung nach Updates
     assert client.get("/agent/install.sh?interval=12", headers={"host": "evil.example"}).text == script
     path = tmp_path / "install.sh"
@@ -331,3 +331,32 @@ def test_unusable_unattended_timestamp_does_not_break_pages(client, last):
     for path in ("/", "/systeme", f"/systeme/{host_id}"):
         assert client.get(path).status_code == 200
     assert "noch nie gelaufen" in client.get(f"/systeme/{host_id}").text
+
+
+def test_agent_does_not_report_when_apt_list_fails(tmp_path):
+    """Scheitert „apt list“, darf der Agent keine leere Liste melden – sonst gelten alle Lücken als behoben."""
+    import os
+
+    from app.ingest import agent_source
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    sent = tmp_path / "sent"
+    (tmp_path / "conf").write_text("MONI_URL=http://moni\nMONI_TOKEN=mn_x\nMONI_APT_HOOK=2\n")
+    script = tmp_path / "agent.sh"
+    script.write_text(agent_source().replace("CONF=/etc/moni-agent.conf", f"CONF={tmp_path}/conf"))
+
+    def run(apt: str):
+        sent.unlink(missing_ok=True)
+        for name, body in {"apt": apt, "apt-get": "exit 0", "dpkg-query": "exit 1",
+                           "curl": f"touch {sent}; echo ok"}.items():
+            (bin_dir / name).write_text(f"#!/bin/sh\n{body}\n")
+            (bin_dir / name).chmod(0o755)
+        return subprocess.run(["sh", str(script)], capture_output=True, text=True,
+                              env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"})
+
+    broken = run('echo "E: Malformed entry 1 in list file" >&2; exit 100')
+    assert broken.returncode != 0 and not sent.exists()
+    assert "Malformed entry" in broken.stderr  # Ursache steht im Journal des Hosts
+    healthy = run('echo "Listing..."; echo "WARNING: apt does not have a stable CLI interface" >&2')
+    assert healthy.returncode == 0 and sent.exists(), healthy.stderr
