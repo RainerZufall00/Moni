@@ -14,7 +14,8 @@
 # afterwards in Moni under Settings → Setup. Credentials are stored there encrypted.
 #
 # Image tag: :latest gets every update (Dockhand shows it). To install updates deliberately,
-# use the immutable tag of a build instead, e.g. :sha-1a2b3c4 (see ghcr.io).
+# use the version tag instead, e.g. :0.11.3. The weekly security build updates these tags too; to pin
+# one exact image, use its digest: ghcr.io/…/moni@sha256:… (see ghcr.io).
 #
 # If the image is private (like a private repository): add the registry ghcr.io in Dockhand
 # with your GitHub user and a token with the "read:packages" scope.
