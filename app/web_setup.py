@@ -374,6 +374,7 @@ async def _save_and_check(request: Request, db: Session, key: str) -> tuple[bool
             trigger_poll("github", base)
             msg += " – " + _("{n} ausgewählt, die Prüfung läuft im Hintergrund.").format(n=len(updated.github.repos))
         elif ok:
+            trigger_poll("github", base)  # räumt abgewählte Repositories gleich auf
             msg += " – " + _("jetzt in Schritt 3 die Repositories auswählen.")
         return ok, msg
 
