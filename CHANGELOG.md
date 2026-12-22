@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.11.4 – 2026-12-22
+
+**After updating:** install agent v5 on every host (the command is in the interface). Old agents keep
+working, but still report “no updates” when `apt` fails. The first run may show many kernel findings
+at once – they existed before, but were not recognised. Nothing changes in the database or the compose
+file; going back to 0.11.3 works.
+
+**Security**
+- Allowed OIDC groups are now also checked for existing sessions
+- The ntfy token stays bound to its address when it is changed through the API
+- A scan only receives the credentials of the matching registry
+- Key files are created with mode 0600 right away
+- The API docs load Swagger UI in a fixed version with a checksum
+
+**Fixed**
+- Kernel updates on Debian/Ubuntu are matched to the CVEs of the `linux` source package
+- Agent v5: reports nothing when `apt list` fails, instead of “no updates”
+- An invalid timestamp from one host no longer breaks the evaluation
+- Two evaluations at the same time no longer send the same push twice
+- An invalid ntfy address counts as a failed push
+- Several updates with the same name are all kept
+- Failed scans no longer push other containers out of the queue
+- Deselected GitHub repositories and containers of deleted Dockhand environments are cleaned up
+- After sign-in you land on the full address you wanted to open
+
 ## 0.11.3 – 2026-12-21
 
 **Security**
