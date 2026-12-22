@@ -360,3 +360,24 @@ def test_agent_does_not_report_when_apt_list_fails(tmp_path):
     assert "Malformed entry" in broken.stderr  # Ursache steht im Journal des Hosts
     healthy = run('echo "Listing..."; echo "WARNING: apt does not have a stable CLI interface" >&2')
     assert healthy.returncode == 0 and sent.exists(), healthy.stderr
+
+
+def test_updates_with_the_same_name_all_stay(client):
+    """Zwei gleichnamige Updates (z. B. mehrere ESPHome-Geräte) bleiben auch bei der nächsten Abfrage zwei."""
+    from app.hosts import Upgradable, replace_packages
+
+    start = utcnow()
+    items = [Upgradable("ESPHome", "Add-on", "2", "", "1a"), Upgradable("ESPHome", "Add-on", "2", "", "1b")]
+    with session_factory()() as s:
+        host = Host(name="ha", kind="homeassistant", stage=2, token_hash="x", token_hint="")
+        s.add(host)
+        for hour in range(3):
+            replace_packages(host, items, start + timedelta(hours=hour))
+            s.commit()
+            s.expire_all()
+            assert sorted(p.installed for p in host.packages) == ["1a", "1b"]
+        assert {p.first_seen for p in host.packages} == {start}
+        replace_packages(host, items[1:], start)
+        s.commit()
+        s.expire_all()
+        assert [p.installed for p in host.packages] == ["1b"]

@@ -163,11 +163,15 @@ def build_report(*, hostname: str, kernel: str, agent_version: str, os_release: 
 
 def replace_packages(host: Host, items: list[Upgradable], now: datetime) -> None:
     """Paketliste des Hosts durch den neuen Stand ersetzen (``first_seen`` bleibt erhalten)."""
-    previous = {(p.name, p.arch): p for p in host.packages}
+    previous: dict[tuple[str, str], list[HostPackage]] = {}  # gleicher Name mehrfach möglich (Home Assistant)
+    for p in host.packages:
+        previous.setdefault((p.name, p.arch), []).append(p)
     keep: list[HostPackage] = []
     for item in items:
-        pkg = previous.get((item.name, item.arch))
-        if pkg is None:
+        rows = previous.get((item.name, item.arch))
+        if rows:
+            pkg = rows.pop(0)
+        else:
             pkg = HostPackage(name=item.name, arch=item.arch, first_seen=now)
         pkg.source = item.source or item.name
         pkg.installed = item.installed
