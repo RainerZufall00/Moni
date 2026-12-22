@@ -86,7 +86,7 @@ async def send(
                 result = SendResult(True, ntfy_id=ntfy_id)
             else:
                 result = SendResult(False, _("ntfy antwortet mit HTTP {code}: {text}").format(code=resp.status_code, text=resp.text[:200]))
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             result = SendResult(False, _("ntfy nicht erreichbar: {error}").format(error=exc))
 
     entry.ok = result.ok

@@ -54,3 +54,11 @@ def test_scheduled_empty_report_is_skipped(client, ntfy_calls, cfg):
 
     assert asyncio.run(run_daily_report(cfg)) is None
     assert ntfy_calls == []
+
+
+def test_invalid_server_address_is_a_failed_push(client):
+    """Tippfehler im Port: Meldung statt HTTP 500, und spätere Auswertungen laufen weiter."""
+    r = client.post("/einrichtung/ntfy", data={"ntfy.url": "https://ntfy.example.org:80a", "ntfy.topic": "t"})
+    assert r.status_code == 200 and "ntfy nicht erreichbar" in r.text
+    assert client.post("/einstellungen/test-push").status_code == 200
+    assert client.get("/api/v1/notifications").json()[0]["ok"] is False
