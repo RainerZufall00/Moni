@@ -319,3 +319,36 @@ def test_compact_report_only_important_and_only_new(setup_host, client, cfg, ntf
     r = client.post("/einstellungen/bericht-senden")  # „jetzt senden“ geht immer
     assert len(ntfy_calls) == n + 3
     assert "Sammelbericht" in client.get("/").text and "Systeme mit Wichtigem" in client.get("/").text
+
+
+def test_parallel_evaluations_send_each_push_once(client, cfg):
+    """5-Minuten-Lauf und Host-Push gleichzeitig: Der zweite sieht, was der erste schon gemeldet hat."""
+    from app import notify
+    from app.models import HostCVE
+
+    calls = []
+
+    async def slow(request):
+        calls.append(request)
+        await asyncio.sleep(0.1)
+        return httpx.Response(200, json={"id": "x"})
+
+    with session_factory()() as s:
+        host = Host(name="a", stage=1, token_hash="x", token_hint="", last_seen_at=utcnow())
+        host.cves = [HostCVE(cve="CVE-2024-1", source="openssl", fixed_version="1")]
+        s.add_all([host, KevEntry(cve="CVE-2024-1")])
+        s.commit()
+
+    async def one():
+        with session_factory()() as s:
+            await rules.evaluate(s, cfg)
+
+    async def both():
+        await asyncio.gather(one(), one())
+
+    notify.transport = httpx.MockTransport(slow)
+    try:
+        run(both())
+    finally:
+        notify.transport = None
+    assert len(calls) == 1

@@ -12,6 +12,7 @@ Eskalation (abschaltbar): CVE landet neu in KEV, EPSS überschreitet die Schwell
 wird höher eingestuft. Zusätzlich: Alarm (einmal pro Ausfall), wenn sich ein System nicht meldet.
 """
 
+import asyncio
 import logging
 from collections import defaultdict
 from collections.abc import Callable
@@ -264,8 +265,18 @@ def _record(session: Session, f: Finding, level: str, log_id: int | None = None)
     state.log_id = log_id
 
 
+_evaluating = asyncio.Lock()
+
+
 async def evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
-    """Sofort-Pushes und Alarme für stille Systeme senden. Idempotent."""
+    """Sofort-Pushes und Alarme für stille Systeme senden. Idempotent.
+
+    Immer nur ein Lauf zugleich: „schon gemeldet“ wird erst nach dem Senden vermerkt."""
+    async with _evaluating:
+        return await _evaluate(session, cfg)
+
+
+async def _evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
     s = load_settings(session)
     forget_orphans(session)
     target = notify.resolve_target(cfg, s)
