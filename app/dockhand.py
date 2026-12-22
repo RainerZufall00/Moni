@@ -414,11 +414,12 @@ def _poll(session: Session, cfg: Config) -> list[str]:
         errors.append(str(exc))
         return errors
 
-    # Scans: Container mit Update zuerst, dann eigene Images, dann die übrigen (öffentlichere Stufe zuerst)
+    # Scans: Container mit Update zuerst, dann eigene Images, dann die übrigen (öffentlichere Stufe zuerst).
+    # Zuletzt fehlgeschlagene kommen ans Ende, sonst brauchen sie das Budget bei jedem Lauf auf.
     budget = cfg.scans_per_run
     own_age = own_rescan(session)
     todo = session.scalars(select(Container).where(Container.missing_since.is_(None))
-                           .order_by(Container.has_update.desc(), Container.watch_all.desc(),
+                           .order_by(Container.scan_error.is_not(None), Container.has_update.desc(), Container.watch_all.desc(),
                                      Container.stage, Container.name)).all()
     for container in todo:
         if budget <= 0:

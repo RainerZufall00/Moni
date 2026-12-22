@@ -529,3 +529,33 @@ def test_push_log_links_ntfy_id_and_resend(dh, cfg, client, ntfy_calls):
     r = client.post(f"/pushes/{log_id}/erneut")
     assert "Erneut gesendet" in r.text and len(ntfy_calls) == n + 1
     assert json.loads(ntfy_calls[-1].content)["title"].endswith("(erneut)")
+
+
+def _dockhand_with(containers, pending=(), envs=({"id": 1, "name": "nas"},)):
+    def handler(request):
+        path = request.url.path
+        for end, data in (("environments", envs), ("pending-updates", pending), ("containers", containers)):
+            if path.endswith(end):
+                return httpx.Response(200, json=list(data))
+        return httpx.Response(200, json=[])
+    return httpx.MockTransport(handler)
+
+
+def test_failing_scans_do_not_starve_other_containers(dh, cfg):
+    """Zehn Updates aus einer Registry ohne Zugang dürfen das Scan-Budget nicht dauerhaft aufbrauchen."""
+    def runner(_cfg, ref):
+        scanned.append(ref)
+        if "priv" in ref:
+            raise trivy.TrivyError("DENIED")
+        return {"Metadata": {"RepoDigests": [ref]}, "Results": []}
+
+    scanned = []
+    trivy.runner = runner
+    dockhand.transport = _dockhand_with(
+        [{"id": f"p{i}", "name": f"p{i}", "image": f"ghcr.io/me/priv{i}:1", "imageDigest": f"sha256:{i}a"} for i in range(10)]
+        + [{"id": "w", "name": "web", "image": "nginx:1", "imageDigest": "sha256:ff"}],
+        [{"containerId": f"p{i}", "hasImageUpdate": True, "newDigest": f"sha256:{i}b"} for i in range(10)])
+    with session_factory()() as s:
+        dockhand.poll(s, cfg)
+        dockhand.poll(s, cfg)
+    assert any("nginx" in ref for ref in scanned)
