@@ -48,19 +48,21 @@ def _client(cfg: Config):
     return oauth.pocketid
 
 
-def current_user(request: Request, cfg: Config = Depends(get_config)) -> dict:
-    if cfg.auth_disabled:
-        return DEV_USER
-    user = request.session.get("user")
-    if not user:
-        raise NotAuthenticated()
-    return user
-
-
 def optional_user(request: Request, cfg: Config = Depends(get_config)) -> dict | None:
     if cfg.auth_disabled:
         return DEV_USER
-    return request.session.get("user")
+    user = request.session.get("user")
+    # Auch für bestehende Sitzungen prüfen: Die Gruppe kann nach dem Login vorgeschrieben worden sein
+    if user and cfg.allowed_groups and not cfg.allowed_groups.intersection(user.get("groups") or []):
+        return None
+    return user
+
+
+def current_user(request: Request, cfg: Config = Depends(get_config)) -> dict:
+    user = optional_user(request, cfg)
+    if not user:
+        raise NotAuthenticated()
+    return user
 
 
 def safe_next(value: str | None) -> str:

@@ -86,3 +86,22 @@ def test_callback_rejects_user_without_group(oidc_client, monkeypatch):
 ])
 def test_safe_next(value, expected):
     assert auth.safe_next(value) == expected
+
+
+def test_group_restriction_applies_to_existing_sessions(oidc_client, monkeypatch):
+    """Wird die Gruppe erst später verlangt, endet der Zugriff bestehender Sitzungen sofort."""
+    c, client = oidc_client
+    app_cfg = c.app.state.cfg
+    app_cfg.oidc_allowed_groups = ""
+    _fake_token(monkeypatch, client, {"sub": "u2", "name": "Gast", "groups": ["family"]})
+    c.get("/auth/callback?code=abc&state=xyz")
+    assert c.get("/einstellungen").status_code == 200
+
+    app_cfg.oidc_allowed_groups = "homelab-admins"
+    r = c.get("/einstellungen")
+    assert r.status_code == 303 and r.headers["location"].startswith("/login")
+    assert c.get("/api/v1/me").status_code == 401
+    assert c.get("/login").status_code == 200  # keine Endlosschleife zwischen Login und Startseite
+
+    app_cfg.oidc_allowed_groups = "homelab-admins, family"  # Gruppe passt wieder: kein neuer Login nötig
+    assert c.get("/einstellungen").status_code == 200
