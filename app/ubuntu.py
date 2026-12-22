@@ -55,6 +55,18 @@ def _pro(eco: str) -> str:
     return eco.replace("Ubuntu:", "Ubuntu:Pro:", 1)
 
 
+_META_VERSION = re.compile(r"(\d+\.\d+\.\d+)\.(\d+)\.\d+(~.*)?")
+
+
+def _kernel_version(version: str) -> str:
+    """``linux-meta`` zählt bis Ubuntu 22.04 anders (5.15.0.217.182) als ``linux`` (5.15.0-217.227).
+
+    Gleich ist nur die Nummer 217; der Rest wird so gewählt, dass dieser Stand als enthalten gilt.
+    """
+    m = _META_VERSION.fullmatch(version)
+    return f"{m.group(1)}-{m.group(2)}.99999{m.group(3) or ''}" if m else version
+
+
 def _client(timeout: float = 30) -> httpx.Client:
     return httpx.Client(transport=transport, timeout=timeout, headers={"User-Agent": "moni-homelab-dashboard"})
 
@@ -90,7 +102,7 @@ def _batch(c: httpx.Client, queries: list[dict]) -> list[set[str]]:
 
 def _details(c: httpx.Client, vuln_id: str, eco: str, source: str, installed: str,
              candidate: str) -> tuple[str, str] | None:
-    """(Priorität, Fix-Version) aus dem OSV-Datensatz; None bei Fehler."""
+    """(Priorität, Fix-Version) aus dem OSV-Datensatz, unbekannt = leer; None bei Fehler."""
     from app.debian import vercmp
 
     try:
@@ -115,7 +127,7 @@ def _details(c: httpx.Client, vuln_id: str, eco: str, source: str, installed: st
                         fixed = f
                 except ValueError:
                     continue
-    return (priority if priority in PRIORITIES else ""), fixed or candidate
+    return (priority if priority in PRIORITIES else ""), fixed
 
 
 def fixed_cves(host: Host, existing: dict[tuple[str, str], HostCVE] | None = None) -> list:
@@ -123,8 +135,16 @@ def fixed_cves(host: Host, existing: dict[tuple[str, str], HostCVE] | None = Non
     from app.debian import FixedCVE
 
     eco = ecosystem(host)
-    items = sorted({(p.source, p.installed, p.candidate) for p in host.packages
-                    if p.tracked and p.installed and p.candidate})
+    shown = {}  # Version für den Vergleich → Version laut Paket
+    items = set()
+    for p in host.packages:
+        if p.tracked and p.installed and p.candidate:
+            inst, cand = p.installed, p.candidate
+            if p.source.split("-")[0] == "linux":
+                inst, cand = _kernel_version(inst), _kernel_version(cand)
+            shown[cand] = p.candidate
+            items.add((p.source, inst, cand))
+    items = sorted(items)
     if not eco or not items:
         return []
     ecos = [_pro(eco) if "+esm" in cand else eco for _s, _i, cand in items]
@@ -151,7 +171,7 @@ def fixed_cves(host: Host, existing: dict[tuple[str, str], HostCVE] | None = Non
                     out[key] = FixedCVE(cve, src, prev.fixed_version, prev.urgency)
                     continue
                 info = _details(c, vid, e, src, inst, cand) if time.monotonic() < deadline else None
-                urgency, fixed = info or ("", cand)  # ohne Details: beim nächsten Lauf erneut
-                out[key] = FixedCVE(cve, src, fixed, urgency)
+                urgency, fixed = info or ("", "")  # ohne Details: beim nächsten Lauf erneut
+                out[key] = FixedCVE(cve, src, fixed or shown[cand], urgency)
     return sorted(out.values(), key=lambda f: (f.source, f.cve))
 

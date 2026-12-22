@@ -138,3 +138,31 @@ def test_debian_hosts_do_not_ask_osv(client, osv):
     _, token, _ = create_host(client)
     ingest(client, token)  # Debian trixie aus test_hosts
     assert osv.batches == []
+
+
+def test_kernel_update_is_matched_with_the_linux_source(client, osv, monkeypatch):
+    """linux-meta zählt anders (5.15.0.217.182) als das Quellpaket linux (5.15.0-217.227)."""
+    from app.debian import vercmp
+
+    def still_open(query):
+        fixed = {"linux": "5.15.0-217.227", "linux-hwe-6.8": "6.8.0-163.163~22.04.1"}.get(query["package"]["name"])
+        return ["UBUNTU-CVE-2026-2222"] if fixed and vercmp(query["version"], fixed) < 0 else []
+
+    def handler(request):
+        if request.url.path == "/v1/querybatch":
+            queries = json.loads(request.content)["queries"]
+            return httpx.Response(200, json={"results": [{"vulns": [{"id": i} for i in still_open(q)]} for q in queries]})
+        return httpx.Response(500)  # ohne Details: angezeigt wird die neue Version des Pakets
+
+    monkeypatch.setattr(ubuntu, "transport", httpx.MockTransport(handler))
+    host_id, token, _ = create_host(client, name="media")
+
+    def push(installed, candidate, source="linux-meta"):
+        r = ingest(client, token, os_release=OS_RELEASE, dpkg=f"linux-image-generic\t{source}\t{installed}\n",
+                   upgradable=f"linux-image-generic/jammy-security {candidate} amd64 [upgradable from: {installed}]\n")
+        with session_factory()() as s:
+            return r.json()["security_cves"], [(c.source, c.fixed_version) for c in s.get(Host, host_id).cves]
+
+    assert push("5.15.0.216.181", "5.15.0.217.182") == (1, [("linux", "5.15.0.217.182")])
+    assert push("5.15.0.217.182", "5.15.0.218.183")[0] == 0  # schon behoben
+    assert push("6.8.0-162.162~22.04.1", "6.8.0-163.163~22.04.1", "linux-meta-hwe-6.8")[0] == 1

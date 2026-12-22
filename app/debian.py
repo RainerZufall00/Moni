@@ -12,6 +12,7 @@ Release (status open/undetermined) werden bei Hosts nicht erfasst.
 
 import logging
 import lzma
+import re
 import tempfile
 from collections import defaultdict
 from dataclasses import dataclass
@@ -224,6 +225,19 @@ def refresh_binaries(session: Session, releases: set[str]) -> FeedStatus:
     return status
 
 
+_KERNEL_SOURCE = re.compile(r"linux-(?:signed|meta)(-.+?)??(?:-(?:amd64|arm64|i386))?")
+
+
+def kernel_source(source: str) -> str:
+    """Quellpaket, unter dem die Sicherheitsdaten Kernel-Lücken führen.
+
+    Die installierbaren Kernel-Pakete kommen aus Hüllen um ``linux``: ``linux-signed-amd64`` (Debian),
+    ``linux-meta``/``linux-signed`` (Ubuntu, auch ``linux-meta-hwe-6.8`` → ``linux-hwe-6.8``).
+    """
+    m = _KERNEL_SOURCE.fullmatch(source)
+    return f"linux{m.group(1) or ''}" if m else source
+
+
 def source_for(session: Session, release: str, binaries: list[str]) -> dict[str, str]:
     """Quellpaket je Binärpaket; ohne Eintrag gilt der Binärname."""
     out = {b: b for b in binaries}
@@ -233,7 +247,7 @@ def source_for(session: Session, release: str, binaries: list[str]) -> dict[str,
         select(DebianBinary.binary, DebianBinary.source)
         .where(DebianBinary.release == release, DebianBinary.binary.in_(binaries))
     )
-    out.update({b: s for b, s in rows})
+    out.update({b: kernel_source(s) for b, s in rows})
     return out
 
 

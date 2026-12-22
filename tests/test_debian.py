@@ -175,3 +175,37 @@ def test_refresh_error_keeps_old_data(db):
     assert "500" in st.error
     assert db.query(DebianFix).count() == 5
     assert db.get(FeedStatus, debian.FEED_NAME).entries == 1
+
+
+@pytest.mark.parametrize("source,expected", [
+    ("linux-signed-amd64", "linux"), ("linux-signed-arm64", "linux"), ("linux-signed-6.1-amd64", "linux-6.1"),
+    ("linux-signed", "linux"), ("linux-meta", "linux"), ("linux-meta-hwe-6.8", "linux-hwe-6.8"),
+    ("linux-signed-aws", "linux-aws"), ("linux", "linux"), ("linux-hwe-6.8", "linux-hwe-6.8"),
+    ("linux-firmware", "linux-firmware"), ("openssl", "openssl"),
+])
+def test_kernel_source(source, expected):
+    assert debian.kernel_source(source) == expected
+
+
+def test_kernel_update_reports_its_cves(client):
+    """linux-image-amd64 kommt aus linux-signed-amd64, der Tracker führt Kernel-Lücken unter linux."""
+    from app.db import session_factory
+    from app.hosts import apply_report, build_report
+    from app.models import DebianBinary, DebianFix, FeedStatus, Host
+
+    with session_factory()() as s:
+        host = Host(name="vm", stage=1, token_hash="x", token_hint="")
+        s.add_all([host, FeedStatus(name=debian.FEED_NAME, entries=1),
+                   DebianFix(source="linux", release="trixie", cve="CVE-2025-9", fixed_version="6.12.48-1"),
+                   DebianFix(source="linux", release="trixie", cve="CVE-2025-1", fixed_version="6.12.41-1"),
+                   DebianBinary(release="trixie", binary="linux-image-amd64", source="linux-signed-amd64")])
+        s.commit()
+        report = build_report(
+            hostname="vm", kernel="", agent_version="4", os_release="VERSION_CODENAME=trixie", debian_version="13",
+            reboot_required="0", reboot_pkgs="",
+            upgradable="linux-image-amd64/stable-security 6.12.48-1 amd64 [upgradable from: 6.12.41-1]",
+            dpkg="linux-image-amd64\tlinux-signed-amd64\t6.12.41-1")
+        assert apply_report(s, host, report) == 1
+        assert [(c.cve, c.source) for c in host.cves] == [("CVE-2025-9", "linux")]
+        # Proxmox: Zuordnung über den Paketindex statt über den Agent
+        assert debian.source_for(s, "trixie", ["linux-image-amd64"]) == {"linux-image-amd64": "linux"}

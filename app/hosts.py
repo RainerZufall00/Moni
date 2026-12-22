@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.debian import update_host_cves
+from app.debian import kernel_source, update_host_cves
 from app.models import DebianFix, Host, HostPackage, utcnow
 from app.i18n import _
 
@@ -147,7 +147,7 @@ def build_report(*, hostname: str, kernel: str, agent_version: str, os_release: 
     sources = parse_dpkg_sources(dpkg)
     packages = parse_apt_upgradable(upgradable)
     for pkg in packages:
-        pkg.source = sources.get(pkg.name, pkg.name)
+        pkg.source = kernel_source(sources.get(pkg.name, pkg.name))
     return Report(
         hostname=hostname.strip()[:255],
         kernel=kernel.strip()[:128],
