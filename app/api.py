@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import __version__, notify
+from app import __version__, connections, notify
 from app.auth import current_user
 from app.config import Config, get_config
 from app.db import get_session
@@ -71,6 +71,13 @@ def get_settings(user: dict = Depends(current_user), db: Session = Depends(get_s
 @router.put("/settings", response_model=AppSettings)
 def put_settings(body: AppSettings, request: Request, user: dict = Depends(current_user),
                  db: Session = Depends(get_session), cfg: Config = Depends(get_config)):
+    base: Config = request.app.state.cfg
+    before = (load_settings(db).ntfy.url or base.ntfy_url).rstrip("/")
+    if (body.ntfy.url or base.ntfy_url).rstrip("/") != before:  # Token gehört zum bisherigen Server
+        conn = connections.load(db, base)
+        if conn.ntfy_token:
+            conn.ntfy_token = ""
+            connections.save(db, base, conn)
     save_settings(db, body)
     scheduler = getattr(request.app.state, "scheduler", None)
     if scheduler is not None:

@@ -109,3 +109,19 @@ def test_api_put_settings(client):
     r = client.put("/api/v1/settings", content=json.dumps(body), headers={"content-type": "application/json"})
     assert r.status_code == 200
     assert client.get("/api/v1/settings").json()["report"]["time"] == "08:10"
+
+
+def test_api_drops_ntfy_token_when_server_changes(client, ntfy_calls):
+    """Wie in der Oberfläche: Der Token gehört zum bisherigen Server und geht nie an einen anderen."""
+    client.post("/einrichtung/ntfy", data={"ntfy.url": "https://ntfy.example.org", "ntfy.topic": "t",
+                                           "general.ntfy_token": "tk_geheim"})
+    data = client.get("/api/v1/settings").json()
+    data["report"]["time"] = "06:15"  # andere Einstellung ändern: Token bleibt
+    assert client.put("/api/v1/settings", json=data).status_code == 200
+    client.post("/api/v1/notifications/test")
+    assert ntfy_calls[-1].headers["authorization"] == "Bearer tk_geheim"
+
+    data["ntfy"]["url"] = "https://other.example"
+    assert client.put("/api/v1/settings", json=data).status_code == 200
+    client.post("/api/v1/notifications/test")
+    assert ntfy_calls[-1].url.host == "other.example" and "authorization" not in ntfy_calls[-1].headers
