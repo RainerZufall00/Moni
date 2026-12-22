@@ -79,3 +79,15 @@ def test_moni_uses_scanner_and_falls_back(cfg, monkeypatch):
 
 def _to_kwargs(resp) -> dict:
     return {"status_code": resp.status_code, "content": resp.content, "headers": {"content-type": resp.headers["content-type"]}}
+
+
+def test_only_the_matching_registry_login_is_sent(cfg, monkeypatch):
+    """Ein fremdes Image bekommt nie die Zugänge anderer Registries zu sehen."""
+    cfg.trivy_server = "http://trivy:4954"  # ohne Scanner: Trivy-Client in Moni
+    cfg.registry_auth = SecretStr('{"ghcr.io": "me:ghp_x", "index.docker.io": "me:dckr_x"}')
+    seen = []
+    monkeypatch.setattr(trivy, "execute", lambda *a, **k: seen.append(a[5]) or {"Results": []})
+    for ref in ("ghcr.io/me/app:1", "nginx:1", "docker.io/evil/image@sha256:1", "quay.io/x/y:1"):
+        trivy.run_trivy(cfg, ref)
+    docker = {"index.docker.io": "me:dckr_x"}
+    assert seen == [{"ghcr.io": "me:ghp_x"}, docker, docker, {}]

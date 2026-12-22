@@ -138,11 +138,12 @@ def run_trivy(cfg: Config, ref: str) -> dict:
     """Image scannen – im Scanner-Container, sonst mit dem Trivy-Client in Moni."""
     if not REF_RE.match(ref):  # Werte aus Dockhand nie als Option interpretieren lassen
         raise TrivyError(_("Ungültige Image-Referenz: {ref}").format(ref=repr(ref[:80])))
+    # Nur den Zugang der Registry mitgeben, aus der das Image kommt
+    creds = {h: a for h, a in cfg.registry_credentials().items() if registry_host(f"{h}/image") == registry_host(ref)}
     try:
-        report = _scanner(cfg, "/scan/image", {"ref": ref, "registries": cfg.registry_credentials()})
+        report = _scanner(cfg, "/scan/image", {"ref": ref, "registries": creds})
         if report is None:
-            report = execute(cfg.trivy_bin, "image", ref, cfg.trivy_cache_dir, cfg.trivy_server,
-                             cfg.registry_credentials())
+            report = execute(cfg.trivy_bin, "image", ref, cfg.trivy_cache_dir, cfg.trivy_server, creds)
         return report
     except ScanFailed as exc:
         raise TrivyError(explain_error(cfg, ref, exc.line)) from exc
