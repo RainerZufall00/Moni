@@ -13,7 +13,7 @@ from app.auth import current_user
 from app.config import Config, get_config
 from app.db import get_session, session_factory
 from app.models import Container, FeedStatus, NotificationState
-from app.scheduler import poll_dockhand
+from app.scheduler import trigger_poll
 from app.settings import load_settings
 from app.i18n import _
 from app.templating import templates
@@ -62,16 +62,7 @@ def container_list(request: Request, user: dict = Depends(current_user), db: Ses
 @router.post("/container/abfragen", response_class=HTMLResponse)
 async def container_poll(request: Request, user: dict = Depends(current_user), cfg: Config = Depends(get_config)):
     """Abfrage anstoßen. Scans können dauern – sie laufen im Hintergrund weiter."""
-    from app import scheduler
-
-    sched = scheduler._scheduler
-    if sched is not None and sched.running:
-        from datetime import datetime
-
-        from apscheduler.triggers.date import DateTrigger
-
-        sched.add_job(poll_dockhand, DateTrigger(run_date=datetime.now(sched.timezone)), args=[cfg],
-                      id="dockhand_manual", replace_existing=True)
+    if trigger_poll("dockhand", request.app.state.cfg):
         text, ok = _("Abfrage gestartet – Scans laufen im Hintergrund, Seite in ein paar Minuten neu laden."), True
     else:
         def run():

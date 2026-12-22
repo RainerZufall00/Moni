@@ -581,3 +581,14 @@ def test_containers_of_removed_environment_expire(dh, cfg):
         s.commit()
         dockhand.poll(s, cfg)
         assert [c.name for c in s.query(Container)] == ["web"]
+
+
+def test_poll_button_uses_the_background_job(dh, client, cfg, monkeypatch):
+    from app import web_containers
+
+    started = []
+    monkeypatch.setattr(web_containers, "trigger_poll", lambda source, c: started.append((source, c)) or True)
+    assert "Abfrage gestartet" in client.post("/container/abfragen").text
+    assert started == [("dockhand", client.app.state.cfg)]
+    monkeypatch.setattr(web_containers, "trigger_poll", lambda source, c: False)  # ohne Scheduler: direkt
+    assert "Abfrage abgeschlossen" in client.post("/container/abfragen").text
