@@ -99,13 +99,6 @@ def refresh_kev(session: Session) -> FeedStatus:
     return status
 
 
-def kev_set(session: Session, cves: Iterable[str] | None = None) -> set[str]:
-    q = select(KevEntry.cve)
-    if cves is not None:
-        q = q.where(KevEntry.cve.in_(list(cves)))
-    return set(session.scalars(q))
-
-
 # ---------------------------------------------------------------------------
 # EPSS
 # ---------------------------------------------------------------------------

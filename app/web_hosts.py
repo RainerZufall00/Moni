@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.auth import current_user
 from app.config import Config, get_config
 from app.db import get_session, session_factory
-from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source, recompute_all, refresh_tracker
+from app.debian import FEED_NAME, URGENCY_RANK, cves_by_source
 from app import guests, homeassistant, proxmox, rules, synology, ubuntu
 from app.hosts import AGENT_VERSION, AutoUpdates, auto_updates, default_interval, effective_interval, is_stale, release_known, set_token, valid_name
 from app.ingest import agent_update_command, base_url, install_command
