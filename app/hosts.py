@@ -224,9 +224,10 @@ def auto_updates(host: Host, now: datetime | None = None) -> AutoUpdates | None:
         return AutoUpdates("missing", _("nicht installiert"))
     if u.get("enabled") != "1" or u.get("timer") in ("disabled", "masked"):
         return AutoUpdates("off", _("installiert, aber ausgeschaltet"))
-    last = None
-    if (u.get("last") or "").isdigit():
-        last = datetime.fromtimestamp(int(u["last"]), UTC)
+    try:
+        last = datetime.fromtimestamp(int(u.get("last") or ""), UTC)
+    except (ValueError, OverflowError, OSError):  # leer oder unbrauchbar: wie „noch nie gelaufen“
+        last = None
     now = now or utcnow()
     if last is None or now - last > UNATTENDED_MAX_AGE:
         return AutoUpdates("stale", _("eingeschaltet, läuft aber nicht") if last else

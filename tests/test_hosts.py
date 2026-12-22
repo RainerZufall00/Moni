@@ -320,3 +320,14 @@ def test_agent_update_requires_matching_checksum(tmp_path):
         assert not target.exists()  # nichts installiert
     finally:
         server.shutdown()
+
+
+@pytest.mark.parametrize("last", ["99999999999999999", "²"])
+def test_unusable_unattended_timestamp_does_not_break_pages(client, last):
+    """Ein Host darf mit einem unsinnigen Zeitstempel nicht Dashboard und Systemliste lahmlegen."""
+    host_id, token, _ = create_host(client)
+    assert ingest(client, token, agent_version="4",
+                  unattended=f"installed=1 enabled=1 timer=enabled last={last}").status_code == 200
+    for path in ("/", "/systeme", f"/systeme/{host_id}"):
+        assert client.get(path).status_code == 200
+    assert "noch nie gelaufen" in client.get(f"/systeme/{host_id}").text
