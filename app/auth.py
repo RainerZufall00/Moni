@@ -7,7 +7,7 @@ Speicher trennt und man sich dort sonst ständig neu anmelden müsste.
 
 import logging
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from authlib.integrations.base_client.errors import OAuthError
 from authlib.integrations.starlette_client import OAuth
@@ -87,7 +87,7 @@ def not_authenticated_response(request: Request) -> Response:
     target = request.url.path
     if request.url.query:
         target += f"?{request.url.query}"
-    login = f"/login?next={target}" if target != "/" else "/login"
+    login = f"/login?next={quote(target)}" if target != "/" else "/login"
     if request.headers.get("HX-Request"):
         return Response(status_code=204, headers={"HX-Redirect": login})
     return RedirectResponse(login, status_code=303)

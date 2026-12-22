@@ -1,3 +1,5 @@
+import html
+import re
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -105,3 +107,13 @@ def test_group_restriction_applies_to_existing_sessions(oidc_client, monkeypatch
 
     app_cfg.oidc_allowed_groups = "homelab-admins, family"  # Gruppe passt wieder: kein neuer Login nötig
     assert c.get("/einstellungen").status_code == 200
+
+
+def test_login_returns_to_page_with_all_parameters(oidc_client, monkeypatch):
+    c, client = oidc_client
+    r = c.get("/einrichtung?a=1&entfernt=x")
+    page = c.get(r.headers["location"]).text
+    start = re.search(r'href="(/auth/start[^"]*)"', page).group(1)
+    c.get(html.unescape(start))
+    _fake_token(monkeypatch, client, {"sub": "u1", "name": "A", "groups": ["homelab-admins"]})
+    assert c.get("/auth/callback?code=abc&state=xyz").headers["location"] == "/einrichtung?a=1&entfernt=x"
