@@ -103,3 +103,22 @@ def test_bad_token_and_deselect(gh, cfg, client):
         cfg.github_token = __import__("pydantic").SecretStr("github_pat_ok")
         repos.poll(s, cfg, ["me/ios-app"])
         assert [r.full_name for r in s.query(Repo)] == ["me/ios-app"]  # abgewähltes entfernt
+
+
+def test_deselecting_all_repos_removes_them(client, cfg):
+    from pydantic import SecretStr
+
+    from app.models import NotificationState, RepoCVE
+
+    with session_factory()() as s:
+        repo = Repo(full_name="me/app")
+        repo.cves = [RepoCVE(cve="CVE-2024-1111", pkg="x", fixed_version="2", severity="CRITICAL")]
+        s.add(repo)
+        s.flush()
+        s.add(NotificationState(subject=f"repo:{repo.id}", item="CVE-2024-1111", level="repo"))
+        s.commit()
+        repos.poll(s, cfg, [])  # kein Token (z. B. Secret gerade nicht lesbar): nichts wegwerfen
+        assert len(repos.repo_findings(s)) == 1
+        repos.poll(s, cfg.model_copy(update={"github_token": SecretStr("t")}), [])
+    with session_factory()() as s:
+        assert repos.repo_findings(s) == [] and s.query(NotificationState).count() == 0

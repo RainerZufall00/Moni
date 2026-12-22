@@ -155,7 +155,7 @@ def _store(repo: Repo, vulns: list[dict]) -> None:
 
 def poll(session: Session, cfg: Config, selected: list[str], force: bool = False) -> list[str]:
     token = cfg.github_token.get_secret_value()
-    if not token or not selected:
+    if not token:
         return [_("GitHub ist nicht eingerichtet")]
     now = utcnow()
     errors = []
@@ -166,6 +166,9 @@ def poll(session: Session, cfg: Config, selected: list[str], force: bool = False
 
             forget_subject(session, f"repo:{repo.id}")
             session.delete(repo)  # abgewählt
+    session.commit()
+    if not selected:
+        return [_("GitHub ist nicht eingerichtet")]
     with client(token) as c:
         for name in selected:
             repo = existing.get(name) or Repo(full_name=name)
