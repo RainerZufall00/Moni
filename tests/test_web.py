@@ -111,3 +111,15 @@ def test_housekeeping_keeps_notification_state(client):
         assert cleanup(s)["pushes"] == 1
         assert [n.title for n in s.query(NotificationLog)] == ["neu"]
         assert s.query(NotificationState).count() == 1
+
+
+def test_api_docs_load_only_pinned_scripts(client):
+    """Swagger kommt vom CDN: feste Version und Prüfsumme, sonst liefe ein manipuliertes Skript in der Sitzung."""
+    import re
+
+    page = client.get("/api/docs").text
+    tags = re.findall(r"<(?:script|link)\b[^>]*https://cdn[^>]*>", page)
+    assert len(tags) == 2
+    for tag in tags:
+        assert re.search(r"swagger-ui-dist@\d+\.\d+\.\d+/", tag)
+        assert re.search(r'integrity="sha384-[A-Za-z0-9+/=]{64}" crossorigin="anonymous"', tag)

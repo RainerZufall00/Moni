@@ -8,6 +8,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -166,6 +167,20 @@ def openapi_schema(request: Request, user: dict = Depends(current_user)):
     return request.app.openapi()
 
 
-@docs_router.get("/api/docs")
+# Swagger UI vom CDN mit fester Version und Prüfsumme: Der Browser verwirft veränderte Dateien.
+# Neue Version: openssl dgst -sha384 -binary <Datei aus dem npm-Paket> | base64
+SWAGGER = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/"
+SWAGGER_FILES = {
+    "swagger-ui-bundle.js": "sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+",
+    "swagger-ui.css": "sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc",
+}
+
+
+@docs_router.get("/api/docs", response_class=HTMLResponse)
 def swagger(user: dict = Depends(current_user)):
-    return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Moni API")
+    page = get_swagger_ui_html(openapi_url="/api/openapi.json", title="Moni API",
+                               swagger_js_url=SWAGGER + "swagger-ui-bundle.js",
+                               swagger_css_url=SWAGGER + "swagger-ui.css").body.decode()
+    for name, digest in SWAGGER_FILES.items():
+        page = page.replace(f'{SWAGGER}{name}"', f'{SWAGGER}{name}" integrity="{digest}" crossorigin="anonymous"')
+    return HTMLResponse(page)
