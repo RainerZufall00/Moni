@@ -112,6 +112,15 @@ def parse_dpkg_sources(text: str) -> dict[str, str]:
     return out
 
 
+_PROXMOX_INST = re.compile(r"^Inst (\S+) (?:\[[^\]]*\] )?\(\S+ (?:[^)]*, )?Proxmox[^:,)]*:", re.M)
+
+
+def parse_proxmox_packages(simulation: str) -> set[str]:
+    """Pakete, deren neue Version von Proxmox kommt (``apt-get -s dist-upgrade``, Zeilen wie
+    ``Inst proxmox-backup-server [4.0.1] (4.1.0 Proxmox Debian Repository:stable [amd64])``)."""
+    return {name.split(":", 1)[0] for name in _PROXMOX_INST.findall(simulation)}
+
+
 @dataclass
 class Report:
     hostname: str = ""
@@ -143,19 +152,31 @@ def parse_unattended(raw: str) -> dict[str, str] | None:
 
 
 def build_report(*, hostname: str, kernel: str, agent_version: str, os_release: str, debian_version: str,
-                 reboot_required: str, reboot_pkgs: str, upgradable: str, dpkg: str, unattended: str = "") -> Report:
+                 reboot_required: str, reboot_pkgs: str, upgradable: str, dpkg: str, unattended: str = "",
+                 simulation: str = "", kernels: str = "") -> Report:
+    from app.proxmox import newest_installed_kernel
+
     sources = parse_dpkg_sources(dpkg)
     packages = parse_apt_upgradable(upgradable)
+    from_proxmox = parse_proxmox_packages(simulation)
     for pkg in packages:
+        if pkg.name in from_proxmox:
+            pkg.origin = "Proxmox"  # wie über die Proxmox-API: kein Security-Feed
         pkg.source = kernel_source(sources.get(pkg.name, pkg.name))
+    reboot = reboot_required.strip().lower() in ("1", "true", "yes", "ja")
+    pending = {p.strip() for p in reboot_pkgs.splitlines() if p.strip()}
+    newest = newest_installed_kernel([{"Package": k, "CurrentState": "Installed"} for k in kernels.split()])
+    if newest and kernel.strip() and newest[0] != kernel.strip():
+        reboot = True
+        pending.add(newest[1])
     return Report(
         hostname=hostname.strip()[:255],
         kernel=kernel.strip()[:128],
         agent_version=agent_version.strip()[:16],
         os_release=parse_os_release(os_release),
         debian_version=debian_version.strip()[:32],
-        reboot_required=reboot_required.strip().lower() in ("1", "true", "yes", "ja"),
-        reboot_pkgs=sorted({p.strip() for p in reboot_pkgs.splitlines() if p.strip()})[:200],
+        reboot_required=reboot,
+        reboot_pkgs=sorted(pending)[:200],
         packages=packages,
         unattended=parse_unattended(unattended),
     )
@@ -206,7 +227,7 @@ def apply_report(session: Session, host: Host, report: Report, now: datetime | N
 # Status
 # ---------------------------------------------------------------------------
 
-AGENT_VERSION = "5"
+AGENT_VERSION = "6"
 UNATTENDED_MAX_AGE = timedelta(days=3)
 
 

@@ -70,6 +70,7 @@ trigger an instant push; everything else goes into one daily report.
 | Source | How Moni connects | Which CVEs an update fixes |
 |---|---|---|
 | **Debian** hosts (VMs, LXCs, VPS) | Push script with a systemd timer – outbound only | Debian Security Tracker |
+| **Proxmox Backup Server** | the same push script | Debian Security Tracker; Proxmox's own packages have no feed |
 | **Ubuntu** hosts | the same push script | Canonical's security data via OSV.dev (incl. Ubuntu Pro/ESM) |
 | **Proxmox VE** | API token with the `PVEAuditor` role | Debian Security Tracker; Proxmox's own packages have no feed |
 | **Home Assistant OS** | REST API, long-lived access token | Core via OSV.dev, Supervisor/OS via GitHub Security Advisories |

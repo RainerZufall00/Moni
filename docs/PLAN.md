@@ -49,7 +49,10 @@ What's new compared with existing tools (Dockhand, PatchMon etc.):
   → installs `/usr/local/sbin/moni-agent`, `/etc/moni-agent.conf` (0600), `moni-agent.timer` and an apt hook
   that reports again after every apt run; remove with `moni-agent uninstall`
 - The agent only sends raw data (`/etc/os-release`, `apt list --upgradable`, `dpkg-query` with source package,
-  reboot file) via `curl -F` to `POST /api/v1/ingest`; the server does the analysis
+  reboot file, `apt-get -s dist-upgrade`, installed Proxmox kernels) via `curl -F` to `POST /api/v1/ingest`; the server does the analysis
+- Hosts with Proxmox packages (e.g. Proxmox Backup Server): `apt list` names their origin only as “stable”, so
+  it comes from the simulation → “no feed”. Reboot required also if the newest installed Proxmox kernel is not
+  the running one (not in containers)
 - `apt-get update` before reporting (can be turned off with `MONI_APT_UPDATE=0`)
 - Token stored only as a SHA-256 hash, shown only once when created/renewed
 - The tracker JSON (~90 MB) is read daily as a stream (ijson); only fixed CVEs per source package and release
