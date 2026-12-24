@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.11.5 – 2026-12-24
 
 **After updating:** install agent v6 on hosts with Proxmox packages, e.g. a Proxmox Backup Server (the
-command is in the interface). Old agents keep working.
+command is in the interface). Old agents keep working. Nothing changes in the database or the compose
+file; going back to 0.11.4 works.
 
 **Added**
 - Agent v6: Proxmox packages on hosts with the push script are marked “no feed” instead of being matched
