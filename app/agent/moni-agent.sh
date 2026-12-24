@@ -13,7 +13,7 @@
 # erledigt erscheinen. Abschalten: MONI_APT_HOOK=0 in /etc/moni-agent.conf.
 set -eu
 
-AGENT_VERSION=5
+AGENT_VERSION=6
 CONF=/etc/moni-agent.conf
 APT_HOOK=/etc/apt/apt.conf.d/99moni-agent
 
@@ -86,6 +86,18 @@ if [ -n "$names" ]; then
     dpkg-query -W -f='${binary:Package}\t${source:Package}\t${Version}\n' $names >"$tmp/dpkg" 2>/dev/null || true
 fi
 
+# Herkunft der neuen Versionen: „apt list“ nennt bei Proxmox-Paketen nur „stable“ wie bei Debian,
+# die Simulation (ändert nichts) dagegen „Proxmox“. Schlägt sie fehl, fehlt nur diese Angabe.
+LC_ALL=C apt-get -s dist-upgrade 2>/dev/null | grep '^Inst ' >"$tmp/simulation" || true
+
+# Installierte Proxmox-Kernel: Ohne unattended-upgrades legt niemand reboot-required an, Moni
+# vergleicht deshalb mit dem laufenden Kernel. In Containern läuft der Kernel des Hosts.
+: >"$tmp/kernels"
+if ! systemd-detect-virt --container --quiet 2>/dev/null; then
+    dpkg-query -W -f='${db:Status-Status} ${Package}\n' 'proxmox-kernel-*' 'pve-kernel-*' 2>/dev/null \
+        | sed -n 's/^installed //p' >"$tmp/kernels" || true
+fi
+
 reboot=0
 : >"$tmp/reboot-pkgs"
 if [ -f /var/run/reboot-required ]; then
@@ -125,5 +137,7 @@ curl -fsS --max-time 60 --retry 3 --retry-delay 10 \
     -F "upgradable=<$tmp/upgradable" \
     -F "dpkg=<$tmp/dpkg" \
     -F "unattended=$unattended" \
+    -F "simulation=<$tmp/simulation" \
+    -F "kernels=<$tmp/kernels" \
     "${MONI_URL%/}/api/v1/ingest" >"$tmp/response"
 echo "moni-agent: gemeldet – $(cat "$tmp/response")"

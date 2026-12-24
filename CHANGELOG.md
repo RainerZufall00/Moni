@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**After updating:** install agent v6 on hosts with Proxmox packages, e.g. a Proxmox Backup Server (the
+command is in the interface). Old agents keep working.
+
+**Added**
+- Agent v6: Proxmox packages on hosts with the push script are marked “no feed” instead of being matched
+  against the Debian tracker
+- Agent v6: “reboot required” also when a newer Proxmox kernel is installed than the running one
+
 ## 0.11.4 – 2026-12-22
 
 **After updating:** install agent v5 on every host (the command is in the interface). Old agents keep

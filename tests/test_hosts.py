@@ -55,6 +55,34 @@ def test_testing_codename_from_debian_version():
     assert report.codename == "forky"
 
 
+def pbs_report(**overrides):
+    data = dict(hostname="pbs", kernel="6.17.2-1-pve\n", agent_version="6", os_release=OS_RELEASE,
+                debian_version="13.2", reboot_required="0", reboot_pkgs="", dpkg="",
+                upgradable="Listing...\n"
+                           "proxmox-backup-server/stable 4.1.0-1 amd64 [upgradable from: 4.0.1-1]\n"
+                           "libfoo/stable 2.0+pmx1 amd64 [upgradable from: 1.0]\n"
+                           "openssl/stable-security 3.5.1-1+deb13u1 amd64 [upgradable from: 3.5.1-1]\n",
+                simulation="Inst proxmox-backup-server [4.0.1-1] (4.1.0-1 Proxmox Debian Repository:stable [amd64])\n"
+                           "Inst libfoo:amd64 [1.0] (2.0+pmx1 Proxmox:stable [amd64]) []\n"
+                           "Inst openssl [3.5.1-1] (3.5.1-1+deb13u1 Debian-Security:13/stable-security [amd64])\n")
+    return build_report(**{**data, **overrides})
+
+
+def test_proxmox_packages_are_recognised():
+    assert {p.name: p.origin for p in pbs_report().packages} == {
+        "proxmox-backup-server": "Proxmox", "libfoo": "Proxmox", "openssl": "stable-security"}
+    old_agent = pbs_report(simulation="")
+    assert {p.origin for p in old_agent.packages} == {"stable", "stable-security"}
+
+
+def test_reboot_from_newest_proxmox_kernel():
+    kernels = "proxmox-kernel-6.17\nproxmox-kernel-6.17.2-1-pve-signed\n"
+    assert not pbs_report().reboot_required  # kein Proxmox-Kernel installiert oder Container
+    assert not pbs_report(kernels=kernels).reboot_required
+    report = pbs_report(kernels=kernels + "proxmox-kernel-6.17.10-1-pve-signed\n")
+    assert report.reboot_required and report.reboot_pkgs == ["proxmox-kernel-6.17.10-1-pve-signed"]
+
+
 def create_host(client, name="vps-1", stage="1", url="http://192.168.1.50:8000"):
     r = client.post("/systeme/neu", data={"name": name, "stage": stage, "interval": "6", "moni_url": url})
     assert r.status_code == 200, r.text
@@ -238,7 +266,7 @@ def test_install_script_rendering_and_syntax(client, tmp_path):
     assert "__" not in script.replace("__name__", "")  # alle Platzhalter ersetzt
     assert 'MONI_URL="${MONI_URL:-}"' in script  # Adresse kommt aus dem Befehl, nicht aus der Anfrage
     assert 'MONI_INTERVAL="${MONI_INTERVAL:-12}"' in script
-    assert "AGENT_VERSION=5" in script
+    assert "AGENT_VERSION=6" in script
     assert "99moni-agent" in script and "DPkg::Post-Invoke" in script  # apt-Hook: Meldung nach Updates
     assert client.get("/agent/install.sh?interval=12", headers={"host": "evil.example"}).text == script
     path = tmp_path / "install.sh"
