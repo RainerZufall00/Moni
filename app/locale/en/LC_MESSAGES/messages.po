@@ -173,6 +173,27 @@ msgstr "4 · internal"
 msgid "5 · dringend"
 msgstr "5 · urgent"
 
+msgid "<code>401</code>: Der Token ist ungültig – unten „Neuen Token erzeugen“ und den Befehl auf dem Host ausführen."
+msgstr "<code>401</code>: the token is invalid – use “Create new token” below and run the command on the host."
+
+#, python-format
+msgid "<code>Could not resolve host</code>, <code>Failed to connect</code>, <code>timed out</code>, <code>502</code>: Der Host erreicht Moni nicht unter <code>%(url)s</code> – DNS, Firewall oder Tunnel prüfen. Melden sich mehrere Hosts nicht, liegt es meist daran."
+msgstr "<code>Could not resolve host</code>, <code>Failed to connect</code>, <code>timed out</code>, <code>502</code>: the host cannot reach Moni at <code>%(url)s</code> – check DNS, firewall or tunnel. If several hosts are silent, this is usually the cause."
+
+msgid "<code>apt list fehlgeschlagen</code>: <code>sudo apt-get update</code> zeigt die Ursache."
+msgstr "<code>apt list fehlgeschlagen</code> (failed): <code>sudo apt-get update</code> shows the cause."
+
+msgid "<code>command not found</code> oder <code>/etc/moni-agent.conf fehlt</code>: mit „Neuen Token erzeugen“ neu installieren."
+msgstr "<code>command not found</code> or <code>/etc/moni-agent.conf fehlt</code> (missing): reinstall with “Create new token”."
+
+#, python-format
+msgid "<strong>%(label)s</strong> auf <code>%(node)s</code> läuft laut Proxmox (abgefragt %(when)s). Per SSH nicht erreichbar? Dann über die Konsole in der Proxmox-Oberfläche anmelden."
+msgstr "Proxmox says <strong>%(label)s</strong> on <code>%(node)s</code> is running (polled %(when)s). Not reachable over SSH? Then sign in through the console in the Proxmox interface."
+
+#, python-format
+msgid "<strong>%(label)s</strong> ist laut Proxmox <strong>gestoppt</strong> (abgefragt %(when)s). In der Proxmox-Oberfläche starten oder auf dem Knoten <code>%(node)s</code>:"
+msgstr "Proxmox says <strong>%(label)s</strong> is <strong>stopped</strong> (polled %(when)s). Start it in the Proxmox interface or on the node <code>%(node)s</code>:"
+
 msgid "<strong>Benachrichtigungen</strong> einrichten, damit wichtige Lücken sofort aufs iPhone kommen."
 msgstr "Set up <strong>notifications</strong> so important vulnerabilities reach your iPhone right away."
 
@@ -292,6 +313,9 @@ msgstr "Report every vulnerability in the running image"
 msgid "Alle Nachrichten an ntfy, neueste zuerst"
 msgstr "All messages sent to ntfy, newest first"
 
+msgid "Alle Schritte auf der Host-Seite in Moni."
+msgstr "All steps are on the host page in Moni."
+
 msgid "Alles aktuell"
 msgstr "All up to date"
 
@@ -332,6 +356,9 @@ msgstr "Run on <strong>%(name)s</strong>. The token is shown <strong>only now</s
 #, python-brace-format
 msgid "Auf dem Host ausführen – erwartet wird <code>{\"status\":\"ok\"}</code>. Sonst stimmt die Moni-Adresse aus Schritt 1 nicht oder der Tunnel fehlt."
 msgstr "Run on the host – it should print <code>{\"status\":\"ok\"}</code>. Otherwise the Moni address from step 1 is wrong or the tunnel is missing."
+
+msgid "Auf dem Host ausführen. Klappt es, verschwindet dieser Hinweis beim Neuladen – sonst steht dort der Fehler:"
+msgstr "Run this on the host. If it works, this notice is gone after a reload – otherwise it prints the error:"
 
 msgid "Auf der NVD-Seite Organisation (z. B. „privat“) und E-Mail eintragen. Die NVD schickt eine Mail mit einem Link – erst der Klick darauf zeigt und aktiviert den Key."
 msgstr "On the NVD page, enter an organization (e.g. “personal”) and your email. The NVD sends an email with a link – only clicking it shows and activates the key."
@@ -1267,6 +1294,9 @@ msgstr "Key valid – the NVD responds"
 msgid "Key prüfen"
 msgstr "Check key"
 
+msgid "Klappt es von Hand, läuft der Timer nicht. Letzte Läufe ansehen:"
+msgstr "If it works by hand, the timer is not running. Show the last runs:"
+
 #, python-format
 msgid "Knoten <code>%(node)s</code> über <code>%(url)s</code>, nur lesend (<code>Sys.Audit</code>)."
 msgstr "Node <code>%(node)s</code> via <code>%(url)s</code>, read-only (<code>Sys.Audit</code>)."
@@ -1338,6 +1368,22 @@ msgstr "Lockfiles in the repository, e.g. <code>Package.resolved</code> (Swift P
 msgid "Läuft aktuell"
 msgstr "Currently running"
 
+msgid "Läuft das System noch (Ping, SSH, Konsole)? Falls nicht, einschalten."
+msgstr "Is the system still up (ping, SSH, console)? If not, turn it on."
+
+msgid "Läuft das System?"
+msgstr "Is the system running?"
+
+msgid "Läuft es, dort ausführen – meldet sofort oder zeigt den Fehler:"
+msgstr "If it is up, run this on it – it reports right away or shows the error:"
+
+#, python-format
+msgid "Läuft es, fragt Moni es aber nicht mehr ab? Adresse und Zugangsdaten unter <a href=\"%(url)s\">Einrichtung</a> prüfen – „Speichern &amp; prüfen“ zeigt den Fehler."
+msgstr "It is up, but Moni no longer polls it? Check the address and credentials under <a href=\"%(url)s\">Setup</a> – “Save &amp; check” shows the error."
+
+msgid "Läuft es, in Moni unter Einrichtung die Verbindung prüfen."
+msgstr "If it is up, check the connection in Moni under Setup."
+
 msgid "Löscht den Host mit allen Paketen und dem CVE-Verlauf aus Moni."
 msgstr "Deletes the host with all packages and its CVE history from Moni."
 
@@ -1372,6 +1418,9 @@ msgstr "Vulnerabilities with a fix (%(n)s)"
 
 msgid "Melden sich nicht"
 msgstr "Not reporting"
+
+msgid "Meldet sich nicht – was tun?"
+msgstr "Not reporting – what to do?"
 
 msgid "Mi"
 msgstr "Wed"
@@ -1538,6 +1587,9 @@ msgstr "Not the Pangolin address – its sign-in would intercept the API calls."
 msgid "Nicht eingerichtet"
 msgstr "Not set up"
 
+msgid "Nicht erreichbar – was tun?"
+msgstr "Unreachable – what to do?"
+
 msgid "Nichts Kritisches behoben"
 msgstr "Nothing critical fixed"
 
@@ -1677,6 +1729,9 @@ msgstr "Pangolin tier"
 
 msgid "Passwort"
 msgstr "Password"
+
+msgid "Per Ping oder SSH prüfen. Keine Antwort: VMs und LXCs in Proxmox starten, einen VPS über die Konsole des Anbieters, Geräte zu Hause am Netzschalter oder per Wake-on-LAN."
+msgstr "Check with ping or SSH. No answer: start VMs and LXCs in Proxmox, a VPS from the provider's console, devices at home with the power button or Wake-on-LAN."
 
 msgid "Priorisierte CVEs"
 msgstr "Prioritized CVEs"
@@ -2055,6 +2110,12 @@ msgstr "Test push sent."
 msgid "Test-Push senden"
 msgstr "Send test push"
 
+msgid "Timer einschalten und neu starten:"
+msgstr "Enable and restart the timer:"
+
+msgid "Timer prüfen"
+msgstr "Check the timer"
+
 msgid "Tipp: mit einem Leerzeichen am Anfang landet der Befehl nicht in der Shell-History (bei <code>HISTCONTROL=ignorespace</code>). Das Script legt <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (nur root lesbar) und einen systemd-Timer an und meldet sich sofort einmal."
 msgstr "Tip: with a leading space the command doesn't end up in your shell history (with <code>HISTCONTROL=ignorespace</code>). The script creates <code>/usr/local/sbin/moni-agent</code>, <code>/etc/moni-agent.conf</code> (readable by root only) and a systemd timer, and reports once right away."
 
@@ -2246,6 +2307,9 @@ msgstr "Versions and updates of Core, Supervisor, OS and add-ons"
 #, python-format
 msgid "Vom Update behoben (%(n)s)"
 msgstr "Fixed by the update (%(n)s)"
+
+msgid "Von Hand melden"
+msgstr "Report by hand"
 
 msgid "Von der 2-Faktor-Pflicht ausnehmen"
 msgstr "Exempt from mandatory two-factor"
@@ -2791,6 +2855,14 @@ msgstr "e.g. vps-1"
 #, python-format
 msgid "zuletzt %(date)s"
 msgstr "last %(date)s"
+
+#, python-brace-format
+msgid "{guest} auf {node} läuft laut Proxmox (Stand {when})."
+msgstr "Proxmox says {guest} on {node} is running (as of {when})."
+
+#, python-brace-format
+msgid "{guest} ist laut Proxmox gestoppt (Stand {when}). Auf {node} starten:"
+msgstr "Proxmox says {guest} is stopped (as of {when}). Start it on {node}:"
 
 #, python-brace-format
 msgid "{hosts} · noch keine Meldung"

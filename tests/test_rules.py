@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import httpx
 import pytest
+from sqlalchemy import select
 
 from app import enrich, rules
 from app.db import session_factory
@@ -232,6 +233,41 @@ def test_stale_alarm_once(setup_host, cfg, ntfy_calls):
     evaluate(cfg)
     stale = [json.loads(c.content) for c in ntfy_calls if "meldet sich nicht" in json.loads(c.content)["title"]]
     assert len(stale) == 1 and stale[0]["priority"] == 2
+    assert "`sudo moni-agent`" in stale[0]["message"] and "pct start" not in stale[0]["message"]
+
+
+def test_stale_help_names_proxmox_guest(setup_host, client, cfg, ntfy_calls):
+    def stale_state(polled_hours_ago, *guests):
+        with session_factory()() as s:
+            host = s.get(Host, setup_host)
+            host.last_seen_at, host.stale_notified_at = utcnow() - timedelta(hours=13), None
+            pve = s.scalar(select(Host).where(Host.kind == "proxmox")) or Host(
+                name="pve", node="pve", kind="proxmox", token_hash="x", token_hint="")
+            pve.last_seen_at = utcnow() - timedelta(hours=polled_hours_ago)
+            pve.guests = [{"vmid": vmid, "type": kind, "name": "vps-1", "status": status, "ostype": "debian"}
+                          for vmid, kind, status in guests]
+            s.add(pve)
+            s.commit()
+        ntfy_calls.clear()
+        evaluate(cfg)
+        msg = next(m["message"] for c in ntfy_calls if "vps-1 meldet" in (m := json.loads(c.content))["title"])
+        return msg, client.get(f"/systeme/{setup_host}").text
+
+    msg, page = stale_state(1, (101, "lxc", "stopped"))
+    assert "LXC 101 ist laut Proxmox gestoppt" in msg and "`pct start 101`" in msg
+    assert "was tun?" in page and ">pct start 101</pre>" in page and ">sudo moni-agent</pre>" in page
+    # gleichnamiger alter Klon: der laufende Gast zählt, kein Startbefehl für den falschen
+    msg, page = stale_state(1, (101, "lxc", "stopped"), (102, "vm", "running"))
+    assert "VM 102 auf pve läuft" in msg and "start 10" not in msg + page
+    # Proxmox hat seit der letzten Meldung des Hosts nicht geantwortet: Status sagt nichts aus
+    msg, page = stale_state(20, (101, "lxc", "stopped"))
+    assert "Proxmox" not in msg and "pct start" not in page
+    english = client.get(f"/systeme/{setup_host}", headers={"accept-language": "en"}).text
+    assert "Not reporting – what to do?" in english
+    with session_factory()() as s:
+        s.get(Host, setup_host).last_seen_at = utcnow()
+        s.commit()
+    assert "was tun?" not in client.get(f"/systeme/{setup_host}").text
 
 
 def test_dashboard_and_cve_page(setup_host, client, cfg, ntfy_calls):

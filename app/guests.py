@@ -42,6 +42,14 @@ class GuestRow:
         """Push-Script (Debian) kommt in Frage – bei VMs kennt Proxmox die Distribution nicht."""
         return self.os in ("Debian", "Linux", "")
 
+    @property
+    def label(self) -> str:
+        return f"{'VM' if self.kind == 'vm' else 'LXC'} {self.vmid}"
+
+    @property
+    def start_cmd(self) -> str:
+        return f"{'qm' if self.kind == 'vm' else 'pct'} start {self.vmid}"
+
 
 def _norm(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", (name or "").split(".", 1)[0].lower())
@@ -92,6 +100,16 @@ def coverage(session: Session, pve: Host) -> list[GuestRow]:
             row.state, row.host = "auto", ha
         rows.append(row)
     return rows
+
+
+def find(session: Session, host: Host) -> tuple[Host, GuestRow] | None:
+    """Knoten und Gast zu einem stillen System. Nur wenn Proxmox nach dessen letzter Meldung noch
+    geantwortet hat – sonst stammt der Status aus der Zeit vor dem Ausfall."""
+    hits = [(pve, r) for pve in session.scalars(select(Host).where(Host.kind == "proxmox"))
+            if pve.last_seen_at and host.last_seen_at and pve.last_seen_at > host.last_seen_at
+            for r in coverage(session, pve) if r.host and r.host.id == host.id]
+    # Zuordnung von Hand vor gleichem Namen; bei mehreren (z. B. alter Klon) zählt der laufende Gast
+    return min(hits, key=lambda hit: (hit[1].state != "linked", hit[1].status != "running"), default=None)
 
 
 def unmonitored(session: Session) -> list[tuple[Host, GuestRow]]:

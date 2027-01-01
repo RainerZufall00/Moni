@@ -1,0 +1,39 @@
+{#- Hilfe auf der Host-Seite, wenn sich ein System nicht meldet (Ziel des Pushes aus rules.check_stale) -#}
+{% from "_setup_macros.html" import code, step %}
+<section class="card card-pad" aria-labelledby="stale-title">
+  <h2 id="stale-title">{{ _("Meldet sich nicht – was tun?") if host.kind == "agent" else _("Nicht erreichbar – was tun?") }}</h2>
+  <ol class="steps">
+    {% call step(1, _("Läuft das System?")) %}
+    {% if guest and guest[1].status == "stopped" %}
+    <p class="small">{% trans label=guest[1].label, node=guest[0].node, when=guest[0].last_seen_at | ago %}<strong>{{ label }}</strong> ist laut Proxmox <strong>gestoppt</strong> (abgefragt {{ when }}). In der Proxmox-Oberfläche starten oder auf dem Knoten <code>{{ node }}</code>:{% endtrans %}</p>
+    {{ code("stale-start", guest[1].start_cmd) }}
+    {% elif guest %}
+    <p class="small">{% trans label=guest[1].label, node=guest[0].node, when=guest[0].last_seen_at | ago %}<strong>{{ label }}</strong> auf <code>{{ node }}</code> läuft laut Proxmox (abgefragt {{ when }}). Per SSH nicht erreichbar? Dann über die Konsole in der Proxmox-Oberfläche anmelden.{% endtrans %}</p>
+    {% else %}
+    <p class="small">{{ _("Per Ping oder SSH prüfen. Keine Antwort: VMs und LXCs in Proxmox starten, einen VPS über die Konsole des Anbieters, Geräte zu Hause am Netzschalter oder per Wake-on-LAN.") }}</p>
+    {% endif %}
+    {% endcall %}
+    {% if host.kind == "agent" %}
+    {% call step(2, _("Von Hand melden")) %}
+    <p class="small">{{ _("Auf dem Host ausführen. Klappt es, verschwindet dieser Hinweis beim Neuladen – sonst steht dort der Fehler:") }}</p>
+    {{ code("stale-push", "sudo moni-agent") }}
+    <ul class="small">
+      <li>{% trans %}<code>401</code>: Der Token ist ungültig – unten „Neuen Token erzeugen“ und den Befehl auf dem Host ausführen.{% endtrans %}</li>
+      <li>{% trans url=host.moni_url %}<code>Could not resolve host</code>, <code>Failed to connect</code>, <code>timed out</code>, <code>502</code>: Der Host erreicht Moni nicht unter <code>{{ url }}</code> – DNS, Firewall oder Tunnel prüfen. Melden sich mehrere Hosts nicht, liegt es meist daran.{% endtrans %}</li>
+      <li>{% trans %}<code>apt list fehlgeschlagen</code>: <code>sudo apt-get update</code> zeigt die Ursache.{% endtrans %}</li>
+      <li>{% trans %}<code>command not found</code> oder <code>/etc/moni-agent.conf fehlt</code>: mit „Neuen Token erzeugen“ neu installieren.{% endtrans %}</li>
+    </ul>
+    {% endcall %}
+    {% call step(3, _("Timer prüfen")) %}
+    <p class="small">{{ _("Klappt es von Hand, läuft der Timer nicht. Letzte Läufe ansehen:") }}</p>
+    {{ code("stale-log", "systemctl list-timers --no-pager moni-agent.timer\nsudo journalctl -u moni-agent.service -n 30 --no-pager") }}
+    <p class="small">{{ _("Timer einschalten und neu starten:") }}</p>
+    {{ code("stale-timer", "sudo systemctl enable moni-agent.timer\nsudo systemctl restart moni-agent.service moni-agent.timer") }}
+    {% endcall %}
+    {% else %}
+    {% call step(2, _("Verbindung prüfen")) %}
+    <p class="small">{% trans url="/einrichtung/" ~ host.kind %}Läuft es, fragt Moni es aber nicht mehr ab? Adresse und Zugangsdaten unter <a href="{{ url }}">Einrichtung</a> prüfen – „Speichern &amp; prüfen“ zeigt den Fehler.{% endtrans %}</p>
+    {% endcall %}
+    {% endif %}
+  </ol>
+</section>
