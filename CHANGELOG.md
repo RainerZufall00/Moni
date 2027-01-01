@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.11.6 – 2027-01-01
+
+**After updating:** nothing to do; the agent stays at v6. Nothing changes in the database or the compose
+file; going back to 0.11.5 works.
 
 **Added**
 - The “no longer reporting” push now says what to do: if Proxmox reports the VM or LXC as stopped, it
