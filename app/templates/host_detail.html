@@ -43,6 +43,8 @@
 
 {% if host.poll_error %}<p class="alert alert-crit" role="alert">{{ _("Letzte Abfrage fehlgeschlagen:") }} {{ host.poll_error }}</p>{% endif %}
 
+{% if v.status == "still" and not install_cmd %}{% include "_stale_help.html" %}{% endif %}
+
 {% if host.last_seen_at %}
 <section class="tiles" aria-label="{{ _('Kennzahlen') }}">
   <div class="tile"><span class="tile-label">{{ _("Ausstehende Updates") }}</span><span class="tile-value">{{ v.updates }}</span></div>

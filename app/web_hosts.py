@@ -267,6 +267,8 @@ def _detail_response(request: Request, user: dict, db: Session, host: Host, **ex
     if host.kind == "proxmox":
         extra.setdefault("guest_rows", guests.coverage(db, host))
         extra.setdefault("guest_systems", db.scalars(select(Host).where(Host.kind != "proxmox").order_by(Host.name)).all())
+    if view.stale:
+        extra["guest"] = guests.find(db, host)
     ctx = _ctx(request, user, page_title=host.name, v=view, host=host, by_source=cves_by_source(host),
                release_known=release_known(db, host.os_codename), tracker=db.get(FeedStatus, FEED_NAME),
                ubuntu=ubuntu.ecosystem(host),

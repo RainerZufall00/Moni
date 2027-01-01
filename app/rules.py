@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import notify
+from app import guests, notify
 from app.config import Config
 from app.hosts import default_interval, is_stale
 from app.i18n import _, ngettext
@@ -343,6 +343,28 @@ async def _evaluate(session: Session, cfg: Config) -> list[notify.SendResult]:
     return results
 
 
+def stale_help(session: Session, host: Host, tz: ZoneInfo) -> list[str]:
+    """Erste Schritte für den Push – ausführlich stehen sie auf der Host-Seite (_stale_help.html)."""
+    found = guests.find(session, host)
+    lines = []
+    if found:
+        pve, guest = found
+        when = pve.last_seen_at.astimezone(tz).strftime("%d.%m. %H:%M")
+        if guest.status == "stopped":
+            lines.append(_("{guest} ist laut Proxmox gestoppt (Stand {when}). Auf {node} starten:").format(
+                guest=guest.label, when=when, node=pve.node) + f" `{guest.start_cmd}`")
+        else:
+            lines.append(_("{guest} auf {node} läuft laut Proxmox (Stand {when}).").format(
+                guest=guest.label, when=when, node=pve.node))
+    else:
+        lines.append(_("Läuft das System noch (Ping, SSH, Konsole)? Falls nicht, einschalten."))
+    if host.kind == "agent":
+        lines.append(_("Läuft es, dort ausführen – meldet sofort oder zeigt den Fehler:") + " `sudo moni-agent`")
+    else:
+        lines.append(_("Läuft es, in Moni unter Einrichtung die Verbindung prüfen."))
+    return [f"- {line}" for line in lines] + ["", _("Alle Schritte auf der Host-Seite in Moni.")]
+
+
 async def check_stale(session: Session, cfg: Config, s: AppSettings, target, base: str) -> list:
     rule = s.rules.host_stale
     if not rule.enabled:
@@ -353,10 +375,12 @@ async def check_stale(session: Session, cfg: Config, s: AppSettings, target, bas
             continue
         title = (_("{name} meldet sich nicht mehr") if host.kind == "agent" else _("{name} wird nicht mehr abgefragt")
                  ).format(name=host.name)
-        since = host.last_seen_at.astimezone(ZoneInfo(cfg.timezone)).strftime("%d.%m. %H:%M")
+        tz = ZoneInfo(cfg.timezone)
+        since = host.last_seen_at.astimezone(tz).strftime("%d.%m. %H:%M")
         msg = _("Letzte Meldung: {when}.").format(when=since)
         if host.poll_error:
             msg += "\n" + _("Fehler: {error}").format(error=host.poll_error)
+        msg += "\n\n" + "\n".join(stale_help(session, host, tz))
         result = await notify.send(
             session, target, kind="stale", title=title, message=msg,
             priority=rule.priority, tags=["zzz"], click=f"{base}/systeme/{host.id}" if base else None,

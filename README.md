@@ -163,6 +163,9 @@ every apt run, including unattended-upgrades, so installed updates disappear fro
 (turn off with `MONI_APT_HOOK=0`). Update: `sudo moni-agent update <sha256>` – the checksum is shown on the
 host page. Remove: `sudo moni-agent uninstall`.
 
+If a host stops reporting, the push and the host page say what to do – for a stopped Proxmox guest including
+the start command. First check on the host itself: `sudo moni-agent` reports right away or shows the error.
+
 Ubuntu hosts use the same script; Moni then takes Canonical's security data from OSV.dev: an update fixes
 what is a vulnerability in the installed version and no longer in the new one.
 

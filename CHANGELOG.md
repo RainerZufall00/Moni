@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.6 – 2027-01-01
+
+**After updating:** nothing to do; the agent stays at v6. Nothing changes in the database or the compose
+file; going back to 0.11.5 works.
+
+**Added**
+- The “no longer reporting” push now says what to do: if Proxmox reports the VM or LXC as stopped, it
+  contains the start command (`qm start …`/`pct start …`), otherwise the first checks
+- The host page of a silent system shows the steps to get it back, with commands to copy and the meaning of
+  the most common errors
+
 ## 0.11.5 – 2026-12-24
 
 **After updating:** install agent v6 on hosts with Proxmox packages, e.g. a Proxmox Backup Server (the
